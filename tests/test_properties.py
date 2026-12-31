@@ -1,0 +1,29 @@
+"""Run the Hypothesis property groups and the examples in PROPERTIES.md."""
+
+if __name__ == "__main__":
+    from pathlib import Path
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from _direct import run
+    raise SystemExit(run(__file__, __doc__))
+
+import doctest
+from pathlib import Path
+import unittest
+
+from nominal_sets.properties import GROUPS, cases
+
+try:
+    import hypothesis
+except ModuleNotFoundError as exc:
+    if exc.name != "hypothesis":
+        raise
+    raise unittest.SkipTest("Install the test extra to run the nominal properties") from exc
+
+
+def load_tests(loader, tests, pattern):
+    guide = Path(__file__).resolve().parents[1] / "PROPERTIES.md"
+    tests.addTests(doctest.DocFileSuite(str(guide), module_relative=False, encoding="utf-8"))
+    for group in GROUPS:
+        tests.addTests(cases(group))
+    return tests

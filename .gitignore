@@ -1,0 +1,22 @@
+# Python and local test data
+__pycache__/
+*.py[cod]
+*.egg-info/
+.hypothesis/
+.coverage*
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Private settings, local environments and generated distributions
+.env
+.pypirc
+.venv*/
+venv/
+build/
+dist/
+link-results/
+reference-report/
+.DS_Store
+Thumbs.db
+desktop.ini

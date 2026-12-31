@@ -1,0 +1,70 @@
+name: Build and test Nominal Sets
+
+"on":
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Keep job and step names stable for comparisons between workflow attempts.
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --upgrade pip build "twine==7.0.0"
+      - name: Build both distributions
+        run: python -m build
+      - name: Check both distributions with Twine
+        run: python -m twine check --strict dist/*.whl dist/*.tar.gz
+      - name: Verify and record distribution hashes
+        run: python tools/check_release.py --write-sums
+      - name: Upload the verified build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distributions-${{ github.run_attempt }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+  test:
+    name: test (${{ matrix.os }}, ${{ matrix.python }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      # A partial rerun has no build for its own attempt. Choose Re-run all jobs.
+      - name: Download the verified build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distributions-${{ github.run_attempt }}
+          path: dist
+          digest-mismatch: error
+      - run: python -m pip install --upgrade uv "packaging>=24.2"
+      - name: Check the wheel and source on the requested runtime
+        run: >-
+          python tools/check_release.py --check-sums --skip-twine
+          --expect-python "${{ matrix.python }}" --expect-os "${{ runner.os }}"

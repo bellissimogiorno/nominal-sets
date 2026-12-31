@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nominal-sets"
+dynamic = ["version"]
+authors = [{name = "Murdoch J. Gabbay"}]
+description = "Fresh names, alpha-equivalence and capture-avoiding substitution for Python data"
+readme = "PYPI.md"
+requires-python = ">=3.10"
+dependencies = []
+license = "BSD-3-Clause"
+license-files = ["LICENSE", "NOTICE"]
+keywords = ["nominal sets", "name binding", "alpha-equivalence", "substitution", "lambda calculus"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/bellissimogiorno/nominal-sets"
+Documentation = "https://github.com/bellissimogiorno/nominal-sets/blob/main/README.md"
+Issues = "https://github.com/bellissimogiorno/nominal-sets/issues"
+Changelog = "https://github.com/bellissimogiorno/nominal-sets/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+test = ["hypothesis>=6.100,<7"]
+
+[tool.setuptools.dynamic]
+version = {file = ["VERSION"]}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["nominal_sets", "nominal_sets.*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+nominal_sets = ["py.typed"]
