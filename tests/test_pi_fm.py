@@ -3,8 +3,8 @@
 Murdoch J. Gabbay, The π-Calculus in FM (2003).
 https://doi.org/10.1007/978-94-017-0253-9_10
 
-See ../PI_FM.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PI_FM.md
+See ../docs/PI_FM.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PI_FM.md
 """
 
 if __name__ == "__main__":

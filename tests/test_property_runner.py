@@ -51,6 +51,26 @@ class DirectPropertyFiles(unittest.TestCase):
                 self.assertIn("--list", result.stdout)
                 self.assertNotIn("Ran ", result.stdout)
 
+    def test_preloaded_installation_cannot_supply_a_source_property(self):
+        # The guard must run before even importing the runner by package
+        # name. Simulate an old release which itself has no such guard.
+        start = (
+            "import runpy, sys, types\n"
+            "other = types.ModuleType('nominal_sets')\n"
+            "other.__file__ = 'elsewhere/nominal_sets/__init__.py'\n"
+            "sys.modules['nominal_sets'] = other\n"
+            "runpy.run_path(sys.argv.pop(), run_name='__main__')\n"
+        )
+        root = Path(__file__).resolve().parents[1] / "src/nominal_sets/properties"
+        for entry in (*GROUPS, "__main__"):
+            with self.subTest(entry=entry):
+                run = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", start, root / (entry + ".py")],
+                                     capture_output=True, encoding="utf-8", timeout=30)
+                self.assertNotEqual(run.returncode, 0)
+                self.assertIn("another copy", run.stderr)
+                self.assertNotIn("Traceback", run.stderr)
+                self.assertNotIn("OK", run.stdout)
+
     def test_missing_extra_never_looks_like_a_pass(self):
         result = self.launch("names.py")
         self.assertEqual(result.returncode, 2)
@@ -69,6 +89,57 @@ class DirectPropertyFiles(unittest.TestCase):
 
 
 class PropertyRunner(unittest.TestCase):
+    def test_missing_group_cannot_leave_a_partial_listing(self):
+        case = unittest.FunctionTestCase(lambda: None)
+        out, err = StringIO(), StringIO()
+        with patch("nominal_sets.properties.cases", side_effect=[[case], []]), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            main(["--list"])
+        self.assertIn("No tests discovered", err.getvalue())
+        self.assertIn(GROUPS[1], err.getvalue())
+        self.assertEqual(out.getvalue(), "")
+
+    def test_broken_discovery_and_duplicate_ids_cannot_pass_a_filter(self):
+        # Use unittest's public load_tests hook to exercise the real loader
+        # without importing any Hypothesis strategies.
+        from types import ModuleType
+        module = ModuleType("nominal_sets.properties.names")
+
+        def broken(loader, tests, pattern):
+            raise RuntimeError("missing fixture")
+
+        def altered(ids):
+            def load(loader, tests, pattern):
+                group = unittest.TestSuite()
+                for index in ids:
+                    case = unittest.FunctionTestCase(lambda: None)
+                    case.id = lambda i=index: f"{module.__name__}.Checks.test_{i}"
+                    group.addTest(case)
+                return group
+            return load
+
+        for load, error in ((broken, "missing fixture"), (altered(range(13)), "13 entries"),
+                            (altered([*range(13), 0]), "13 distinct IDs")):
+            with self.subTest(error=error):
+                module.load_tests = load
+                out, err = StringIO(), StringIO()
+                with patch("nominal_sets.properties.import_module", return_value=module), \
+                        contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+                    main(["names", "--list", "-k", "test_0"])
+                self.assertIn(error, err.getvalue())
+                self.assertEqual(out.getvalue(), "")
+
+    def test_skipped_property_is_an_incomplete_run(self):
+        def skip():
+            raise unittest.SkipTest("no input")
+
+        for additional in ([], [unittest.FunctionTestCase(lambda: None)]):
+            tests = [unittest.FunctionTestCase(skip), *additional]
+            out = StringIO()
+            with patch("nominal_sets.properties.cases", return_value=tests), contextlib.redirect_stdout(out):
+                self.assertEqual(main(["names"]), 1)
+            self.assertIn("Property checks incomplete", out.getvalue())
+
     def test_unknown_group_is_an_error(self):
         for group in ("typo", ""):
             with self.subTest(group=group):
@@ -120,7 +191,7 @@ if _HAS_EXTRA:
     from nominal_sets.properties.strategies import witness
 
     class PropertyInventory(unittest.TestCase):
-        guide = (Path(__file__).resolve().parents[1] / "PROPERTIES.md").read_text(encoding="utf-8")
+        guide = (Path(__file__).resolve().parents[1] / "docs/PROPERTIES.md").read_text(encoding="utf-8")
 
         def listing(self, *args):
             output = StringIO()

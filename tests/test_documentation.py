@@ -26,7 +26,10 @@ from nominal_sets.__main__ import _version
 
 
 ROOT = Path(__file__).resolve().parents[1]
-GUIDES = sorted(ROOT.glob("*.md")) + [ROOT / "examples" / "README.md"]
+ONNX_GUIDE = ROOT / "optional/onnx_loop/README.md"
+DOCS = ROOT / "docs"
+GUIDES = (sorted(ROOT.glob("*.md")) + sorted(DOCS.rglob("*.md"))
+          + [ROOT / "examples/README.md", ONNX_GUIDE])
 
 
 def guide_sessions(guide):
@@ -48,9 +51,9 @@ def guide_sessions(guide):
 
 
 def load_tests(loader, tests, pattern):
-    # The Hypothesis guide lives with its optional suite in test_properties.
+    # Both optional suites exercise their own transcripts. Check links everywhere.
     for guide in GUIDES:
-        if guide.name != "PROPERTIES.md":
+        if guide not in (ROOT / "docs/PROPERTIES.md", ONNX_GUIDE):
             tests.addTests(guide_sessions(guide))
     for _, module, package in iter_modules(nominal_sets.__path__):
         if not package:
@@ -67,7 +70,7 @@ class ReleaseVersion(unittest.TestCase):
                          "Installed version differs from VERSION. In a fresh virtual environment "
                          'in this source directory run python -m pip install ".[test]" and retest.')
         self.assertIn(f"## {expected}\n", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
-        for guide in ("README.md", "PROPERTIES.md"):
+        for guide in ("README.md", "docs/PROPERTIES.md"):
             prose = (ROOT / guide).read_text(encoding="utf-8")
             wheels = re.findall(r"nominal_sets-([^-]+)-py3-none-any[.]whl", prose)
             self.assertEqual(set(wheels), {expected}, guide)
@@ -145,14 +148,35 @@ class GuideLinks(unittest.TestCase):
                     continue
                 else:
                     parent = guide.parent
-                with self.subTest(guide=guide.name, url=url):
+                with self.subTest(guide=guide.relative_to(ROOT), url=url):
                     path, _, anchor = url.partition("#")
                     self.check_destination(parent / path if path else guide, anchor)
+
+    def test_index_connects_each_lesson_to_its_own_guide(self):
+        index = (DOCS / "README.md").read_text(encoding="utf-8")
+        catalogue = (ROOT / "examples/README.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\| \[.+?\]\(([A-Z_]+\.md(?:#[\w-]+)?)\) \| "
+                          r"\[.+?\]\(\.\./examples/README\.md#(\w+)\) \| \[`(\w+)`\]\(\.\./examples/\3\.py\) \|$",
+                          index, re.M)
+        scripts = [p.stem for p in (ROOT / "examples").glob("[!_]*.py")]
+        self.assertCountEqual([lesson for _, _, lesson in rows], scripts)
+        for guide, anchor, lesson in rows:
+            with self.subTest(lesson=lesson):
+                self.assertEqual(anchor, lesson)
+                section = catalogue.split(f"### {lesson}\n", 1)[1].split("\n#", 1)[0]
+                self.assertIn(f"](../docs/{guide})", section)
+                # A different, valid section in the same guide could pass a link check.
+                text = (DOCS / guide.partition("#")[0]).read_text(encoding="utf-8")
+                if "#" in guide:
+                    slug = guide.partition("#")[2]
+                    text, = [part for part in re.split(r"(?m)^## ", text)
+                             if part.splitlines()[0].lower().replace(" ", "-") == slug]
+                self.assertIn(f"](../examples/{lesson}.py)", text)
 
     def test_module_help_links_round_trip(self):
         # Check the local path a source reader sees and the URL a wheel
         # user sees in help(). Follow the main guide back to this file.
-        for folder in ("src/nominal_sets", "examples", "tools", "benchmarks"):
+        for folder in ("src/nominal_sets", "examples", "tools", "benchmarks", "optional"):
             for source in (ROOT / folder).rglob("*.py"):
                 with self.subTest(source=source):
                     doc = module_help(source)
@@ -178,13 +202,13 @@ class GuideLinks(unittest.TestCase):
                 self.assertIn(SOURCE_URL + "examples/README.md#" + script.stem, doc.splitlines())
                 section = catalogue.split(f"### {script.stem}\n", 1)[1].split("\n#", 1)[0]
                 self.assertIn(f"]({script.name})", section)
-                guide = re.search(r"\]\(\.\./([A-Z_]+\.md(?:#[\w-]+)?)\)", section)[1]
+                guide = re.search(r"\[Guide\]\(\.\./(docs/[A-Z_]+\.md(?:#[\w-]+)?)\)", section)[1]
                 self.assertIn(SOURCE_URL + guide, doc.splitlines())
                 text = (ROOT / guide.partition("#")[0]).read_text(encoding="utf-8")
-                self.assertIn(f"](examples/{script.name})", text)
-                self.assertIn(f"](examples/README.md#{script.stem})", text)
+                self.assertIn(f"](../examples/{script.name})", text)
+                self.assertIn(f"](../examples/README.md#{script.stem})", text)
                 implementation = re.search(r"\]\(\.\./(src/nominal_sets/\w+\.py)\)", section)[1]
-                self.assertIn(f"]({implementation})", text)
+                self.assertIn(f"](../{implementation})", text)
                 # At least one primary source should follow the reader
                 # from the experiment through the script to the guide.
                 origins = [line for line in doc.splitlines()
@@ -197,7 +221,7 @@ class GuideLinks(unittest.TestCase):
         pages = {"shifts": 19, "rotation": 53, "parcels": 9,
                  "checkpoints": 35, "balances": 113, "intervals": 68}
         catalogue = (ROOT / "examples/README.md").read_text(encoding="utf-8")
-        guide = (ROOT / "SLIGHTLY_INFINITE.md").read_text(encoding="utf-8")
+        guide = (ROOT / "docs/SLIGHTLY_INFINITE.md").read_text(encoding="utf-8")
         for name, printed in pages.items():
             with self.subTest(lesson=name):
                 url = f"https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page={printed + 6}"
@@ -214,7 +238,7 @@ class GuideLinks(unittest.TestCase):
                                  ("eutxo", "10.1017/S0960129521000438")):
             url = "https://doi.org/" + identifier
             self.assertIn(url, import_module("nominal_sets." + name).__doc__)
-            self.assertIn(url, (ROOT / (name.upper() + ".md")).read_text(encoding="utf-8"))
+            self.assertIn(url, (DOCS / (name.upper() + ".md")).read_text(encoding="utf-8"))
 
     def test_no_source_ranges_share_one_revision(self):
         # The same file can exist on several revisions with unrelated code
@@ -229,7 +253,7 @@ class GuideLinks(unittest.TestCase):
         pattern = re.escape(prefix + commit) + r"/([\w./-]+)#L(\d+)-L(\d+)"
         # The web checker requests each file once. Its separate list of
         # line ranges should be exactly the union of the inline citations.
-        inventory = ROOT / "EXTERNAL_LINKS.md"
+        inventory = ROOT / "docs/EXTERNAL_LINKS.md"
         cited = set()
         paths = [*(guide for guide in GUIDES if guide != inventory),
                  *ROOT.glob("src/nominal_sets/**/*.py"),

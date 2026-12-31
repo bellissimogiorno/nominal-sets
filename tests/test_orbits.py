@@ -2,8 +2,8 @@
 
 https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Equivar.hs
 
-See ../CORE.md#rules-that-work-for-any-fresh-names
-https://github.com/bellissimogiorno/nominal-sets/blob/main/CORE.md#rules-that-work-for-any-fresh-names
+See ../docs/CORE.md#rules-that-work-for-any-fresh-names
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md#rules-that-work-for-any-fresh-names
 """
 
 if __name__ == "__main__":

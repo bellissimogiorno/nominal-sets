@@ -22,8 +22,8 @@ See examples/no_lf.py for the preservation experiment. The no_preservation
 module transports evidence for this object language. The no_core module
 models a fragment of No’s LF kernel.
 
-Compare names with indices in ../../NO_LF.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/NO_LF.md
+Compare names with indices in ../../docs/NO_LF.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/NO_LF.md
 """
 from __future__ import annotations
 

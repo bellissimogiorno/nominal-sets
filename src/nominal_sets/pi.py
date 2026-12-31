@@ -33,8 +33,8 @@ For the freshness condition on moving a restriction see Bengtson
 and Parrow, Formalising the π-calculus using nominal logic, Figure 2 (4).
 https://doi.org/10.2168/LMCS-5(2:16)2009
 
-Trace a private reply in ../../PI.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PI.md
+Trace a private reply in ../../docs/PI.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PI.md
 """
 from __future__ import annotations
 

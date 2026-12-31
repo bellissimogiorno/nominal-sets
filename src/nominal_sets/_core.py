@@ -3,8 +3,8 @@
 Murdoch J. Gabbay, Foundations of nominal techniques, §§2.4 and 3.
 https://doi.org/10.2178/bsl/1305810911
 
-Explore the binding operations in ../../CORE.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/CORE.md
+Explore the binding operations in ../../docs/CORE.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md
 """
 from __future__ import annotations
 

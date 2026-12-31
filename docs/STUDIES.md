@@ -1,6 +1,8 @@
 # Three uses of nominal sets beyond syntax
 
-A name can stand for a letter that a machine remembers, a channel that two processes can use, or a candidate answer to a query. The same distinction matters in all three cases. The concrete spelling can change, but two uses of the same name must still agree.
+**Read two logs, `A B B` and `X Y Y`.** Does the final session ID repeat an earlier one? Yes in both. What about `X Y Z`? No. You can erase the spelling of each ID as long as you preserve which entries match.
+
+That idea also helps a listener recognise a private address when it is used again, or a registration desk describe every badge still available. Each case study asks which names the program must remember and which it can change together.
 
 Murdoch J. (Jamie) Gabbay’s [*Foundations of nominal techniques*](https://doi.org/10.2178/bsl/1305810911) develops permutations and support (§2.4), abstraction (§3) and the fresh-name quantifier (§6). The [author’s PDF](https://gabbay.org.uk/papers/fountl.pdf) includes the definitions and proofs. These ideas suggest a practical question for each example. Which names must we remember, and which can we rename together without changing the answer?
 
@@ -8,12 +10,14 @@ Each Python case study implements a small part of the model in the cited papers.
 
 | Example | Question answered | Main nominal operation | Independent test |
 |---|---|---|---|
-| [Automata](AUTOMATA.md) · [script](examples/automata.py) · [implementation](src/nominal_sets/automata.py) | What is the shortest input that distinguishes two specifications? | Product states up to a single renaming | [Three concrete letters for two one-register machines](src/nominal_sets/properties/automata.py) |
-| [π-calculus](PI.md) · [script](examples/pi.py) · [implementation](src/nominal_sets/pi.py) | Who can use a channel after it has been sent? | Restriction, fresh opening and capture-avoiding substitution | [Count enabled pairs and enumerate assignments in a race](src/nominal_sets/properties/pi.py) |
-| [π-calculus in FM](PI_FM.md) · [script](examples/pi_fm.py) · [implementation](src/nominal_sets/pi_fm.py) | Can an observer recognise a second use of a private name? | One abstraction covers the action and continuation | [Equality patterns of sequences of integers](src/nominal_sets/properties/pi_fm.py) |
-| [Logic](LOGIC.md) · [script](examples/logic.py) · [implementation](src/nominal_sets/logic.py) | Which of infinitely many names satisfy a predicate? | Finite support and one fresh representative | [Truth tables with two extra names for nested binary queries](src/nominal_sets/properties/logic.py) |
+| [Automata](AUTOMATA.md) · [script](../examples/automata.py) · [implementation](../src/nominal_sets/automata.py) | What is the shortest input that distinguishes two specifications? | Product states up to a single renaming | [Three concrete letters for two one-register machines](../src/nominal_sets/properties/automata.py) |
+| [π-calculus](PI.md) · [script](../examples/pi.py) · [implementation](../src/nominal_sets/pi.py) | Who can use a channel after it has been sent? | Restriction, fresh opening and capture-avoiding substitution | [Count enabled pairs and enumerate assignments in a race](../src/nominal_sets/properties/pi.py) |
+| [π-calculus in FM](PI_FM.md) · [script](../examples/pi_fm.py) · [implementation](../src/nominal_sets/pi_fm.py) | Can an observer recognise a second use of a private name? | One abstraction covers the action and continuation | [Equality patterns of sequences of integers](../src/nominal_sets/properties/pi_fm.py) |
+| [Logic](LOGIC.md) · [script](../examples/logic.py) · [implementation](../src/nominal_sets/logic.py) | Which of infinitely many names satisfy a predicate? | Finite support and one fresh representative | [Truth tables with two extra names for nested binary queries](../src/nominal_sets/properties/logic.py) |
 
 For a first experiment, run `python -m examples automata` beside `pyproject.toml` with Python 3.10 or later. Look for `abb`. Two machines disagree because only one remembers the second letter. Follow the links in the first column to try the other experiments.
+
+For an engineering example, try [Which 2 stops the loop?](LOOP.md). A changed reference survives a numerical test. See how abstraction makes the difference visible before either program runs. Use `python -m examples loop --shell`. The [ONNX extension](../optional/onnx_loop/README.md) is optional.
 
 ## 1. Automata over an infinite alphabet
 
@@ -55,13 +59,17 @@ Run `python -m examples logic`. The [guide](LOGIC.md) also demonstrates how reve
 
 ## Six experiments from Slightly Infinite Sets
 
-The [reading guide](SLIGHTLY_INFINITE.md) maps six programs to Mikołaj Bojańczyk’s [3 July 2025 draft](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf). Compare what a checker must remember in a [shift pattern](examples/shifts.py), a [loop of coloured flashes](examples/rotation.py) or [two parcel scans](examples/parcels.py).
+The [reading guide](SLIGHTLY_INFINITE.md) maps six programs to Mikołaj Bojańczyk’s [3 July 2025 draft](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf). Compare what a checker must remember in a [shift pattern](../examples/shifts.py), a [loop of coloured flashes](../examples/rotation.py) or [two parcel scans](../examples/parcels.py).
 
-Three other examples use different kinds of structure. A [checkpoint trail](examples/checkpoints.py) needs a stack to match the return in reverse order in a single pass once the midpoint is known. [Stock transfers](examples/balances.py) show how a depot can disappear from the support when its gains and losses cancel. [Room bookings](examples/intervals.py) combine IDs with ordered times. Renaming rooms preserves every clash. Changing the order of two times can introduce one.
+Three other examples use different kinds of structure. A [checkpoint trail](../examples/checkpoints.py) needs a stack to match the return in reverse order in a single pass once the midpoint is known. [Stock transfers](../examples/balances.py) show how a depot can disappear from the support when its gains and losses cancel. [Room bookings](../examples/intervals.py) combine IDs with ordered times. Renaming rooms preserves every clash. Changing the order of two times can introduce one.
 
 ## Other candidates
 
 * Fernández and Gabbay's [*Nominal Rewriting*](https://doi.org/10.1016/j.ic.2006.12.002) distinguishes [unknown terms in rewrite patterns from atoms in the program](https://gabbay.org.uk/papers/nomr-jv.pdf#page=9). It would support a useful future case study in compiling rules. Here it would overlap with the existing examples of rewriting, matching and reduction.
 * Abramsky, Ghica, Murawski, Ong and Stark's [*Nominal Games and Full Abstraction for the Nu-Calculus*](https://doi.org/10.1109/LICS.2004.1319609) studies fresh names in plays and strategies. [Remark 4.5](https://homepages.inf.ed.ac.uk/stark/nominalgames.pdf#page=6) explains which names must stay fixed when comparing two plays. An executable treatment that explains the underlying game semantics would need a larger interface and more mathematical background than the three examples above.
 
-The [scripts](examples/README.md) run from the unpacked project root without installation. With the test extra, run `python -m nominal_sets.properties` followed by `automata`, `pi`, `pi_fm`, `logic` or `functions` to check one group.
+The [scripts](../examples/README.md) run from the unpacked project root without installation. With the test extra, run `python -m nominal_sets.properties` followed by `automata`, `pi`, `pi_fm`, `logic` or `functions` to check one group.
+
+---
+
+[Guide index](README.md) · [All short exercises](../examples/README.md#choose-a-script) · [Project home](../README.md)

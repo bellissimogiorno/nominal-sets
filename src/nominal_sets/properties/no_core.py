@@ -3,18 +3,20 @@
 Compare the quantitative argument rules in Edward Kmett's No.
 https://github.com/ekmett/no/blob/2a85f5034f6df69f534b0028106ecd1628b6190a/src/core/lf.rs#L2624-L2725
 
-Find test commands and coverage in ../../../PROPERTIES.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PROPERTIES.md
+Find test commands and coverage in ../../../docs/PROPERTIES.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROPERTIES.md
 
-Explore the ticket example and locate the Rust rules in ../../../NO_LF.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/NO_LF.md
+Explore the ticket example and locate the Rust rules in ../../../docs/NO_LF.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/NO_LF.md
 """
 
 if __name__ == "__main__":
-    from pathlib import Path
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from nominal_sets.properties.__main__ import run_file
+    if __package__:
+        from .__main__ import run_file
+    else:
+        from pathlib import Path
+        from runpy import run_path
+        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
     raise SystemExit(run_file(__file__, __doc__))
 
 from unittest import TestCase

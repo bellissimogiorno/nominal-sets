@@ -48,8 +48,8 @@ https://doi.org/10.1145/2700819
 https://gabbay.org.uk/papers/semooc.pdf#page=45
 https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Sub.hs
 
-Explore closures in ../../FUNCTIONS.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/FUNCTIONS.md
+Explore closures in ../../docs/FUNCTIONS.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/FUNCTIONS.md
 """
 from __future__ import annotations
 

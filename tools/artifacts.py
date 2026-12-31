@@ -6,6 +6,7 @@ Read only expected members. No archive member is extracted or executed here.
 See ../CONTRIBUTING.md#build-and-check-the-distributions
 https://github.com/bellissimogiorno/nominal-sets/blob/main/CONTRIBUTING.md#build-and-check-the-distributions
 """
+import ast
 import base64
 import csv
 import hashlib
@@ -23,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Bound reads before decompression, including metadata with no checkout copy.
 MAX_FILE = 4 * 1024 * 1024
 MAX_ARCHIVE = 16 * 1024 * 1024
+SUMMARY = "Fresh names, alpha-equivalence and capture-avoiding substitution for Python data"
 TEST_EXTRA = {"hypothesis<7,>=6.100", "hypothesis>=6.100,<7"}
 
 
@@ -62,7 +64,8 @@ def source_files():
     files = {"VERSION", "LICENSE", "NOTICE", "pyproject.toml", "MANIFEST.in",
              ".github/workflows/tests.yml", ".github/workflows/references.yml",
              "src/nominal_sets/py.typed", "examples/README.md"}
-    for pattern in ("*.md", "src/nominal_sets/**/*.py", "examples/*.py",
+    for pattern in ("*.md", "docs/**/*.md", "src/nominal_sets/**/*.py", "examples/*.py",
+                    "optional/**/*.py", "optional/**/*.md",
                     "tests/**/*.py", "tools/*.py", "benchmarks/*.py"):
         files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern))
     return files
@@ -201,11 +204,36 @@ def check_files(dist):
     return wheel, source, version
 
 
+def project_list(field):
+    """Read the project's two plain lists of strings, including on Python 3.10.
+
+    Both values in pyproject.toml use simple quoted strings. Decline
+    other layouts rather than trying to implement a general TOML parser.
+    """
+    project = (ROOT / "pyproject.toml").read_text("utf-8").partition("\n[project]\n")[2]
+    project = project.partition("\n[")[0]
+    match = re.search(rf"^{field} *= *(\[[^\]]*\]) *$", project, re.MULTILINE)
+    require(match is not None, f"Check {field} in pyproject.toml")
+    try:
+        values = ast.literal_eval(match[1])
+    except (ValueError, SyntaxError):
+        raise SystemExit(f"Check {field} in pyproject.toml") from None
+    require(type(values) is list and values and all(type(item) is str for item in values),
+            f"Expected a list of strings for {field}")
+    return values
+
+
 def check_metadata(metadata, version):
     """Check publication details even when both archives agree with one another."""
     msg = BytesParser(policy=policy.default).parsebytes(metadata)
     require(not msg.defects and not msg.is_multipart(), "Malformed distribution metadata")
-    for key, value in (("Name", "nominal-sets"), ("Author", "Murdoch J. Gabbay"), ("Version", version), ("Requires-Python", ">=3.10"),
+    # The two distributions can agree on the same stale headline or
+    # unreadable metadata version. This release uses the 2.4 licence fields.
+    versions = msg.get_all("Metadata-Version", [])
+    require(len(versions) == 1 and versions[0] in ("2.4", "2.5", "2.6"),
+            "Check Metadata-Version in the distribution metadata")
+    for key, value in (("Name", "nominal-sets"), ("Summary", SUMMARY),
+                       ("Author", "Murdoch J. Gabbay"), ("Version", version), ("Requires-Python", ">=3.10"),
                        ("License-Expression", "BSD-3-Clause"), ("Provides-Extra", "test"),
                        ("Description-Content-Type", "text/markdown")):
         require(msg.get_all(key) == [value], f"Check {key} in the distribution metadata")
@@ -220,6 +248,19 @@ def check_metadata(metadata, version):
              f"Documentation, {repo}/blob/main/README.md", f"Changelog, {repo}/blob/main/CHANGELOG.md"]
     require(sorted(msg.get_all("Project-URL", [])) == sorted(links), "Unexpected project links")
     require(sorted(msg.get_all("License-File", [])) == ["LICENSE", "NOTICE"], "Check licence files")
+    # Two archives produced by one build can agree on an incorrect
+    # description of who maintains the package, or which Python it needs.
+    keywords = msg.get_all("Keywords", [])
+    require(len(keywords) == 1 and [word.strip() for word in keywords[0].split(",")] == project_list("keywords"),
+            "Check Keywords in the distribution metadata")
+    require(sorted(msg.get_all("Classifier", [])) == sorted(project_list("classifiers")),
+            "Check Classifier entries in the distribution metadata")
+    expected = {"metadata-version", "name", "summary", "version", "requires-python", "author",
+                "license-expression", "license-file", "project-url", "provides-extra", "requires-dist",
+                "description-content-type", "keywords", "classifier", "dynamic"}
+    require(all(key.lower() in expected for key in msg.keys()), "Unexpected distribution metadata field")
+    dynamic = [value.lower() for value in msg.get_all("Dynamic", [])]
+    require(dynamic in ([], ["license-file"]), "Unexpected Dynamic field in distribution metadata")
     description = (ROOT / "PYPI.md").read_text("utf-8").strip()
     # Email metadata can use CRLF even when the checkout uses LF.
     body = msg.get_payload(decode=True).decode("utf-8").strip()

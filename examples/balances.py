@@ -13,8 +13,8 @@ Our algorithm pairs senders with receivers in the order given.
 Try the exercises in README.md#balances
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#balances
 
-Follow the reasoning in ../SLIGHTLY_INFINITE.md#balances
-https://github.com/bellissimogiorno/nominal-sets/blob/main/SLIGHTLY_INFINITE.md#balances
+Follow the reasoning in ../docs/SLIGHTLY_INFINITE.md#balances
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINITE.md#balances
 """
 
 if __name__ == "__main__":
@@ -28,6 +28,9 @@ from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Set
 
 from nominal_sets import Name, support, swap
+
+WALKTHROUGH = "docs/SLIGHTLY_INFINITE.md"
+SECTION = "Balances"
 
 TRY = (
     "plan_transfers(((a, -4), (b, 4))) == ((a, b, 4),)",

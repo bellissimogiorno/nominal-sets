@@ -15,8 +15,8 @@ https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Exa
 Try the exercises in README.md#idealised_eutxo
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#idealised_eutxo
 
-Check a spend in ../EUTXO.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/EUTXO.md
+Check a spend in ../docs/EUTXO.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/EUTXO.md
 """
 
 # Direct launches by path or module can fall back to the adjacent source.
@@ -29,6 +29,8 @@ if __name__ == "__main__":
 
 from nominal_sets import Nom, eutxo as e, support, swap
 
+
+WALKTHROUGH = "docs/EUTXO.md"
 
 TRY = (
     "e.is_blockchain(issue.then(later))",
@@ -91,7 +93,7 @@ def increment(datum: object, context: e.Context) -> bool:
     # Equality alone allows 8.0 to stand for 8 and True to stand for 1.
     # Keeping the rule matters too. Otherwise the next spend is unrestricted.
     return (
-        context.focus.redeemer == "increment"
+        type(context.focus.redeemer) is str and context.focus.redeemer == "increment"
         and type(datum) is int and type(successor.datum) is int
         and successor.datum == datum + 1
         # A subclass can keep the predicate field but override validate.

@@ -1,24 +1,31 @@
-# Eighteen experiments with names
+# Nineteen experiments with names
 
-Choose a question below. Every lesson starts with a problem you can understand using ordinary Python. The scripts build their own examples. You can start with any one of them. Each experiment links to the script you run, the Python implementation, the guide and the original paper or program. The [literature survey](../STUDIES.md) explains how the models were chosen.
+A journey starts at home, goes to the park and ends at home. Your app also has a button marked `"start"`. If you change the starting point to work, the return trip should end at work too. How do you tell Python which two entries go together and which text to leave alone?
 
 ## Run your first example
 
-Open a terminal beside `pyproject.toml` in the repository or unpacked source archive. Use Python 3.10 or later. All eighteen lessons work offline without installation. The [examples package](__init__.py) is part of the source distribution. Its [runner](__main__.py) chooses the script and starts the optional Python prompt.
+Open a terminal in the folder containing `pyproject.toml`. It is one level above this file’s `examples/` folder. With Python 3.10 or later you can run all nineteen lessons offline without installing anything.
+
+1. Run `python3 -m examples route --shell` on macOS or Linux, or `py -3 -m examples route --shell` on Windows.
+2. The lesson runs, then Python waits at `>>>`. Type `route.instantiate("work")` and press Enter.
+3. Look for `['work', 'park', 'work']` and `'button': 'start'` in the result. Try `"school"` in place of `"work"`. Which parts change?
+
+[Explore this route](#route) at the same prompt, [build it yourself](#follow-the-first-run) or type `exit()` to return to the terminal.
 
 | What would you like to do? | macOS or Linux | Windows PowerShell |
 |---|---|---|
 | Watch the route lesson | `python3 -m examples` | `py -3 -m examples` |
 | Change the stops yourself | `python3 -m examples --shell` | `py -3 -m examples --shell` |
 | Explore a Python function | `python3 -m examples functions --shell` | `py -3 -m examples functions --shell` |
+| Try the loop puzzle | `python3 -m examples loop --shell` | `py -3 -m examples loop --shell` |
 | See the choices | `python3 -m examples --list` | `py -3 -m examples --list` |
-| Watch all eighteen | `python3 -m examples --all` | `py -3 -m examples --all` |
+| Watch all nineteen | `python3 -m examples --all` | `py -3 -m examples --all` |
 
-**Only have the wheel?** Try `python -m nominal_sets` and the [library recipes](../README.md#try-it-in-python). To run the lessons, get the matching source archive.
+**Already installed Nominal Sets?** The wheel gives you the library. Try `python -m nominal_sets` and the [library recipes](../README.md#try-it-in-python). For these lessons use the repository or matching source archive, which includes the [examples package](__init__.py) and [lesson runner](__main__.py).
 
 ## Choose a script
 
-Use the filename without `.py` in place of `functions` in the command above. Click a filename for the source, or click a question for a guided experiment. The final column shows a result to look for as the script runs.
+Click a question to try a lesson. Each has its own starting data, so you can jump straight in. The last column shows part of the script’s output. For more detail, see the [guide index](../docs/README.md) and [literature survey](../docs/STUDIES.md).
 
 | Source | Experiment | Part of the output |
 |---|---|---|
@@ -26,58 +33,68 @@ Use the filename without `.py` in place of `functions` in the command above. Cli
 | [functions.py](functions.py) | [Can I change just the value a Python function remembers?](#functions) | `('y', 'x')` |
 | [private_graph.py](private_graph.py) | [Can two paths share their endpoints and keep separate relays?](#private_graph) | `start → relay2` |
 | [assembly.py](assembly.py) | [Why does a calculator double 3 and then return 3?](#assembly) | `Swap v and w, then return w → 3` |
-| [automata.py](automata.py) | [Does the last event in a log repeat an earlier session ID?](#automata) | `A shortest distinguishing word is abb` |
+| [automata.py](automata.py) | [Does the third event repeat either of the first two session IDs?](#automata) | `machine.accepts([a, b, b]) gives True` |
 | [shifts.py](shifts.py) | [How soon can two workers return in the opposite order?](#shifts) | `len(plan) gives 6` |
 | [rotation.py](rotation.py) | [Do two cameras see the same repeating signal?](#rotation) | `accepts(first + reflected)  gives False` |
 | [parcels.py](parcels.py) | [Which pair of parcels came out in the opposite order?](#parcels) | `pair == (a, b) gives True` |
-| [checkpoints.py](checkpoints.py) | [Did the hikers retrace their steps?](#checkpoints) | `rename.apply((a, b)) == (y, x) gives True` |
-| [balances.py](balances.py) | [How can a depot handle three crates and finish with no change?](#balances) | `support(net_changes(via)) == {a, b, c} gives True` |
+| [checkpoints.py](checkpoints.py) | [Could these two scans describe the same walk in reverse?](#checkpoints) | `rename.apply((a, b)) == (y, x) gives True` |
+| [balances.py](balances.py) | [How can three crates pass through a depot and leave its stock unchanged?](#balances) | `support(net_changes(via)) == {a, b, c} gives True` |
 | [intervals.py](intervals.py) | [Can a booking app reuse an earlier check for room clashes?](#intervals) | `cache[schedule_key(new)] gives ((0, 1),)` |
 | [logic.py](logic.py) | [How can three checks cover infinitely many possible badges?](#logic) | `Is every fresh name available? True` |
-| [idealised_eutxo.py](idealised_eutxo.py) | [Who checks whether a counter can jump from 7 to 9?](#idealised_eutxo) | `After funding, 0 inputs are pending.` |
+| [idealised_eutxo.py](idealised_eutxo.py) | [Who checks whether a counter can jump from 7 to 9?](#idealised_eutxo) | `Rejected increment from 7 to 9` |
 | [pi.py](pi.py) | [If two senders race for one reader, which message gets through?](#pi) | `Outcome 1 leaves message b waiting.` |
 | [pi_fm.py](pi_fm.py) | [Can a listener tell whether a sender reused an address?](#pi_fm) | `send r, then send r again` |
 | [untyped_lambda.py](untyped_lambda.py) | [How can a local parameter steal the first input?](#untyped_lambda) | `(λx.λy.x) y → λz.y` |
 | [system_f.py](system_f.py) | [How do you calculate 2 + 3 using only functions?](#system_f) | `Decoded as 5` |
-| [no_lf.py](no_lf.py) | [Where was a variable declared? How many times can I use a ticket?](#no_lf) | `Final evidence OfLit(value=0)` |
+| [no_lf.py](no_lf.py) | [How can two offers share a ticket that you may use only once?](#no_lf) | `Ticket uses on this path = 1` |
+| [loop.py](loop.py) | [Which 2 stops the loop?](#loop) | `alpha_eq(before, captured)  gives False` |
 
 ## Try the experiments
 
-With `--shell`, the program runs first, then leaves you at a real Python prompt (`>>>`). Its functions, imported classes and the objects it just made are ready. You can read the code in `main()` alongside the output. Use `dir()` to see their names. In the route lesson try `type(route)` and `help(route.instantiate)`.
+Each exercise gives a **terminal** command. If you already have the right lesson open at `>>>`, go straight to the Python lines. If you have changed or deleted its objects, type `exit()` and run the command again for a fresh start. Use `python3` on macOS or Linux or `py -3` on Windows in place of `python` below. With `--shell`, the script explains the example and leaves its objects ready at the **Python** prompt (`>>>`).
 
-Choose a lesson below. Run the **terminal** command, wait for `>>>` and type the **Python** lines one at a time. The comment after `#` gives the expected answer. You can leave the comments out. An assignment produces no output. To start again or change lessons, type `exit()` and run a new terminal command. The commands use `python` below. Use `python3` or `py -3` as above if needed.
+Type one line from the exercise at a time. An assignment such as `spare = Name("guest")` produces no output. The comments after `#` show the expected answers. Try predicting one before you read it. Use `dir()` to see which names are available. Type `exit()` to return to the terminal before starting another lesson.
+
+A `Name` is an ID. Reuse the same object each time you mean the same person, place or variable. Calling `Name("x")` twice gives you two different IDs with the same label.
 
 ### route
 
-[Script](route.py) · [Implementation](../src/nominal_sets/_core.py) · [Guide](../CORE.md#names-in-python-data) · [Gabbay, abstraction (§3)](https://doi.org/10.2178/bsl/1305810911)
+**How does the return trip know where to end?** In `[start, "park", start]` both stops use the same marker, `start`. The button carries ordinary text, `"start"`. The template `route` lets you fill in the marker with `instantiate`.
+
+Now look at `mixed`. It contains `[start, other]`. Both markers have the label `"start"`. What happens if the template only fills places marked with the first one?
 
 Run `python -m examples route --shell` in your terminal.
-
-**Can you change only the two stops?** A `Name` marks one decision that you can use more than once. `Abs` binds that marker in a template. The button has a string for a label. What will happen to the label when you fill in the stops?
 
 ```python
 route.instantiate("work")  # {'hops': ['work', 'park', 'work'], 'button': 'start'}
 route.instantiate("work")["button"]  # 'start'
+start.hint == other.hint  # True
 start == other  # False
 mixed.instantiate("home") == ["home", other]  # True
+support(route) == set()  # True
 support(mixed) == {other}  # True
 ```
 
-The two stops used the very same marker. The list in `mixed` contains two markers, both labelled `"start"`. Only the first is bound, so the second remains free. `support` finds the markers that are still free. [Build the route from scratch](#follow-the-first-run) or [fill the addresses in a delivery](../README.md#prepare-a-delivery-for-export).
+The two uses of `start` in the route change together. In `mixed` the marker `other` stays in the list. We say `Abs(start, ...)` **binds** `start`, making it a replaceable slot. The other marker remains **free**. Here `support` tells you which markers are free.
+
+[Build the route from scratch](#follow-the-first-run) or [fill the addresses in a delivery](../README.md#prepare-a-delivery-for-export).
+
+[Script](route.py) · [Implementation](../src/nominal_sets/_core.py) · [Guide](../docs/CORE.md#names-in-python-data) · [Gabbay, abstraction (§3)](https://doi.org/10.2178/bsl/1305810911) · [All lessons](#choose-a-script)
 
 ### functions
 
-[Script](functions.py) · [Function wrappers](../src/nominal_sets/functions.py) · [Guide](../FUNCTIONS.md) · [Substitution](../src/nominal_sets/_tree.py) · [Gabbay, Theorem 2.33](https://doi.org/10.2178/bsl/1305810911)
+**How can you change just the first item of `(x, x)`?** The script calls `pair = remember(x)`. That call builds a function that keeps `x` as the sender. You supply the second item when you call it. The wrapper `renamed` makes the first item `y`.
+
+Try the first five lines. Compare swapping `x` and `y` in the finished pair with swapping them in the function before you call it.
+
+The sixth line supplies the remembered value and the input separately. After that, try the ticket form. A **callback** is a function you supply now for someone to call later. In step 5 of the script the form receives `pair` as that callback. The form uses `x` as its ticket placeholder too. Will giving the ticket a new ID make the callback forget its original `x`?
 
 Run `python -m examples functions --shell` in your terminal.
-
-**Which value comes from the caller?** The Python function `pair` remembers `x`. When you call `pair(y)`, the caller supplies only the second item. The wrapper `renamed` remembers `y` instead. Predict both results before you try them.
-
-In step 5 the script puts `pair` into a ticket form. A **callback** is a function you supply now for someone to call later. The form uses the same `x` as a placeholder for a ticket ID. Did the callback accidentally start remembering that ticket ID?
 
 ```python
 renamed(y) == (y, y)  # True
 pair(y) == (x, y)  # True
+pair(x) == (x, x)  # True
 swap(pair(x), x, y) == (y, y)  # True
 swap(pair, x, y)(x) == (y, x)  # True
 Abs(x, explicit).instantiate("from me")("from you")  # ('from me', 'from you')
@@ -89,82 +106,104 @@ second_call(ticket) == (x, ticket)  # True
 number, handler = filled_pair.instantiate(42)
 number == 42 and handler(number) == (x, 42)  # True
 handler("hello") == (x, "hello")  # True
+with_number("hello")  # (42, 'hello')
 support(form.instantiate(explicit)) == {x}  # True
 ```
 
-Look at the parentheses in the two calls to `swap`. In one, Python builds the tuple first, then exchanges every `x` and `y` in the tuple. In the other, you change the **function** and only then pass the argument. The shell's `pair` was created inside `main()`, where `x` is local. If you type the lambda again at the prompt, it will look up the prompt's `x` each time you call it.
+In `swap(pair(x), x, y)` the call has already produced `(x, x)`. Both items change. In `swap(pair, x, y)(x)` you call the new function with the original `x`. Only the remembered item changes. You can retype `pair = remember(x)` at the prompt. The resulting function keeps the sender you supplied. Writing `pair = lambda recipient: (x, recipient)` directly at the prompt gives a different result if you later reassign `x`. That version reads the current `x` on every call. [Try both versions](../docs/FUNCTIONS.md#start-with-an-ordinary-lambda).
 
-In the fifth line `Abs(x, explicit)` binds the value the function remembers. You can change it to `"from me"` because `explicit` keeps that value separate from the code.
+The ticket form already has a slot for the ticket ID when `pair` arrives. Each `open()` gives that slot a fresh ID. Even the second callback can receive the first ticket and still remember the original `x`. Passing `42` to `filled_pair.instantiate` sets the ticket number. The number reaches `handler` when you call `handler(number)`.
 
-In the ticket form the order is different. The inner `Abs` already binds the ticket placeholder **before** you supply `pair`. Each opening chooses a different ID. Even if you pass the first ticket to the second callback, the callback still remembers the original `x`. Both IDs can display the hint `x`. Compare the objects themselves.
+Compare the two calls with `"hello"`. Step 4 built `with_number` by setting the **remembered** item to 42. The explicit version of the function (`explicit`) keeps that item separate from the code. That also lets `support` find `x` in the last line. You cannot generally discover an ordinary lambda’s dependencies by calling it.
 
-If you already know the ticket number, use `instantiate(42)` in place of `open()`. The form gives you the number and a function. The number reaches that function only when you call `handler(number)`. Try passing `"hello"` instead. Compare the result with `with_number("hello")` in step 4, where the function itself remembers 42.
+[Follow the substitution](../docs/FUNCTIONS.md#can-a-function-itself-fill-a-slot) or [choose a way to wrap a function](../docs/FUNCTIONS.md#which-kind-of-function-do-i-need).
 
-The final line supplies `explicit` instead of `pair` so `support` can see that the original `x` is still free. The library cannot discover an ordinary lambda's dependencies by calling it. [Follow the substitution](../FUNCTIONS.md#can-a-function-itself-fill-a-slot) or [choose a way to wrap a function](../FUNCTIONS.md#which-kind-of-function-do-i-need).
+[Script](functions.py) · [Function wrappers](../src/nominal_sets/functions.py) · [Guide](../docs/FUNCTIONS.md) · [Substitution](../src/nominal_sets/_tree.py) · [Gabbay, Theorem 2.33](https://doi.org/10.2178/bsl/1305810911) · [All lessons](#choose-a-script)
 
 ### private_graph
 
-[Script](private_graph.py) · [Implementation](../src/nominal_sets/graph.py) · [Guide](../PROGRAMS.md#graphs-with-private-vertices) · [Original Graph.hs](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Graph.hs)
+**If you use a route twice, do you share its middle stop?** Each trip goes from `start` to a relay, then from the relay to `end`. We want different relays for the two trips. The script uses the same route twice in `parallel(path, path)`.
+
+Each entry in `edges` is a pair `(source, destination)`. Entries 0 and 1 form the first trip, 2 and 3 the second. Compare the destination of the first step in each trip. Then check that each trip joins up in the middle.
 
 Run `python -m examples private_graph --shell` in your terminal.
 
-**If you reuse the very same path, will the two trips go through the same relay?** The tuple `edges` contains two pairs for each path. A pair records a source at index 0 and a destination at index 1. Compare the first edge of each path, at indices 0 and 2.
-
 ```python
 edges[0][1] == edges[2][1]  # False
+edges[0][1] == edges[1][0]  # True
+edges[2][1] == edges[3][0]  # True
 edges[0][0] == edges[2][0] == start  # True
 edges[1][1] == edges[3][1] == end  # True
 fresh_relays, fresh_edges = network.open()
 fresh_relays[0] == relays[0]  # False
 fresh_edges[0][1] == fresh_edges[1][0]  # True
+set(relays) == {edges[0][1], edges[2][1]}  # True
+set(fresh_relays) == {fresh_edges[0][1], fresh_edges[2][1]}  # True
+set(relays).isdisjoint(fresh_relays)  # True
 ```
 
-The two paths share their public endpoints. Each private relay belongs to one path. Opening the network again gives its relays new identities, so compare edges from **one opening** when tracing a path. The last line checks that the path still joins up. [Try the graph operations](../PROGRAMS.md#graphs-with-private-vertices).
+The two trips share the public endpoints. Each relay belongs to just one trip. Opening the network again gives its private relays new identities. To trace a trip, compare steps from **one opening**. The last three lines check that each opening gives us the private names for its own middle stops and that neither name from the first opening reappears in the second.
+
+[Script](private_graph.py) · [Implementation](../src/nominal_sets/graph.py) · [Guide](../docs/PROGRAMS.md#graphs-with-private-vertices) · [Original Graph.hs](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Graph.hs) · [All lessons](#choose-a-script)
 
 ### assembly
 
-[Script](assembly.py) · [Implementation](../src/nominal_sets/assembly.py) · [Guide](../PROGRAMS.md#assembly) · [Assembly1.hs](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Assembly1.hs) and [Assembly2.hs](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Assembly2.hs)
+**How can a calculator double 3 and still return 3?** A register stores a number. In `direct`, the first register `v` holds 1 + 2. The second, `w`, holds twice that sum. The program returns `w`. In `swapped`, the program exchanges the names in the return instruction just before reading it.
+
+`read_first` does the same two additions but returns the first sum directly. The helper `double` labels its register `"w"`. Try giving the first register that label too. Will the program still know which sum to return?
 
 Run `python -m examples assembly --shell` in your terminal.
 
-A register stores a number. In `direct`, the first register holds 1 + 2 and the second holds twice that sum. What if both registers have the label `"w"`? The helper `double` already uses that label for the second register. Give it to the first as well.
-
 ```python
 direct == add(Lit(1), Lit(2), double, hint="w")  # True
+evaluate(direct), evaluate(swapped)  # (6, 3)
 twice = add(Lit(4), Lit(5), double, hint="w")
 exchange = add(Lit(4), Lit(5), double_and_swap, hint="w")
 evaluate(twice), evaluate(exchange)  # (18, 9)
+swapped == read_first  # False
+v_id, second_add = swapped.continuation.open()
+w_id, last_two = second_add.continuation.open()
+last_two == Swp(Var(v_id), Var(w_id), Ret(Var(w_id)))  # True
 normalise(swapped) == read_first  # True
 ```
 
-Each `add` gives its sum a separate identity. With 4 and 5 the first sum is 9 and the second is 18. Exchanging the registers makes the return instruction read 9, even though both labels are identical. The last line checks the original program directly. After rewriting the exchange, it has the same instructions as the program that returns the first sum. [Explore the interpreter](../PROGRAMS.md#assembly).
+Each `add` gives its sum a separate identity. With 4 and 5 the sums are 9 and 18. Exchanging the names makes the return instruction read 9, even though both labels are `"w"`.
+
+**Would returning the first sum directly fool a test that only checked the answer?** Both `swapped` and `read_first` give 3. Only one contains an exchange. Each addition has a `continuation`, the rest of the program with the new register bound. Open it to get the register ID together with the instructions that use it. After two openings we can read the last two instructions. `Var` refers to a register by its ID. We see an exchange of the two registers followed by a read of the second.
+
+Now look at the last line. `normalise` removes the exchange by changing that read to a read of the first register. Only then do the two programs have the same instructions.
+
+[Script](assembly.py) · [Implementation](../src/nominal_sets/assembly.py) · [Guide](../docs/PROGRAMS.md#assembly) · [Assembly1.hs](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Assembly1.hs) and [Assembly2.hs](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Assembly2.hs) · [All lessons](#choose-a-script)
 
 ### automata
 
-[Script](automata.py) · [Implementation](../src/nominal_sets/automata.py) · [Guide](../AUTOMATA.md) · [Automata theory in nominal sets, Example 3.2](https://doi.org/10.2168/LMCS-10(3:4)2014)
+**Which log will expose a forgotten ID?** A log must contain exactly three events. The last session ID must repeat the first or the second. The checker `machine` remembers both earlier IDs. Its rival `alternative` remembers only the first. Think about `[a, b, a]` and `[a, b, b]`. On which log will the two disagree?
 
 Run `python -m examples automata --shell` in your terminal.
-
-The log checker `machine` accepts three events when the last ID repeats either earlier ID. The competing checker `alternative` remembers only the first. What happens if the third ID has the **label** of the second? Try the two ways of writing it. Then compare repeating the second ID with repeating the first.
 
 ```python
 machine.accepts([a, b, Name("b")])  # False
 machine.accepts([a, b, b])  # True
+machine.accepts([a, b, a]), alternative.accepts([a, b, a])  # (True, True)
+machine.accepts([a, b, b]), alternative.accepts([a, b, b])  # (True, False)
 machine.accepts([b, c, c]), alternative.accepts([b, c, c])  # (True, False)
-machine.accepts([b, c, b]), alternative.accepts([b, c, b])  # (True, True)
+machine.accepts([a, b, b, b])  # False
+machine.accepts(witness), alternative.accepts(witness)  # (True, False)
 first, second, last = witness
 first != second and last == second  # True
 ```
 
-A new `Name("b")` creates a third identity. Using `b` again repeats the second. The search returned a tuple called `witness`, a log on which the two checkers disagree. Its IDs can be completely different from yours. The last line checks the pattern that matters. [See how the machine searches](../AUTOMATA.md#why-the-search-finishes).
+A new `Name("b")` gives you a third ID. Reusing `b` repeats the second. Only the checker that remembers both IDs can recognise the second ID returning. Swap in `b` and `c` and the same pattern still works. Adding a fourth event fails the length rule. The search found an example called `witness`. Its IDs can differ from yours. The last line checks the pattern that matters, two distinct IDs followed by a repeat of the second.
+
+[Script](automata.py) · [Implementation](../src/nominal_sets/automata.py) · [Guide](../docs/AUTOMATA.md) · [Automata theory in nominal sets, Example 3.2](https://doi.org/10.2168/LMCS-10(3:4)2014) · [All lessons](#choose-a-script)
 
 ### shifts
 
-[Script](shifts.py) · [Implementation](../src/nominal_sets/_tree.py) · [Guide](../SLIGHTLY_INFINITE.md#shifts) · [Bojańczyk, Exercise 16](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=25) · [Earlier three-shift rule](https://www.mimuw.edu.pl/~bojan/upload/main-2.pdf#page=4) · [Reachability, Figure 3](https://drops.dagstuhl.de/storage/00lipics/lipics-vol080-icalp2017/LIPIcs.ICALP.2017.1/LIPIcs.ICALP.2017.1.pdf#page=8)
+**Can Ben’s shift do double duty?** Ada and Ben worked the first two shifts, `start = (a, b)`. You want the final two shifts to be Ben and Cal, `(b, c)`. Every three consecutive shifts need three different people. Try `(a, b, c)`. Then try ending with Ben and Ada instead, `end = (b, a)`.
+
+The script calls the solution ending with Ben and Ada `plan`. The search can call on as many helpers as needed. It returns a shortest rota including both pairs, or `None` if there is no solution.
 
 Run `python -m examples shifts --shell` in your terminal.
-
-**Can two shifts count towards both the start and the end?** A rota is a tuple with the ID of one person per shift. Every three consecutive shifts must involve three different people. The lesson starts with Ada and Ben, `start = (a, b)`, then asks to end with Ben and Ada, `end = (b, a)`. Change the requested ending to Ben and Cal.
 
 ```python
 shortest_rota(start, (b, c)) == (a, b, c)  # True
@@ -172,43 +211,54 @@ shortest_rota(start, start) == start  # True
 shortest_rota(start, (c, c)) is None  # True
 valid_rota((c, c))  # True
 len(plan)  # 6
+plan[:2] == start and plan[-2:] == end and len(set(plan)) == 4  # True
 checker.accepts(iter(plan))  # True
 adjacent.accepts((a, a)), checker.accepts((a, a))  # (False, True)
 adjacent.accepts((a, b, a)), checker.accepts((a, b, a))  # (True, False)
-orbit_key(shortest_rota(start, end)) == orbit_key(plan)  # True
+again = shortest_rota(start, end)
+again == plan, orbit_key(again) == orbit_key(plan)  # (False, True)
 ```
 
-The July 2025 book asks about neighbours. `adjacent` rejects an immediate repeat. The earlier draft asks about triples. `checker` and `shortest_rota` use that rule. Compare the two lines of paired results. The second worker breaks up a run, but the first worker still appears twice in three shifts.
+In `(a, b, c)` Ben works just once. Asking for the original starting pair as the ending needs no extra shifts at all. Even `(c, c)` on its own contains no triple to check. But if you start with Ada and Ben, ending with Cal twice would put two Cals in the last triple.
 
-Ben’s existing shift can do double duty. If both pairs coincide, the search is already finished. The two-shift rota `(c, c)` contains no triple. A longer rota ending that way must fail. Run the original search twice and you get new helpers with the same pattern of repeats. An `orbit_key` lets you compare that pattern. The [streaming checker](../src/nominal_sets/automata.py) can check the plan one shift at a time.
+To finish with Ben and Ada, we need two different helpers between the pairs. Ben needs two other people before he can return. The six shifts are Ada, Ben, helper 1, helper 2, Ben, Ada. Each search creates fresh IDs for the helpers. The two plans differ, but `orbit_key` records the same pattern of repeats.
+
+The 2017 draft uses triples, as `checker` and `shortest_rota` do here. The July 2025 book exercise forbids consecutive repeats, the rule in `adjacent`. Compare their answers on two Adas, then on Ada, Ben, Ada. Ben separates Ada’s two shifts, yet she still appears twice in one group of three. Each checker reads one shift at a time.
+
+[Script](shifts.py) · [Implementation](../src/nominal_sets/_tree.py) · [Guide](../docs/SLIGHTLY_INFINITE.md#shifts) · [Checker](../src/nominal_sets/automata.py) · [Bojańczyk, Exercise 16](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=25) · [Earlier three-shift rule](https://www.mimuw.edu.pl/~bojan/upload/main-2.pdf#page=4) · [Reachability, Figure 3](https://drops.dagstuhl.de/storage/00lipics/lipics-vol080-icalp2017/LIPIcs.ICALP.2017.1/LIPIcs.ICALP.2017.1.pdf#page=8) · [All lessons](#choose-a-script)
 
 ### rotation
 
-[Script](rotation.py) · [Implementation](../src/nominal_sets/_tree.py) · [Guide](../SLIGHTLY_INFINITE.md#rotation) · [Bojańczyk, Example 27](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=59) · [Cyclic shifts, Example 1](https://drops.dagstuhl.de/storage/00lipics/lipics-vol080-icalp2017/LIPIcs.ICALP.2017.1/LIPIcs.ICALP.2017.1.pdf#page=3)
+**Do two cameras see the same lamp?** It flashes red, blue, green on a loop. Call the colours `a`, `b` and `c`. One camera records `first = (a, b, c)`. If the other starts on green it should see green, red, blue. Could it ever see red, green, blue, the recording `reflected`?
+
+Here `+` joins two recordings. `accepts` asks if the second could come from starting the first at a different point or replaying it from the start.
 
 Run `python -m examples rotation --shell` in your terminal.
-
-**Can you recognise the signal if you miss its first flash?** The lamp repeats red, blue, green. We call those colours `a`, `b`, `c`. The first camera recorded `first = (a, b, c)`. The second camera can start anywhere in the loop. Try starting on green, then try following the colours backwards.
 
 ```python
 accepts(first + (c, a, b))  # True
 accepts(first + reflected)  # False
 support(first) == support(reflected)  # True
+reflected in cycle(first)  # False
 len(cycle((a, a, a)))  # 1
 accepts(word, distinct=True)  # True
 accepts(repeated), accepts(repeated, distinct=True)  # (True, False)
 accepts(swap(word, b, c))  # True
 ```
 
-The book uses three distinct colours. The paper allows repeats. Here `repeated` is `(a, b, b) + (b, b, a)`. The set of colours alone loses their order. `cycle(first)` keeps all three allowed recordings. When every flash is red they coincide. Replacing blue by green and green by blue on both cameras preserves agreement even though it changes what each camera sees.
+Both recordings use the same colours, as `support` shows. Their order still matters. Red is followed by blue in every turn of the original cycle. The set `cycle(first)` keeps all three valid starts. When every flash is red, all starts give the same recording.
+
+For the final three checks, `word` joins `first` to `(b, c, a)`. The book requires three different colours. The paper allows repeats, such as `repeated = (a, b, b) + (b, b, a)`. Exchanging blue and green on **both** cameras preserves agreement.
+
+[Script](rotation.py) · [Implementation](../src/nominal_sets/_tree.py) · [Guide](../docs/SLIGHTLY_INFINITE.md#rotation) · [Bojańczyk, Example 27](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=59) · [Cyclic shifts, Example 1](https://drops.dagstuhl.de/storage/00lipics/lipics-vol080-icalp2017/LIPIcs.ICALP.2017.1/LIPIcs.ICALP.2017.1.pdf#page=3) · [All lessons](#choose-a-script)
 
 ### parcels
 
-[Script](parcels.py) · [Implementation](../src/nominal_sets/_tree.py) · [Guide](../SLIGHTLY_INFINITE.md#parcels) · [Bojańczyk, Example 11](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=15) · [Bojańczyk and colleagues, Example 8](https://www.labri.fr/perso/anca/Publications/bdmss11.pdf#page=6)
+**Which two parcels prove the order changed?** A van loads `[a, b, c]`. The parcel labelled `b` comes out last, after `c`. The function `reversed_pair` looks at neighbours in the loading list and returns the first pair that came out in reverse order. This check requires each parcel exactly once in each list.
+
+Next try the script’s own scans, `loaded = [a, b, c]` and `unloaded = [b, a, c]`. In `renamed` we replace `a` with `x` in both lists.
 
 Run `python -m examples parcels --shell` in your terminal.
-
-**Which two parcels prove that the order changed?** The loading scan is `loaded = [a, b, c]`. Put each ID in the unloading scan exactly once. The function returns the first pair of neighbours in loading order whose relative order changed.
 
 ```python
 reversed_pair(loaded, [a, c, b]) == (b, c)  # True
@@ -219,57 +269,71 @@ orbit_key(scans) == orbit_key((loaded, loaded))  # False
 reversed_pair(*renamed) == (x, b)  # True
 scan_pattern(loaded, unloaded)  # (1, 0, 2)
 scan_pattern(loaded, partial)  # (2, 0, None)
+scan_pattern(loaded, [b, c, a])  # (1, 2, 0)
 ```
 
-In the book, the two lists may share only some IDs. With `partial = [c, a, x]`, the first two IDs appeared at positions 2 and 0 in the first list. `None` means x is new. The paper’s reversal question requires a complete match.
+Each list alone contains three different IDs. Its `orbit_key` only sees that pattern. Combining the two lists in `scans` keeps the connection between sightings of each parcel. The star in `*renamed` passes the two renamed lists as separate arguments.
 
-Each list on its own contains three different IDs. Comparing the lists together keeps the connection between the two sightings of each parcel. Try `reversed_pair(loaded, [b, a, a])`. The resulting `ValueError` flags a duplicate. You can correct the scan at the same prompt.
+The book also considers partial overlap. `scan_pattern` reads each unloading ID and gives its loading position, counting from zero. For `partial = [c, a, x]` we get 2 for `c`, 0 for `a` and `None` for the new `x`. Compare this with `reversed_pair(loaded, partial)`. That deliberately raises `ValueError` because `b` is missing and `x` is extra. Try `reversed_pair(loaded, [b, a, a])` for a duplicate. You can keep using the same prompt.
+
+[Script](parcels.py) · [Implementation](../src/nominal_sets/_tree.py) · [Guide](../docs/SLIGHTLY_INFINITE.md#parcels) · [Bojańczyk, Example 11](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=15) · [Bojańczyk and colleagues, Example 8](https://www.labri.fr/perso/anca/Publications/bdmss11.pdf#page=6) · [All lessons](#choose-a-script)
 
 ### checkpoints
 
-[Script](checkpoints.py) · [Implementation](../src/nominal_sets/_tree.py) · [Guide](../SLIGHTLY_INFINITE.md#checkpoints) · [Bojańczyk, Examples 14 and 15](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=41)
+**Did the hikers retrace their steps?** The scans are gate, bridge, hill, bridge, gate, written `(a, b, c, b, a)`. A palindrome reads the same forwards and backwards. Now require a single middle scan showing the starting gate. Which test does the walk pass? Compare `trail = (a, b, a, b, a)`.
+
+On another walk two scanners use different IDs. Going out, the scans are `(a, b, b)`. Coming back, they are `(x, x, y)`. Could the records match if we translate the IDs?
 
 Run `python -m examples checkpoints --shell` in your terminal.
-
-**Did the hikers come back the same way?** The gate, bridge and hill have IDs `a`, `b` and `c`. Read the tuple backwards. Does it match the original? Now impose an extra rule. The single middle scan must show the gate where this trip began.
 
 ```python
 is_palindrome((a, b, c, b, a), middle_is_first=True)  # False
 is_palindrome((a, b, c, b, a))  # True
 is_palindrome(trail, middle_is_first=True)  # True
 is_palindrome((a, b, b, a))  # True
+is_palindrome((a, b, b, a), middle_is_first=True)  # False
 rename.apply(outward[::-1]) == homeward  # True
 return_map(outward, (x, y, x)) is None  # True
+return_map(outward, (x, x, x)) is None  # True
 ```
 
-The hill is in the middle of the first trip. In `trail` it is the gate. For scanners with different IDs, `return_map` tries one consistent translation of every visit. It cannot translate the same bridge to both x and y.
+The first trip has the hill in the middle. In `trail` the middle scan is the gate. A trip with four scans can read the same backwards but has no single middle scan.
+
+For the two scanners, `outward[::-1]` reads the outward scans backwards. The translation `rename` pairs the bridge with `x` and the gate with `y`. Changing the return to `(x, y, x)` would give the bridge two IDs. Changing it to `(x, x, x)` would merge two checkpoints. Both fail. A successful match only shows that a translation is possible. To identify the physical checkpoints you still need a map.
+
+[Script](checkpoints.py) · [Implementation](../src/nominal_sets/_tree.py) · [Guide](../docs/SLIGHTLY_INFINITE.md#checkpoints) · [Bojańczyk, Examples 14 and 15](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=41) · [All lessons](#choose-a-script)
 
 ### balances
 
-[Script](balances.py) · [Implementation](../src/nominal_sets/_tree.py) · [Guide](../SLIGHTLY_INFINITE.md#balances) · [Bojańczyk, Example 61](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=119)
+**Where did the hub go?** North (`a`) sends three crates to a hub (`d`). The hub sends one to East (`b`) and two to West (`c`). The script calls this route `via`. Which depots should appear in a report of changes to stock?
+
+The script calls the target stock changes `changes` and the direct deliveries `plan`. Try two smaller cases first. In the list of changes, negative means crates leave and positive means crates arrive. The planner produces moves of the form `(sender, receiver, count)`.
 
 Run `python -m examples balances --shell` in your terminal.
-
-**Which depots actually gained or lost crates?** A negative number means stock leaves. A positive number means stock arrives. The planner turns those changes into moves of the form `(sender, receiver, count)`.
 
 ```python
 plan_transfers(((a, -4), (b, 4))) == ((a, b, 4),)  # True
 plan_transfers(((a, -1), (a, 1)))  # ()
+via == ((a, d, 3), (d, b, 1), (d, c, 2))  # True
 d in support(via)  # True
 d in support(net_changes(via))  # False
 dict(net_changes(via)) == dict(changes)  # True
 plan_transfers(renamed) == swap(plan, a, d)  # True
 ```
 
-The hub d appears in the route. All three crates leave it again, so the final changes contain no reference to d. Try `plan_transfers(((a, -4), (b, 3)))`. A `ValueError` points out the missing crate. Correct the numbers at the same prompt.
+The hub receives three crates and sends three. Its stock finishes unchanged, so `net_changes` drops it. Here `support` gives the IDs still present. We compare totals as dictionaries to ignore the order of the rows.
+
+In `renamed` the hub supplies the crates instead of North. The planner considers depots in order of appearance, so exchanging those two IDs before planning has the same effect as exchanging them afterwards. Try `plan_transfers(((a, -4), (b, 3)))`. This deliberately raises `ValueError` because one crate is unaccounted for. Change 3 to 4 to balance the stock.
+
+[Script](balances.py) · [Implementation](../src/nominal_sets/_tree.py) · [Guide](../docs/SLIGHTLY_INFINITE.md#balances) · [Bojańczyk, Example 61](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=119) · [All lessons](#choose-a-script)
 
 ### intervals
 
-[Script](intervals.py) · [Implementation](../src/nominal_sets/_tree.py) · [Guide](../SLIGHTLY_INFINITE.md#intervals) · [Bojańczyk, Example 38](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=74) and [Example 81](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=180)
+**Can we reuse yesterday’s check for double bookings?** The hall was booked from 9 to 11 and from 10 to 12. Today the lab is booked from 2 to 5 and from 4 to 8. Which two rows clash each day? What if one meeting ends just as the next begins?
+
+Each row gives a room ID, a start and an end. The script saves yesterday’s answer in `cache`, a dictionary. The two schedules are `old` and `new`.
 
 Run `python -m examples intervals --shell` in your terminal.
-
-**Can we reuse yesterday’s conflict check?** Each row gives a room ID and two times. Look at the order in which bookings begin and end. Two meetings in the same room can share a boundary without overlapping.
 
 ```python
 conflicts([(hall, 9, 11), (hall, 11, 12)])  # ()
@@ -277,157 +341,252 @@ conflicts([(hall, 9, 11), (hall, 10, 12)])  # ((0, 1),)
 conflicts([(hall, 9, 11), (lab, 10, 12)])  # ()
 schedule_key(old) == schedule_key(new)  # True
 cache[schedule_key(new)]  # ((0, 1),)
+cache[schedule_key(new)] == conflicts(new)  # True
 schedule_key(apart) in cache  # False
+conflicts(apart)  # ()
 ```
 
-The pair `(0, 1)` identifies the two rows that clash. `schedule_key` keeps room sharing, endpoint order and ties. The actual times can change, so the same key can cover meetings with different durations.
+The pair `(0, 1)` means the first two rows clash. Sharing a boundary leaves no time in common. The key keeps row order, which rows share rooms, and how all the start and end times compare, including ties. That is enough to reuse the clash result. A bill based on hours needs the original times. The first booking grew from two hours to three.
+
+In `apart` the same lab is booked from 2 to 4 and from 5 to 8. There are still four different times, but the first meeting now ends before the second begins.
+
+[Script](intervals.py) · [Implementation](../src/nominal_sets/_tree.py) · [Guide](../docs/SLIGHTLY_INFINITE.md#intervals) · [Bojańczyk, Example 38](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=74) and [Example 81](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=180) · [All lessons](#choose-a-script)
 
 ### logic
 
-[Script](logic.py) · [Implementation](../src/nominal_sets/logic.py) · [Guide](../LOGIC.md) · [Gabbay, Corollary 9.4.4](https://gabbay.org.uk/papers/theida.pdf#page=41) and [Theorem 6.5](https://doi.org/10.2178/bsl/1305810911)
+**Can a new badge printed with “guest” still be available?** We reserve two particular badges, `guest` and `admin`. We can compute the answer to “which badges are available?” before the new badge exists.
+
+First try `different(guest)`. It asks whether the badge you offer differs from `guest`. The script’s `available` checks both reservations. The function `answers` describes all the badges that pass a test. The lesson leaves you `result = answers(available)`.
 
 Run `python -m examples logic --shell` in your terminal.
-
-Two badges, `guest` and `admin`, are reserved. The function `different(guest)` asks one specific question about its next argument. Is the badge you offer different from `guest`? Predict which badges pass. Then compare that rule with `available`, which checks both reservations.
 
 ```python
 different(guest)(guest), different(guest)(admin)  # (False, True)
 other = answers(different(guest))
 guest in other, admin in other  # (False, True)
 guest in result, admin in result  # (False, False)
+result.cofinite, result.exceptions == {guest, admin}  # (True, True)
 spare = Name("guest")
 spare in other, spare in result  # (True, True)
+available(spare)  # True
 ```
 
-Here `other` describes every badge except `guest`, while `result` describes all the available badges. Both include `spare`, which we created **after** computing the answers. Neither test cares about the lettering on a badge. A rule that inspected lettering would break the reasoning that lets one fresh badge stand for every other fresh badge. [See why three checks suffice](../LOGIC.md#what-makes-the-calculation-finite).
+Here `other` excludes only `guest`. For the second test, `result.cofinite` means that all but finitely many badges of this kind pass. The exceptions are exactly the two reserved badges. Both `other` and `result` include `spare`, even though we made it after computing the answers.
+
+Three checks suffice for `available`. Try each reserved ID and one ID different from both. Swapping any two unreserved IDs leaves the test unchanged. A test that inspected the printed letters could distinguish those IDs and break the argument.
+
+[Script](logic.py) · [Implementation](../src/nominal_sets/logic.py) · [Guide](../docs/LOGIC.md) · [Why three checks suffice](../docs/LOGIC.md#what-makes-the-calculation-finite) · [Gabbay, Corollary 9.4.4](https://gabbay.org.uk/papers/theida.pdf#page=41) and [Theorem 6.5](https://doi.org/10.2178/bsl/1305810911) · [All lessons](#choose-a-script)
 
 ### idealised_eutxo
 
-[Script](idealised_eutxo.py) · [Implementation](../src/nominal_sets/eutxo.py) · [Guide](../EUTXO.md) · [Algebras of UTxO blockchains, §3](https://doi.org/10.1017/S0960129521000438) · [Original Haskell](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/IdealisedEUTxO.hs)
+**Who checks a jump from 7 to 9?** An output in the first transaction (`start`) stores 7 and a rule permitting only an increment by one. A later transaction (`later`) asks to spend that record and create an 8. A name called a **position** links the request to its record. Only when the two positions match can the rule check the request.
+
+Splitting the accepted history gives two pieces, `issue` and `spend`, with a fresh position for the link. What happens if you try to join `issue` to the original `later` instead?
 
 Run `python -m examples idealised_eutxo --shell` in your terminal.
 
-**What goes wrong if you rejoin the wrong pieces?** A counter moves from 7 to 8. The original fragments are `start` and `later`. Splitting that history gives another pair, `issue` and `spend`, with a fresh name for the connection. Try mixing the first piece of one pair with the second piece of the other. A blockchain here is a valid history with every input accounted for.
-
 ```python
 e.is_blockchain(issue.then(later))  # False
-mixed = issue.then(later)
-e.is_chunk(mixed), len(mixed.utxis)  # (True, 1)
+mismatch = issue.then(later)
+e.is_chunk(mismatch), len(mismatch.utxis)  # (True, 1)
 issue.utxos[0].position == later.utxis[0].position  # False
 issue.then(spend) == start.then(later)  # True
+e.is_blockchain(issue.then(spend))  # True
+start.then(update("increment", 8)) == history  # True
 history.utxos[0].datum  # 8
 ```
 
-`mixed` is a valid fragment. Its input is still waiting for an earlier output at the right position. The two correctly matched pairs each pass the spending rule and leave the same new value available. Changing a private name preserves the history when you change both ends together. See [checking a spend](../EUTXO.md#checking-a-spend).
+The mismatched pieces form a valid fragment (`is_chunk`), but one input is still waiting for an output with the right position. A blockchain here is a valid fragment with no waiting inputs. `utxis` lists those inputs, `utxos` the unspent outputs.
+
+Both correctly joined pairs pass the rule and leave 8 available. The private name can change when both ends change together. To see a matched request fail the rule, try `start.then(update("increment", 9))`. Expect `ValidationError`. Replace 9 with 8 and the join succeeds.
+
+[Script](idealised_eutxo.py) · [Implementation](../src/nominal_sets/eutxo.py) · [Guide](../docs/EUTXO.md) · [Algebras of UTxO blockchains, §3](https://doi.org/10.1017/S0960129521000438) · [Original Haskell](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/IdealisedEUTxO.hs) · [All lessons](#choose-a-script)
 
 ### pi
 
-[Script](pi.py) · [Implementation](../src/nominal_sets/pi.py) · [Guide](../PI.md) · [A Calculus of Mobile Processes, I](https://doi.org/10.1016/0890-5401(92)90008-4)
+**Can a second mailbox marked “report” receive the answer?** A client sends a private return address to a server and gets a reply. The client now offers that answer on the mailbox `report`. The script calls this waiting sender `final`. In a separate race (`race`), two senders compete for one reader.
+
+`Parallel` puts a sender and reader together. The reader takes one message and then stops. Compare giving the reader the original address with giving it another one with the same label.
+
+Now look at the message itself. The server sent a name called `value`. Would you notice if the client passed on a different name with the same label? Try a second server that replies with `replacement`. Both replies are labelled `"answer"`.
 
 Run `python -m examples pi --shell` in your terminal.
-
-**Can you finish the delivery?** The client sends a private return address on a public channel. The server uses that address to reply. At this point `final` is a `Send` offering the answer on `report`. A send needs a reader. Predict what happens if the reader uses the same label on a new address.
 
 ```python
 steps(Parallel(final, receive(report, lambda _: Stop())))  # (Stop(),)
 other = Name("report")
 steps(Parallel(final, receive(other, lambda _: Stop())))  # ()
 other == report  # False
+steps(final), steps(Stop())  # ((), ())
+final == Send(report, value)  # True
+replacement = Name("answer")
+replacement.hint == value.hint, replacement == value  # (True, False)
+other_server = receive(request, lambda address: Send(address, replacement))
+waiting_again, = steps(Parallel(client, other_server))
+reported, = steps(waiting_again)
+reported == Send(report, replacement), reported == final  # (True, False)
 [pending.message.hint for pending in outcomes(race)]  # ['b', 'a']
+{p.message for p in outcomes(race)} == {a, b}  # True
 ```
 
-`steps` returns a tuple of possible next states. `(Stop(),)` means one move finishes the job. The empty tuple means the message is still waiting here. The two addresses have the same label but different identities. In the race, both senders use the reader’s actual address. Each entry in the list shows the losing message in a different run. See [how communication works](../PI.md).
+`steps` lists possible next states. `(Stop(),)` means one move finishes the job. The empty tuple means there is no internal step. Here the two mailboxes have different IDs, so the message keeps waiting. Even a finished program has no next move, so inspect the state as well as the list of moves.
+
+The reader above ignores the message. It would stop just as happily if the client sent the wrong answer. That is why we also compare the reports. The mailbox stays the same and the message changes with the server’s reply.
+
+In `race` two senders offer `a` and `b` at the same address. The reader can take just one. Each outcome shows the message still waiting. Both outcomes are possible. The order printed by the program tells you how it explores them.
+
+[Script](pi.py) · [Implementation](../src/nominal_sets/pi.py) · [Guide](../docs/PI.md) · [A Calculus of Mobile Processes, I](https://doi.org/10.1016/0890-5401(92)90008-4) · [All lessons](#choose-a-script)
 
 ### pi_fm
 
-[Script](pi_fm.py) · [Implementation](../src/nominal_sets/pi_fm.py) · [Guide](../PI_FM.md) · [The π-Calculus in FM, §3.2](https://doi.org/10.1007/978-94-017-0253-9_10)
+**Does an extra private exchange matter?** Imagine two programs that offer exactly the same public report. One (`handshake`) must first exchange a message in private. The other (`report`) is ready immediately. The comparison `bisimilar` asks if each can match every step the other can take, then keep matching afterwards. What happens if we add one silent step, `Tau`, before `report`?
+
+Now compare two senders. Both put two messages in the same public mailbox `a`. Each message contains an address. One sender (`shared`) sends an address twice. The other (`separate`) sends two different addresses. Check `.channel` for the mailbox and `.message` for the address inside each message.
 
 Run `python -m examples pi_fm --shell` in your terminal.
-
-**Can we tell that two programs did different things before reporting?** In `handshake`, one participant sends a message to another on a private channel. In `report`, the public message is ready immediately. `bisimilar` compares every possible step and what can happen afterwards. Predict whether the private exchange matters.
 
 ```python
 bisimilar(handshake, report)  # False
 steps(handshake) == (report,)  # True
 bisimilar(handshake, Tau(report))  # True
-another, (action, remainder) = first.open()
-action.message == another == remainder.message  # True
-another == r  # False
+handshake == Tau(report)  # False
+fresh_address, (outgoing, remainder) = first.open()
+outgoing.channel == a == remainder.channel  # True
+outgoing.message == fresh_address == remainder.message  # True
+fresh_address == r  # False
 repeats_channel(shared), repeats_channel(separate)  # (True, False)
+bisimilar(shared, separate)  # False
 ```
 
-The private exchange counts as one silent step, just like `Tau`. The next three lines revisit the sender called `shared`. Each opening of its first offer supplies a fresh address. Within **one** opening the offered message and the next send agree on that address. This is why the listener can recognise a repeat.
+The private exchange counts as one silent step under this comparison. `handshake` makes two parties communicate. `Tau(report)` explicitly takes a silent step. They have different instructions (`==` gives `False`) but each can match the other’s actions (`bisimilar` gives `True`).
 
-The helper `repeats_channel` compares the two **addresses sent**. Both senders use the same public mailbox `a`. The question is whether the address inside the second message matches the first. Why would `repeats_channel(handshake)` fail? It starts with a silent step, so there is no first address to compare. See [what an observer can learn](../PI_FM.md).
+`first` describes the first offer from `shared`. Opening it gives the message and the rest of the plan together. Each opening supplies a fresh address, so `fresh_address` differs from the earlier `r`. Within one opening, the two sends use the same address. That is the repeat the listener detects.
+
+`repeats_channel` checks the two **addresses sent**. It needs a single unambiguous send at each step. Try `repeats_channel(handshake)` to see `ValueError`. Its first move is silent, so there is no address to compare yet.
+
+[Script](pi_fm.py) · [Implementation](../src/nominal_sets/pi_fm.py) · [Guide](../docs/PI_FM.md) · [The π-Calculus in FM, §3.2](https://doi.org/10.1007/978-94-017-0253-9_10) · [All lessons](#choose-a-script)
 
 ### untyped_lambda
 
-[Script](untyped_lambda.py) · [Implementation](../src/nominal_sets/untyped_lambda.py) · [Guide](../PROGRAMS.md#untyped-lambda-calculus) · [Original UntypedLambda.hs](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/UntypedLambda.hs)
+**Can a local parameter steal the first input?** Try a function that takes two inputs one at a time and keeps the first. If you give it `y` and then `x`, it should return `y`. But suppose its second parameter is also called `y`.
+
+After supplying the first input, the script gives you two functions to compare. The correct one is `result`. A careless rewrite gave `captured`. Supply the same second input to both. `App` builds a call, `Var(x)` stands for a use of the name `x` and `whnf` evaluates the call far enough to see which variable comes back.
 
 Run `python -m examples untyped_lambda --shell` in your terminal.
-
-A function takes two inputs one at a time and keeps the first. After you supply `y`, the function called `result` is waiting for the second input. The function called `captured` is what you would get by replacing letters carelessly. Which one remembers `y` when you supply `x`?
-
-`App` builds a call, `Var(x)` represents a use of the variable `x`, and `whnf` evaluates enough of the call to reveal the answer. Read the returned name’s spelling with `.name.hint`, then check the identity directly.
 
 ```python
 whnf(App(result, Var(x))).name.hint  # 'y'
 whnf(App(captured, Var(x))).name.hint  # 'x'
 whnf(App(result, Var(x))) == Var(y)  # True
+whnf(App(captured, Var(x))) == Var(x)  # True
+whnf(App(result, Var(y))) == whnf(App(captured, Var(y)))  # True
 whnf(App(result, Var(x))) == Var(Name("y"))  # False
 ```
 
-The first function remembers the original `y`. The last line makes another variable with the same spelling. Equality tells the two apart. [Follow the evaluation rules](../PROGRAMS.md#untyped-lambda-calculus) to see where `whnf` stops.
+`result` remembers the outside `y`. In `captured` the second parameter has taken over that use, so the function returns the second input. If you supply `y` twice, the mistake becomes invisible in the answers.
+
+The field `.name.hint` gives you the spelling. The last line creates a new variable with the same spelling, and equality tells the two apart. [Build this example from ordinary Python](#follow-the-lambda-lesson).
+
+[Script](untyped_lambda.py) · [Implementation](../src/nominal_sets/untyped_lambda.py) · [Guide](../docs/PROGRAMS.md#untyped-lambda-calculus) · [Original UntypedLambda.hs](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/UntypedLambda.hs) · [All lessons](#choose-a-script)
 
 ### system_f
 
-[Script](system_f.py) · [Implementation](../src/nominal_sets/system_f.py) · [Guide](../SYSTEM_F.md) · [Original SystemF.hs](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/SystemF.hs)
+**What does it mean for a function to be the number 3?** Give it a step `s` and a starting value `z`. It must apply the step three times, giving `s(s(s(z)))`. This way of representing a number is called a **Church numeral**. In System F we first choose the type of value the step works on.
+
+The script uses `three = church(3)` to build that program and `total = add(church(2), three)` for 2 + 3. Its `add(m, n)` starts at `n` and repeats the step “add one” `m` times. `decode_church` counts the steps represented by the result. Predict what happens if you put zero in each position in turn.
 
 Run `python -m examples system_f --shell` in your terminal.
 
-In System F, a function can take a type before it takes a value. A **Church numeral** takes a type, a step function for values of that type and a starting value. The numeral says how often to repeat the step. `add(m, n)` uses “add one” as the step and starts at `n`.
-
-`three` is a program. `decode_church` runs the counting experiment and gives you a Python integer. What happens if you change only the starting value? What if you make the number of steps zero instead?
-
 ```python
 decode_church(add(three, three))  # 6
+decode_church(total)  # 5
+reverse_sum = add(three, church(2))
+decode_church(reverse_sum)  # 5
+total == reverse_sum  # False
+total.argument == three  # True
+reverse_sum.argument == church(2)  # True
 decode_church(add(three, church(0)))  # 3
 decode_church(add(church(0), three))  # 3
 pretty(normalise(church(0)))  # 'ΛX. λs:X → X. λz:X. z'
 ```
 
-Both experiments give three for different reasons. The first counts up from zero. The second leaves the starting value alone. In the last line, read from the final dot. The body returns the starting value `z` without ever calling the step function `s`. [Trace the two kinds of function call](../SYSTEM_F.md).
+**Which number did we start at?** The answer 5 cannot tell us. Look at the program before evaluating it. Its outermost call supplies the starting value, stored in `.argument`. In `total` we start at three and count up twice. In `reverse_sum` we start at two and count up three times. The two programs differ even though their answers agree.
+
+`add(three, church(0))` starts at zero and counts up three times. `add(church(0), three)` starts at three and takes no steps. Both give three for different reasons.
+
+The last line simplifies the program for zero and prints it. Read from the final dot. The body returns the starting value `z` without ever calling the step function `s`.
+
+[Script](system_f.py) · [Implementation](../src/nominal_sets/system_f.py) · [Guide](../docs/SYSTEM_F.md) · [Original SystemF.hs](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/SystemF.hs) · [All lessons](#choose-a-script)
 
 ### no_lf
 
-[Script](no_lf.py) · [Implementation](../src/nominal_sets/no_lf.py) · [Type checker](../src/nominal_sets/no_core.py) · [Guide](../NO_LF.md) · [Edward Kmett’s No](https://github.com/ekmett/no) · [Ticket example](https://github.com/ekmett/no/blob/2a85f5034f6df69f534b0028106ecd1628b6190a/examples/ticket.lno#L12-L32)
+**How far back must we look to find a name?** In `lambda item: x(item)` the input `item` comes from this function. The function `x` comes from outside. The language No can represent each use by its distance from its declaration, counting from zero. Here `#0` finds the input. `#1` looks past that input to find `x`. Read `(λ. (#1 #0))` as “take one input and call the outside function on it”.
+
+In the script’s `applied` the local and outside names both carry the label `"x"`. Calling the local one `item` here makes the two roles easier to see. Give `to_indices` a list of outside names, nearest first. If you insert an extra name in front of `x`, which distance changes?
+
+The rest of the exercise follows two other examples from the script. A program evaluates to zero. Then a passenger chooses a seat or a refund using one ticket.
 
 Run `python -m examples no_lf --shell` in your terminal.
-
-In No, a reference can be a distance. `#0` means the nearest declaration. `#1` skips one declaration. The Python object `applied` describes a function that calls the outside function `x` on its own input. Read `(λ. (#1 #0))` as “take an input and pass it to the function one place further out”.
-
-Give `to_indices` a list of outside names, nearest first. The local input is already inside `applied`. Which number changes if you insert an extra name between that input and the outside `x`?
 
 ```python
 display(to_indices(applied, [Name("extra"), x]))  # '(λ. (#2 #0))'
 display(to_indices(applied, [x]))  # '(λ. (#1 #0))'
 support(applied) == {x}  # True
+[t for t, p in trace] == [term, App(term.argument, Lit(0)), Lit(0)]  # True
+len(trace) == 3 and trace[-1] == (final_term, final_proof)  # True
 verify(term, proof) == verify(final_term, final_proof) == BASE  # True
 all(verify(t, p) == BASE for t, p in trace)  # True
 free_counts(choices)[ticket]  # 2
-refund = lf.whnf(lf.Proj("snd", choices))
-free_counts(refund)[ticket]  # 1
+refund_request = lf.whnf(lf.Proj("snd", choices))
+free_counts(refund_request)[ticket]  # 1
+seat_request = lf.whnf(lf.Proj("fst", choices))
+free_counts(seat_request)[ticket]  # 1
 ```
 
-The two calls to `verify` compare the starting program and its result. The next line checks the whole trace, one program and proof at a time. Each has type `BASE`, the type of numbers in this example.
+Only the distance to the outside function changed. `support` still finds the same outside name `x`.
 
-The index of the outside function changes with the list. The original `x` stays the same. `support` finds the outside names and `free_counts` counts each use. In the ticket example, the offer `choices` has two branches. `"snd"` picks the second and `lf.whnf` evaluates that choice. Try `"fst"` for a seat. Either decision spends one ticket. [Follow the program, its proof and the ticket rules](../NO_LF.md).
+The display omits parameter types. For the calculation, inspect `trace`. Each entry pairs a program `t` with a proof `p`. Read the programs in order. We start with `term`. Its argument, `term.argument`, is the identity function. After one step we have just that function applied to zero. The next step gives zero. Checking all three programs catches a missing step even if the final answer is right.
+
+The two `verify` checks ask a different question. Does each proof establish the type `BASE`, the type of numbers here? A program returning 1 could pass those type checks too.
+
+For the ticket, `free_counts` counts uses in the written offer. Both alternatives mention the ticket. `lf.Proj` picks one and `lf.whnf` evaluates the choice. Each request mentions the ticket once. In the longer guide, `seat` and `refund` are the types of the two possible results. The counts describe the expressions. The script also checks the service against its type, which requires one ticket use on either path.
+
+[Script](no_lf.py) · [Implementation](../src/nominal_sets/no_lf.py) · [Type checker](../src/nominal_sets/no_core.py) · [Guide](../docs/NO_LF.md) · [Edward Kmett’s No](https://github.com/ekmett/no) · [Ticket example](https://github.com/ekmett/no/blob/2a85f5034f6df69f534b0028106ecd1628b6190a/examples/ticket.lno#L12-L32) · [All lessons](#choose-a-script)
+
+### loop
+
+**Which 2 stops the loop?** [Two short Python functions](../docs/LOOP.md) both end with `return p_N`. In `old_limit` this reads a fixed 2. In `new_limit` it reads your input. Giving both functions 2 hides the difference. Try 3.
+
+Start at 2 and double on every pass. Passes are numbered from 0. For the inputs below, each function chooses the number of the last pass. `before` and its correct rename `renamed` use the fixed 2. The faulty edit `captured` uses your input. Which loop doubles once more?
+
+Try stopping just before the line beginning `fixed =`. The faulty version is `condition("p_N", "p_p_N", "p_N")`. The first two arguments name the input and the fixed 2. The last names the one to read. How would you repair that last argument?
+
+Run `python -m examples loop --shell` in your terminal. You need only Python.
+
+```python
+run(renamed, 3), run(captured, 3)  # (16, 32)
+old_limit(3), new_limit(3)  # (2, 3)
+old_limit(2), new_limit(2)  # (2, 2)
+run(renamed, 2), run(captured, 2)  # (16, 16)
+alpha_eq(before, renamed), alpha_eq(before, captured)  # (True, False)
+fixed = condition("p_N", "p_p_N", "p_p_N")
+spellings(fixed)  # ('p_N', 'p_p_N', 'p_p_N')
+alpha_eq(before, fixed)  # True
+run(fixed, 3), run(captured, 3)  # (16, 32)
+run(fixed, 0), run(captured, 0)  # (16, 4)
+```
+
+Passes 0, 1 and 2 produce 4, 8 and 16. At input 3 the faulty loop also runs pass 3 and reaches 32. At input 0 it still doubles once, on pass 0.
+
+The two checks after `fixed =` answer different questions. Did we keep the new names? `spellings` reads back the labels of the input, the constant and the use. Did we keep the original connection? `alpha_eq` checks which definition the loop uses. Try `fixed = before` and repeat the two checks. The connection will be right, but the names will be the old ones. [Follow the binding](../docs/LOOP.md#compare-the-bindings) or [try the same change on an ONNX model](../optional/onnx_loop/README.md).
+
+[Script](loop.py) · [Names and binders](../src/nominal_sets/_core.py) · [Comparison](../src/nominal_sets/_tree.py) · [Guide](../docs/LOOP.md) · [ONNX discussion](https://github.com/onnx/onnx/pull/9241) · [All lessons](#choose-a-script)
 
 ## Build two examples from scratch
 
 ### Follow the first run
 
-The first command opens [`examples/__main__.py`](__main__.py), which selects [route.py](route.py). Find `make_route()` in that file. It makes one marker called `start` and uses it twice. The spelling inside quotation marks on the button is an ordinary Python string.
+The command `python -m examples` runs [`examples/__main__.py`](__main__.py), which selects [route.py](route.py). Find `make_route()` in that file. It makes one marker called `start` and uses it twice. The spelling inside quotation marks on the button is an ordinary Python string.
 
 | In the program | What Python has | What to try |
 |---|---|---|
@@ -437,7 +596,7 @@ The first command opens [`examples/__main__.py`](__main__.py), which selects [ro
 
 Run `python -m examples route --shell` beside `pyproject.toml`. Wait for the Python prompt (`>>>`). The lesson’s `start` and `route` are ready. For the first experiment, type `route.instantiate("work")["hops"]` and press Enter. Try the next two expressions below.
 
-The first three lines of this transcript show how to create the same objects in a fresh Python session. In the lesson shell you can start at line four. Type the text after each `>>>`. The other lines show the answers.
+If you [installed the library](#install-for-your-own-programs), start a fresh Python session and type all six commands. **In the route lesson’s shell, start with the fourth command.** The first three lines would replace two of the lesson’s objects. Reusing the existing ones keeps everything connected. Type the text after each `>>>`. The other lines show the answers.
 
 ```pycon
 >>> from nominal_sets import Abs, Name
@@ -452,7 +611,7 @@ False
 
 ```
 
-Try `"station"` next. The button is still marked `"start"`. Type `exit()` to return to your terminal.
+Try `route.instantiate("station")` next. The button is still marked `"start"`. Type `exit()` to return to your terminal.
 
 For a practical next step, [prepare a delivery for export](../README.md#prepare-a-delivery-for-export). If you want to understand why the same idea matters in programming languages, try the function below.
 
@@ -472,7 +631,7 @@ Run `python -m examples untyped_lambda` beside `pyproject.toml`. Open [untyped_l
 
 Read the Python from right to left. The final `x` says which value comes back. The inner `lambda y` accepts a second argument. The outer `lambda x` supplies the value the inner function remembers.
 
-**Build a value you can inspect.** The script now represents the program as a tree. This lets you inspect its parts and safely change variable names. The strings above were ordinary Python inputs. In the tree, a variable has its own identity.
+**Build a value you can inspect.** The script represents the program as a tree of Python objects. This lets you inspect its parts and safely change variable names. The strings above were ordinary Python inputs. In the tree, a variable has its own identity.
 
 | Code in the script | Python value | What it represents |
 |---|---|---|
@@ -489,35 +648,37 @@ The result `λz.y` means “take any second input and return the original y”. 
 
 ### Try changing just one leaf
 
-Use `python -m examples untyped_lambda --shell` or [install the library](#install-for-your-own-programs) and start Python. Copy the text after each `>>>` or `...` prompt. Keep the indentation and press Enter on the empty `...` line. In this experiment both functions take two arguments. Compare the final `Var(x)` with `Var(y)` and predict the answers before entering the last two lines.
+Use `python -m examples untyped_lambda --shell` or [install the library](#install-for-your-own-programs) and start Python. Use the new variable names below so that your lesson objects stay intact. Copy the text after each `>>>` or `...` prompt. Keep the indentation and press Enter on the empty `...` line. In this experiment both functions take two arguments. Compare the final `Var(first)` with `Var(second)` and predict the answers before entering the last two lines.
 
 ```pycon
 >>> from nominal_sets import Name, support
 >>> from nominal_sets.untyped_lambda import App, Var, lam, whnf
->>> x, y, z = Name("x"), Name("y"), Name("z")
->>> keep_first = lam(x, lam(y, Var(x)))
->>> keep_second = lam(x, lam(y, Var(y)))
->>> result = whnf(App(keep_first, Var(y)))
->>> support(result) == {y}
+>>> first, second, extra = Name("x"), Name("y"), Name("z")
+>>> take_first = lam(first, lam(second, Var(first)))
+>>> take_second = lam(first, lam(second, Var(second)))
+>>> waiting = whnf(App(take_first, Var(second)))
+>>> support(waiting) == {second}
 True
 >>> def try_both(function):
-...     answer = whnf(App(App(function, Var(y)), Var(z)))
+...     answer = whnf(App(App(function, Var(second)), Var(extra)))
 ...     return answer.name.hint
 ...
->>> try_both(keep_first)
+>>> try_both(take_first)
 'y'
->>> try_both(keep_second)
+>>> try_both(take_second)
 'z'
 
 ```
 
-The outer `App` gives z to the result of the inner one. The returned `Var` has a `name` field, and its `hint` is the spelling used for display. For exact identity, compare the `Name` objects themselves.
+The inner `App` supplies the variable labelled `y`. The outer `App` then supplies the one labelled `z`. The returned `Var` has a `name` field, and its `hint` is the spelling used for display. For exact identity, compare the `Name` objects themselves.
 
 Type `exit()` to return to the terminal. Try `python -m examples functions --shell` next to see how an actual Python function remembers a name.
 
 ## Install for your own programs
 
-This step lets you import `nominal_sets` from your own code. Stay in the folder with `pyproject.toml`. These commands create a virtual environment and install the library from this source tree. The install may download build tools. Keep the final dot, which tells pip to use the current folder.
+**Using a handover ZIP?** Copy `repository/` outside the extracted handover and open a terminal in the copy before continuing. Keep your programs there. Adding a script such as `delivery.py` to the original folder will prevent the handover from passing its file checks.
+
+This step lets you import `nominal_sets` from your own code. Run the commands beside `pyproject.toml`. These commands create a virtual environment and install the library from this source tree. The install may download build tools. Keep the final dot, which tells pip to use the current folder.
 
 **macOS or Linux**
 
@@ -544,26 +705,28 @@ Look for `Nominal Sets` and the version, then `>>>`. Type `exit()` to get back t
 | Command | Library used |
 |---|---|
 | `python -m examples route --shell` | The local `src/` folder. Use this when editing the library. |
-| `python examples/route.py --shell` or `python -m examples.route --shell` | An installation matching `VERSION` when available, otherwise the local `src/` folder. |
+| `python examples/route.py --shell` or `python -m examples.route --shell` | An installation if its version matches `VERSION` and Python finds the package in that installation. Otherwise the local `src/` folder. |
 
-Run either command beside `pyproject.toml`. To select your virtual environment, replace `python` with `.venv/bin/python` on macOS or Linux, or `.\.venv\Scripts\python.exe` on Windows. If a script reports that your installation has a different version, you can continue the lesson. Your own programs will still use the version you installed. To update that environment, repeat the install command above.
+Run either command beside `pyproject.toml`. To select your virtual environment, replace `python` with `.venv/bin/python` on macOS or Linux, or `.\.venv\Scripts\python.exe` on Windows. If a script reports that your installation has a different version, you can continue the lesson. The lesson leaves your installation unchanged. To update that environment, repeat the install command above.
+
+If you see “The import path does not match the installed package metadata”, Python may be finding code from an older checkout on `PYTHONPATH`. An editable installation can also keep the code and version information in different places. The lesson uses its own `src/` in either case. If a Python startup hook has already loaded a different copy, the launcher restarts the lesson in an isolated Python process using the local `src/` folder.
 
 Each command leaves the same exercise ready at `>>>`. Omit `--shell` to watch the example and exit, or use `--help` to see the options. If a change seems to have no effect, try `print(nominal_sets.__file__)` at the exercise prompt. This shows exactly which copy of the library is in use.
 
 ## Try a variation
 
-The scripts can also be imported without printing anything. Stay in the project directory. Start a Python prompt with `.venv/bin/python` on macOS or Linux or `.\.venv\Scripts\python.exe` on Windows. Enter the lines marked `>>>`, omitting the prompt itself.
+The scripts can also be imported without printing anything. From the folder containing `pyproject.toml` run `python -m examples automata --shell`. Alternatively, if you completed the installation above, start `.venv/bin/python` on macOS or Linux or `.\.venv\Scripts\python.exe` on Windows in the same folder. Enter the lines marked `>>>`, omitting the prompt itself.
 
 Both machines below accept `aba`. Changing just the last letter to `b` lets you see which machine remembers the second letter.
 
 ```pycon
 >>> from nominal_sets import Name
 >>> from examples.automata import first_only, third_repeats
->>> a, b = Name("a"), Name("b")
+>>> left, right = Name("a"), Name("b")
 >>> machines = first_only(), third_repeats()
->>> [machine.accepts([a, b, a]) for machine in machines]
+>>> [machine.accepts([left, right, left]) for machine in machines]
 [True, True]
->>> [machine.accepts([a, b, b]) for machine in machines]
+>>> [machine.accepts([left, right, right]) for machine in machines]
 [False, True]
 
 ```

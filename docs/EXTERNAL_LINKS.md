@@ -1,20 +1,22 @@
 # External links and their sources
 
-Find a [paper](#papers-by-doi), a [reading copy](#reading-copies-and-page-numbers), the [Haskell sources](#haskell-files), a [Rust file](#no-source-snapshot) or [help with a tool](#tool-and-release-help). To see what the references explain, start with [the eighteen experiments](examples/README.md).
+Find a [paper](#papers-by-doi), a [reading copy](#reading-copies-and-page-numbers), the [Haskell sources](#haskell-files), a [Rust file](#no-source-snapshot) or [help with a tool](#tool-and-release-help). To see what the references explain, start with [the nineteen experiments](../examples/README.md).
 
 The tables record the audit of **29 December 2026**. GitHub Actions checks the same addresses again and puts current results in the workflow run. The saved list stays unchanged so that you can compare runs.
 
+The [loop study](LOOP.md#where-the-example-came-from) links to the ONNX discussion and a specific source revision. Those links were added after the audit and are outside the fixed set of 100.
+
 ## Check links on GitHub
 
-1. A push to `main` starts [Check external links](.github/workflows/references.yml) automatically. It retries the 48 addresses marked **Unconfirmed** in the original audit. This is a fixed selection, even if some have since started working.
+1. A push to `main` starts [Check external links](../.github/workflows/references.yml) automatically. It retries the 48 addresses marked **Unconfirmed** in the original audit. This is a fixed selection, even if some have since started working.
 2. If you have write access, you can start another check. Open **Actions → Check external links → Run workflow**. Select `main`. Leave the scope at `outstanding` for those 48 addresses or choose `all` for all 100. Click **Run workflow**.
 3. Open the run for your commit and read the job summary. Under **Artifacts**, look for `external-links-<run ID>-<attempt>`. The workflow requests 30 days of storage. Download and extract the ZIP, then open `report.md` to read the results or `results.json` to process them with a program.
 
-A run with only access warnings passes. Check the warning count in the summary. A missing page or another failed check still turns this workflow red. Both reports are saved even if a link fails. [Build and test Nominal Sets](.github/workflows/tests.yml) runs independently, so a publisher outage leaves the release checks unaffected.
+A run with only access warnings passes. Check the warning count in the summary. A missing page or another failed check still turns this workflow red. Both reports are saved even if a link fails. [Build and test Nominal Sets](../.github/workflows/tests.yml) runs independently, so a publisher outage leaves the release checks unaffected.
 
 ## Check links locally
 
-Open a terminal beside `pyproject.toml` and choose one command. Use `python3` on macOS or Linux and `py -3` on Windows if needed. The [link checker](tools/check_references.py) requires Python 3.10 or newer and uses only the standard library.
+Open a terminal beside `pyproject.toml` and choose one command. Use `python3` on macOS or Linux and `py -3` on Windows if needed. The [link checker](../tools/check_references.py) requires Python 3.10 or newer and uses only the standard library.
 
 | Command | What happens |
 |---|---|
@@ -22,7 +24,16 @@ Open a terminal beside `pyproject.toml` and choose one command. Use `python3` on
 | `python tools/check_references.py --retry` | Request the original 48 unconfirmed addresses. |
 | `python tools/check_references.py --all` | Request all 100 addresses. This can take several minutes. |
 
-To save both reports outside the repository, add `--output` and a directory to either online command. For example, `python tools/check_references.py --retry --output ../link-results` writes `report.md` and `results.json` in a sibling folder called `link-results`. Use a new folder for the next check. The checker keeps existing reports and stops before sending requests if either filename is taken. The [offline tests](tests/test_references.py) exercise the checker without contacting the sites.
+To save `report.md` and `results.json`, choose the command for your folder. Both commands below contact the 48 addresses marked **Unconfirmed**. Replace `--retry` with `--all` to check all 100 addresses.
+
+| Where you are, beside `pyproject.toml` | Command |
+|---|---|
+| A separate checkout or unpacked source archive | `python tools/check_references.py --retry --output ../link-results` |
+| The `repository/` folder inside a handover ZIP extraction | `python tools/check_references.py --retry --output ../../link-results` |
+
+The second command goes up two levels so that the reports stay outside the handover. If you saved reports inside it, move the whole `link-results` folder outside, then run `python try_it.py --check` beside `START-HERE.txt`.
+
+Use a new folder for the next check. The checker keeps existing reports and stops before sending requests if either filename is taken. The [offline tests](../tests/test_references.py) exercise the checker without contacting the sites.
 
 ## How to interpret a result
 
@@ -48,7 +59,7 @@ The original audit counted each address once, ignoring page numbers and line ran
 
 All 15 DOI identifiers matched publication records. Each row below also links to a reading copy or abstract. PDF pages count from the beginning of the linked file. The [FM guide](PI_FM.md#sources) distinguishes the author’s results from additional Python tests. The [ledger guide](EUTXO.md#from-the-paper-to-the-program) explains differences between the model and the implementation.
 
-The Haskell checks used source listings and [released versions](COMPARISON.md#reading-the-haskell-sources) for 29 modules and the ledger test runner. The [property inventory](PROPERTIES.md#what-is-covered) distinguishes definitions from the tests selected by Hspec. The [No source map](NO_LF.md#where-the-syntax-occurs) covers 35 ranges in 13 files at the revision recorded in [NOTICE](NOTICE). These checks compared the cited texts and source code.
+The Haskell checks used source listings and [released versions](COMPARISON.md#reading-the-haskell-sources) for 29 modules and the ledger test runner. The [property inventory](PROPERTIES.md#what-is-covered) distinguishes definitions from the tests selected by Hspec. The [No source map](NO_LF.md#where-the-syntax-occurs) covers 35 ranges in 13 files at the revision recorded in [NOTICE](../NOTICE). These checks compared the cited texts and source code.
 
 ## Papers by DOI
 
@@ -166,7 +177,7 @@ The file names below also work as relative paths inside the cited No revision. F
 | [src/core/relocate.rs](https://github.com/ekmett/no/blob/2a85f5034f6df69f534b0028106ecd1628b6190a/src/core/relocate.rs) | Unconfirmed | L73-L117 |
 | [src/core/usage.rs](https://github.com/ekmett/no/blob/2a85f5034f6df69f534b0028106ecd1628b6190a/src/core/usage.rs) | Unconfirmed | L69-L139 |
 | [src/core/widening.rs](https://github.com/ekmett/no/blob/2a85f5034f6df69f534b0028106ecd1628b6190a/src/core/widening.rs) | Unconfirmed | L31-L47 |
-| [Revision](https://github.com/ekmett/no/tree/2a85f5034f6df69f534b0028106ecd1628b6190a) | Unconfirmed | Matches the revision recorded in [NOTICE](NOTICE). |
+| [Revision](https://github.com/ekmett/no/tree/2a85f5034f6df69f534b0028106ecd1628b6190a) | Unconfirmed | Matches the revision recorded in [NOTICE](../NOTICE). |
 
 ## Tool and release help
 
@@ -183,3 +194,7 @@ The file names below also work as relative paths inside the cited No revision. F
 | [Twine documentation](https://twine.readthedocs.io/en/stable/) | Opened | Check distributions and understand upload options. |
 | [Python home](https://www.python.org/) | Opened | Start here if Python is missing. |
 | [Python downloads](https://www.python.org/downloads/) | Opened | Install a supported interpreter. |
+
+---
+
+[Guide index](README.md) · [All short exercises](../examples/README.md#choose-a-script) · [Project home](../README.md)

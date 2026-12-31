@@ -3,8 +3,8 @@
 Compare the finite maps in Murdoch J. Gabbay’s Haskell module Equivar.
 https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Equivar.hs
 
-See how to choose rules in ../../CORE.md#rules-that-work-for-any-fresh-names
-https://github.com/bellissimogiorno/nominal-sets/blob/main/CORE.md#rules-that-work-for-any-fresh-names
+See how to choose rules in ../../docs/CORE.md#rules-that-work-for-any-fresh-names
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md#rules-that-work-for-any-fresh-names
 """
 from __future__ import annotations
 

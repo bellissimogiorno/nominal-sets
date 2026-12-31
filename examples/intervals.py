@@ -14,8 +14,8 @@ are ordered. We encode their order before calling orbit_key.
 Try the exercises in README.md#intervals
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#intervals
 
-Read the argument in ../SLIGHTLY_INFINITE.md#intervals
-https://github.com/bellissimogiorno/nominal-sets/blob/main/SLIGHTLY_INFINITE.md#intervals
+Read the argument in ../docs/SLIGHTLY_INFINITE.md#intervals
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINITE.md#intervals
 """
 
 if __name__ == "__main__":
@@ -32,6 +32,9 @@ from nominal_sets import Name, orbit_key
 
 Time = int | Fraction
 Booking = tuple[Name, Time, Time]
+
+WALKTHROUGH = "docs/SLIGHTLY_INFINITE.md"
+SECTION = "Intervals"
 
 TRY = (
     "conflicts([(hall, 9, 11), (hall, 11, 12)])",

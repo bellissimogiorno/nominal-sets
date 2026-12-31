@@ -31,8 +31,8 @@ For the zero-based operations modelled here, compare the rewrite routine
 in Edward Kmett's No.
 https://github.com/ekmett/no/blob/2a85f5034f6df69f534b0028106ecd1628b6190a/src/core/lf.rs#L1555-L1643
 
-Try the conversion on open terms in ../../NO_LF.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/NO_LF.md
+Try the conversion on open terms in ../../docs/NO_LF.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/NO_LF.md
 """
 from __future__ import annotations
 

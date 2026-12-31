@@ -8,11 +8,13 @@ if __name__ == "__main__":
     raise SystemExit(run(__file__, __doc__))
 
 import contextlib
+import doctest
 from io import StringIO
 import os
 from pathlib import Path
 import re
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,12 +29,35 @@ SCRIPTS = sorted(p for p in EXAMPLES.glob("*.py") if not p.stem.startswith("_"))
 
 
 class ExampleScripts(unittest.TestCase):
+    def test_add_works_before_either_numeral_is_known(self):
+        # Reversing operands or decoding and adding in Python can give
+        # the right answer on every pair of literal numerals.
+        from nominal_sets import system_f as f
+        add = runpy.run_path(str(EXAMPLES / "system_f.py"))["add"]
+        steps, seed = f.var("n", f.nat), f.var("n", f.nat)
+        expression = add(steps, seed)
+        self.assertEqual(expression, f.App(f.App(f.TApp(steps, f.nat), f.suc), seed))
+        self.assertEqual(f.type_of(expression), f.nat)
+
+    def test_exchange_uses_two_distinct_registers_even_with_the_same_label(self):
+        from nominal_sets import assembly as asm
+        exchange = runpy.run_path(str(EXAMPLES / "assembly.py"))["double_and_swap"]
+        source = asm.add(asm.Lit(4), asm.Lit(5), exchange, hint="w")
+        first, second_add = source.continuation.open()
+        second, last = second_add.continuation.open()
+        self.assertNotEqual(first, second)
+        self.assertEqual((second_add.left, second_add.right), (asm.Var(first), asm.Var(first)))
+        self.assertEqual(last, asm.Swp(asm.Var(first), asm.Var(second), asm.Ret(asm.Var(second))))
+
     def test_every_script_is_listed_in_both_guides(self):
         self.assertTrue(SCRIPTS)
-        for folder, prefix in ((ROOT, "examples/"), (EXAMPLES, "")):
+        home = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("](docs/README.md)", home)
+        self.assertIn("](examples/README.md#choose-a-script)", home)
+        for folder, prefix in ((ROOT / "docs", "../examples/"), (EXAMPLES, "")):
             with self.subTest(folder=folder):
                 guide = (folder / "README.md").read_text(encoding="utf-8")
-                links = re.findall(r"\]\(" + prefix + r"(\w+\.py)\)", guide)
+                links = re.findall(r"\]\(" + re.escape(prefix) + r"(\w+\.py)\)", guide)
                 # Package setup and the runner are linked alongside the lessons.
                 lessons = set(links) - {"__init__.py", "__main__.py"}
                 self.assertEqual(lessons, {script.name for script in SCRIPTS})
@@ -51,6 +76,18 @@ class ExampleScripts(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_source_extension_is_local_and_inert_without_onnx(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "optional.py").write_text('raise RuntimeError("unrelated module")')
+            result = subprocess.run(
+                [sys.executable, "-I", "-S", "-c",
+                 "import sys; sys.path[:0] = sys.argv[1:]; import optional.onnx_loop; "
+                 "print(sorted(set(sys.modules) & {'onnx', 'numpy'}))", str(ROOT), folder],
+                cwd=folder, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "[]")
+
     def test_loading_definitions_does_not_run_a_demonstration(self):
         for script in SCRIPTS:
             with self.subTest(script=script.name):
@@ -59,6 +96,58 @@ class ExampleScripts(unittest.TestCase):
                     namespace = runpy.run_path(str(script))
                 self.assertEqual(stream.getvalue(), "")
                 self.assertTrue(callable(namespace.get("main")))
+
+    def test_private_reply_forwards_the_actual_message(self):
+        from examples import pi
+        from nominal_sets.pi import Parallel, Send, receive, steps
+
+        stream = StringIO()
+        with contextlib.redirect_stdout(stream):
+            demo = pi.main()
+        self.assertIn("final == Send(report, value) gives True", stream.getvalue())
+        client, request, report = demo["client"], demo["request"], demo["report"]
+        self.assertEqual(nominal_sets.support(client), {request, report})
+        self.assertEqual(demo["final"], Send(report, demo["value"]))
+        # A reader that ignores its input cannot detect a wrong payload.
+        # Keep the client fixed while changing the reply under the same label.
+        replacement = nominal_sets.Name(demo["value"].hint)
+        other = receive(request, lambda address: Send(address, replacement))
+        connected, = steps(Parallel(client, other))
+        self.assertEqual(steps(connected), (Send(report, replacement),))
+        self.assertEqual(steps(demo["race"]), (Send(request, demo["b"]), Send(request, demo["a"])))
+
+    def test_listener_receives_both_messages_on_the_same_public_channel(self):
+        from examples import pi_fm
+        from nominal_sets.pi import Stop
+        from nominal_sets.pi_fm import Output, transitions
+
+        with contextlib.redirect_stdout(StringIO()):
+            demo = pi_fm.main()
+        # Distinguish a new address from a changed mailbox, a public
+        # address or a third send. Any of these can break bisimilarity.
+        for label in ("shared", "separate"):
+            with self.subTest(sender=label):
+                first, = transitions(demo[label])
+                private, (action, rest) = first.open()
+                self.assertEqual(action, Output(demo["a"], private))
+                second, = transitions(rest)
+                fresh, (action, done) = second.open()
+                expected = private if label == "shared" else fresh
+                self.assertEqual(action, Output(demo["a"], expected))
+                self.assertEqual(done, Stop())
+
+    def test_private_exchange_really_forwards_its_input(self):
+        from examples import pi_fm
+        from nominal_sets.pi import Send
+
+        with contextlib.redirect_stdout(StringIO()):
+            demo = pi_fm.main()
+        # Tau(report) has matching behaviour but implements no exchange.
+        (channel,), pair = demo["handshake"].scope.open()
+        self.assertEqual(pair.left, Send(channel, demo["a"]))
+        self.assertEqual(pair.right.channel, channel)
+        message = nominal_sets.Name("public")
+        self.assertEqual(pair.right.binding.instantiate(message), Send(demo["a"], message))
 
     def test_comparing_offers_requires_two_unambiguous_sends(self):
         from examples.pi_fm import repeats_channel
@@ -78,10 +167,25 @@ class ExampleScripts(unittest.TestCase):
 
     def test_no_display_cannot_mistake_text_for_an_index_or_layout(self):
         from examples.no_lf import display
+        from nominal_sets import alpha_eq
         from nominal_sets.debruijn import Index, Scope
+        from nominal_sets.no_core import Const
+        from nominal_sets.no_lf import BASE, Arrow, ILam
 
         self.assertEqual(display(Scope(Index(0))), "(λ. #0)")
-        for text in ("#0", " ", ")"):
+        # A distance alone says nothing about the binder's type or sort.
+        for left, right in (
+            (ILam(BASE, Index(0)), ILam(Arrow(BASE, BASE), Index(0))),
+            (Scope(Index(0), "term"), Scope(Index(0), "proof")),
+        ):
+            with self.subTest(left=left, right=right):
+                self.assertEqual((display(left), display(right)), ("(λ. #0)", "(λ. #0)"))
+                self.assertFalse(alpha_eq(left, right))
+        self.assertEqual(display(Scope(0)), "(λ. 0)")
+        self.assertEqual(display(Scope(Const("ofApp"))), "(λ. ofApp)")
+        for text in ("#0", "0", " ", ")", "(λ. #0)", "\n"):
+            with self.subTest(constant=text):
+                self.assertEqual(display(Scope(Const(text))), f"(λ. {text!r})")
             with self.subTest(text=text), self.assertRaisesRegex(TypeError, "indexed term"):
                 display(Scope(text))
 
@@ -146,8 +250,13 @@ class SourceRunner(unittest.TestCase):
     def test_help_explains_where_to_start_and_how_to_choose(self):
         result = self.run_source("--help")
         self.assertEqual(result.returncode, 0, result.stderr)
-        for text in ("examples/route.py", "main()", "--shell", "-m examples --list", "-m examples functions"):
+        for text in ("examples/route.py", "main()", "--shell", "-m examples --list", "-m examples functions",
+                     "-m examples loop --shell"):
             self.assertIn(text, result.stdout)
+
+        help_text = self.run_source("private_graph", "--help")
+        self.assertEqual(help_text.returncode, 0, help_text.stderr)
+        self.assertRegex(help_text.stdout, r"private_graph +Reuse a path twice")
 
     def test_catalogue_and_checkout_are_runnable_without_installation(self):
         listing = self.run_source("--list")
@@ -241,29 +350,126 @@ class SourceRunner(unittest.TestCase):
                 intro, marker, output = result.stdout.partition("Type exit() to return to the terminal.")
                 self.assertTrue(marker)
                 self.assertIn(f"Running examples/{name}.py", intro)
+                # A working link in the README cannot rescue a stale console hint.
+                guide = re.search(r"Walkthrough in (docs/[A-Z_]+\.md)\.", intro)
+                self.assertIsNotNone(guide, intro)
+                self.assertTrue((ROOT / guide[1]).is_file())
+                catalogue = (EXAMPLES / "README.md").read_text(encoding="utf-8")
+                section = catalogue.split(f"### {name}\n", 1)[1].split("\n#", 1)[0]
+                link = re.search(r"\[Guide\]\(\.\./" + re.escape(guide[1]) + r"(?:#([\w-]+))?\)", section)
+                self.assertIsNotNone(link, section)
+                titles = re.findall(r'^Look for the heading "(.+)"\.$', intro, re.M)
+                if link[1]:
+                    title, = titles
+                    self.assertIn(f"\n## {title}\n", (ROOT / guide[1]).read_text(encoding="utf-8"))
+                    self.assertEqual(title.lower().replace(" ", "-"), link[1])
+                else:
+                    self.assertFalse(titles)
                 self.assertIn(block.splitlines()[0].split("  # ")[0] + "\nExpect " + expected[0], intro)
                 answers = output.replace(">>> ", "").strip().splitlines()
                 self.assertEqual(answers, expected)
 
+    def test_retyped_sender_keeps_its_name_when_the_prompt_changes(self):
+        # The function created in main() can be a genuine closure while
+        # a copy of the printed lambda at >>> reads a changing global.
+        text = self.run_source("functions").stdout
+        setup = text[text.index('x, y = Name('):text.index('pair = remember(x)') + len('pair = remember(x)')]
+        run = self.run_source("functions", "--shell", commands=(
+            setup + "\nsaved = x\nx = Name('x')\nprint('Same sender?', pair(x) == (saved, x))\nexit()\n"))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn("Traceback", run.stderr)
+        self.assertIn("Same sender? True", run.stdout)
+
+    def test_loop_walkthrough_and_catalogue_share_a_fresh_offline_prompt(self):
+        guide = (ROOT / "docs/LOOP.md").read_text(encoding="utf-8")
+        commands = re.findall(r"^>>> (.*)$", guide, re.M)
+        self.assertTrue(commands)
+        first = guide.split("## Try it\n", 1)[1].split("```python\n", 1)[1].split("```", 1)[0]
+        short, answers = self.experiment("loop")
+        result = self.run_source("loop", "--shell", commands=(
+            first + "\n".join(commands) + '\nprint("Back to the catalogue")\n' + short + "exit()\n"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        transcript, marker, after = result.stdout.partition("Back to the catalogue")
+        self.assertTrue(marker)
+        session = transcript.partition("Type exit() to return to the terminal.")[2]
+        self.assertTrue(session.replace(">>> ", "").strip().startswith("(16, 32)"), session)
+        self.assertNotIn("fixed = condition(", transcript.split("At >>> type")[-1].split("Type exit()")[0])
+        self.assertIn("('Less', 'i', 'input')", session)
+        self.assertEqual(after.replace(">>> ", "").strip().splitlines(), answers)
+
     def test_long_walkthrough_preserves_the_short_experiment_in_the_same_shell(self):
-        # A new Name with an old label can accidentally disconnect IDs shared
-        # by the example. Read the long guide first, then retry every short
-        # experiment in that same live session. Include its deliberate error.
-        guide = (ROOT / "SLIGHTLY_INFINITE.md").read_text(encoding="utf-8")
-        for name in ("shifts", "rotation", "parcels", "checkpoints", "balances", "intervals"):
+        # Doctests in isolation miss a subtle failure. Reusing a spelling in
+        # a walkthrough can disconnect a Name from an object built by main().
+        # Try the complete guide, then the exercise without restarting Python.
+        catalogue = (EXAMPLES / "README.md").read_text(encoding="utf-8")
+        for script in SCRIPTS:
+            name = script.stem
             with self.subTest(lesson=name):
-                section = guide.split(f"## {name.title()}\n", 1)[1].split("\n## ", 1)[0]
-                commands = re.findall(r"^>>> (.*)$", section, re.M)
-                self.assertTrue(commands)
+                section = catalogue.split(f"### {name}\n", 1)[1].split("\n#", 1)[0]
+                path = re.search(r"\[Guide\]\(\.\./(docs/[A-Z_]+\.md)", section)[1]
+                text = (ROOT / path).read_text(encoding="utf-8")
+                if path in ("docs/PROGRAMS.md", "docs/SLIGHTLY_INFINITE.md"):
+                    text, = [part for part in re.split(r"(?m)^## ", text)[1:]
+                             if f"](../examples/{script.name})" in part]
+                examples = doctest.DocTestParser().get_examples(text)
+                self.assertTrue(examples)
+                commands = "".join(case.source + ("\n" if case.source.count("\n") > 1 else "")
+                                   for case in examples)
                 short, expected = self.experiment(name)
+                # A guide may reconstruct an equivalent term or reimport
+                # a helper. Catch a changed free name even in an object
+                # which the short exercise never happens to inspect.
+                # A second reference to the same list will also see a
+                # destructive pop() or clear(). Keep independent data.
+                save = (
+                    "def _copy(x):\n"
+                    "    if type(x) is dict:\n"
+                    "        return {k:_copy(v) for k,v in x.items()}\n"
+                    "    if type(x) in (list, set, tuple):\n"
+                    "        return type(x)(_copy(v) for v in x)\n"
+                    "    return x\n\n"
+                    "_original = {k:v for k,v in globals().items() if not k.startswith('_')}\n"
+                    "_saved = {k:_copy(v) for k,v in _original.items() "
+                    "if type(v) in (list, dict, set, tuple)}\n"
+                )
+                check = (
+                    "from nominal_sets import alpha_eq as _same\n"
+                    "for _key, _old in _original.items():\n"
+                    "    _new = globals()[_key]\n"
+                    "    if _old is _new:\n"
+                    "        continue\n"
+                    "    if callable(_old):\n"
+                    # Guides import helpers afresh and even redefine remember().
+                    # Replacing a helper with an unrelated one must still fail.
+                    "        _name = getattr(_old, '__name__', None)\n"
+                    "        if type(_old) is not type(_new) or getattr(_new, '__name__', None) != _name:\n"
+                    "            raise AssertionError(_key)\n"
+                    "        continue\n"
+                    "    if not _same(_old, _new):\n"
+                    "        raise AssertionError(_key)\n\n"
+                    "for _key, _old in _saved.items():\n"
+                    "    if _original[_key] != _old:\n"
+                    "        raise AssertionError(_key)\n\n"
+                )
+                # Check in both directions. A short exercise can also
+                # replace a guide's saved process with an address, or a
+                # ticket type with the result of spending the ticket.
                 run = self.run_source(name, "--shell", commands=(
-                    "\n".join(commands) + '\nprint("Back to the catalogue")\n' + short + "exit()\n"))
+                    save + commands + check + 'print("Back to the catalogue")\n'
+                    + save + short + check + "exit()\n"))
                 self.assertEqual(run.returncode, 0, run.stderr)
-                self.assertEqual(run.stderr.count("Traceback"), int(name == "parcels"), run.stderr)
-                if name == "parcels":
-                    self.assertIn("ValueError: unloaded repeats", run.stderr)
-                answers = run.stdout.split("Back to the catalogue")[-1].replace(">>> ", "").strip()
-                self.assertEqual(answers.splitlines(), expected)
+                errors = [case.exc_msg.strip() for case in examples if case.exc_msg]
+                self.assertEqual(run.stderr.count("Traceback"), len(errors), run.stderr)
+                for error in errors:
+                    self.assertIn(error, run.stderr)
+                output = run.stdout.partition("Type exit() to return to the terminal.")[2]
+                output = output.replace(">>> ", "").replace("... ", "")
+                before, marker, after = output.partition("Back to the catalogue\n")
+                self.assertTrue(marker, run.stderr)
+                self.assertEqual(before.strip(), "".join(case.want for case in examples
+                                                         if not case.exc_msg).strip())
+                self.assertEqual(after.strip().splitlines(), expected)
 
     def test_shell_supports_both_argument_orders_and_rejects_conflicting_actions(self):
         run = self.run_source("--shell", "private-graph.py", commands="len(edges)\nexit()\n")
@@ -294,7 +500,17 @@ class SourceRunner(unittest.TestCase):
                                          commands="valid_rota(plan)\nexit()\n")
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertIn("README.md under shifts", result.stdout)
+                    self.assertIn(ROOT.as_posix(), result.stdout.replace("\\", "/"))
                     self.assertIn("True", result.stdout.split("Type exit() to return to the terminal.")[-1])
+
+    def test_catalogue_by_path_explains_where_to_run_the_next_command(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for args in (("--list",), ("--help",), ("intervals",)):
+                with self.subTest(args=args):
+                    run = self.launch("-I", EXAMPLES / "__main__.py", *args, cwd=folder)
+                    self.assertEqual(run.returncode, 0, run.stderr)
+                    self.assertIn("beside pyproject.toml", run.stdout)
+                    self.assertLess(run.stdout.index(str(ROOT)), run.stdout.index("-m examples"))
 
     def test_metadata_alone_does_not_disable_source_fallback(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -325,8 +541,9 @@ class SourceRunner(unittest.TestCase):
         # The catalogue explicitly reads src/. A direct script can exercise
         # a wheel from the same repository even if another examples package
         # is already present elsewhere on the import path.
-        library = Path(nominal_sets.__file__).resolve()
         with tempfile.TemporaryDirectory() as folder:
+            library = Path(folder).resolve() / "nominal_sets" / "__init__.py"
+            shutil.copytree(ROOT / "src/nominal_sets", library.parent, ignore=shutil.ignore_patterns("__pycache__"))
             other = Path(folder) / "examples"
             other.mkdir()
             (other / "__init__.py").write_text('raise RuntimeError("wrong runner")', encoding="utf-8")
@@ -334,11 +551,28 @@ class SourceRunner(unittest.TestCase):
             self.write_metadata(folder)
             result = self.launch(
                 EXAMPLES / "route.py", "--shell", cwd=folder,
-                pythonpath=os.pathsep.join((folder, str(library.parents[1]))),
+                pythonpath=folder,
                 commands='import os\nprint("Library", os.path.realpath(nominal_sets.__file__))\nexit()\n',
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Library " + str(library), result.stdout)
+
+    def test_matching_metadata_does_not_bless_an_unrelated_copy_on_pythonpath(self):
+        with tempfile.TemporaryDirectory() as folder:
+            earlier = Path(folder) / "old"
+            shadow = earlier / "nominal_sets"
+            shadow.mkdir(parents=True)
+            (shadow / "__init__.py").write_text('raise RuntimeError("wrong source")', encoding="ascii")
+            self.write_metadata(folder)
+            installed = Path(folder) / "nominal_sets"
+            installed.mkdir()
+            (installed / "__init__.py").touch()
+            for entry in ((EXAMPLES / "route.py",), ("-m", "examples.route")):
+                with self.subTest(entry=entry):
+                    result = self.launch(*entry, pythonpath=os.pathsep.join((str(earlier), folder)))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("Using the local src/", result.stderr)
+                    self.assertIn("['home', 'park', 'home']", result.stdout)
 
     def test_old_install_cannot_break_help_or_a_new_lesson(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -33,8 +33,8 @@ https://www.paultaylor.eu/stable/prot.pdf#page=89
 Type application and its reduction continue on the next page.
 https://www.paultaylor.eu/stable/prot.pdf#page=90
 
-Follow a type check and a reduction in ../../SYSTEM_F.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/SYSTEM_F.md
+Follow a type check and a reduction in ../../docs/SYSTEM_F.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SYSTEM_F.md
 """
 from __future__ import annotations
 

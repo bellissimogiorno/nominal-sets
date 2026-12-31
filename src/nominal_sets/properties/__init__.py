@@ -3,26 +3,37 @@
 Importing this package is safe without the test extra. Each group loads
 its strategies only when requested.
 
-Find test commands and coverage in ../../../PROPERTIES.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PROPERTIES.md
+Find test commands and coverage in ../../../docs/PROPERTIES.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROPERTIES.md
 """
 from __future__ import annotations
 
 if __name__ == "__main__":
-    from pathlib import Path
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from nominal_sets.properties.__main__ import run_file
+    if __package__:
+        from .__main__ import run_file
+    else:
+        from pathlib import Path
+        from runpy import run_path
+        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
     raise SystemExit(run_file(__file__, __doc__))
 
 from collections.abc import Iterator
 from importlib import import_module
 import unittest
 
-GROUPS = (
-    "names", "scopes", "binders", "system_f", "eutxo", "operations", "matching",
-    "programs", "functions", "automata", "pi", "pi_fm", "logic", "no_lf", "debruijn", "no_core",
-)
+# A wheel has no copy of docs/PROPERTIES.md. Keep the expected sizes
+# beside the group names so even one accidentally lost test is visible.
+_GROUP_SIZES = {
+    "names": 14, "scopes": 24, "binders": 19, "system_f": 30, "eutxo": 40,
+    "operations": 22, "matching": 10, "programs": 10, "functions": 40,
+    "automata": 6, "pi": 6, "pi_fm": 11, "logic": 4, "no_lf": 9,
+    "debruijn": 7, "no_core": 8,
+}
+GROUPS = tuple(_GROUP_SIZES)
+
+
+class _DiscoveryError(RuntimeError):
+    """A group could not supply its advertised checks."""
 
 
 def _cases(suite: unittest.TestSuite) -> Iterator[unittest.TestCase]:
@@ -42,7 +53,21 @@ def cases(group: str) -> Iterator[unittest.TestCase]:
     if group not in GROUPS:
         raise ValueError(f"unknown property group {group!r}")
     module = import_module(f".{group}", __name__)
-    yield from _cases(unittest.defaultTestLoader.loadTestsFromModule(module))
+    # unittest can turn a load_tests exception into a single placeholder.
+    # A filter could discard that placeholder and report a successful run.
+    loader = unittest.TestLoader()
+    tests = list(_cases(loader.loadTestsFromModule(module)))
+    if loader.errors:
+        raise _DiscoveryError(f"Cannot load property group {group!r}. {loader.errors[0].strip()}")
+    ids = {case.id() for case in tests}
+    expected = _GROUP_SIZES[group]
+    if len(ids) != len(tests) or len(ids) != expected:
+        raise _DiscoveryError(f"Expected {expected} distinct tests in property group {group!r}, "
+                              f"found {len(tests)} entries with {len(ids)} distinct IDs. "
+                              "Check the installation or update the group size with the guide.")
+    if any(not name.startswith(module.__name__ + ".") for name in ids):
+        raise _DiscoveryError(f"A test in property group {group!r} came from another module.")
+    yield from tests
 
 
 def property_name(case: unittest.TestCase) -> str:

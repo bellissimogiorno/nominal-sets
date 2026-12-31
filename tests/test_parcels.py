@@ -1,7 +1,7 @@
 """Check whether two lists of parcel deliveries disagree on order.
 
-See ../examples/parcels.py and ../SLIGHTLY_INFINITE.md#parcels
-https://github.com/bellissimogiorno/nominal-sets/blob/main/SLIGHTLY_INFINITE.md#parcels
+See ../examples/parcels.py and ../docs/SLIGHTLY_INFINITE.md#parcels
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINITE.md#parcels
 """
 
 if __name__ == "__main__":

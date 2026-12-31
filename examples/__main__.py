@@ -35,6 +35,7 @@ DEMOS = {
     "untyped_lambda": "Give a function two inputs and see how it keeps the first.",
     "system_f": "Check what a function can accept, then calculate 2 + 3.",
     "no_lf": "Count back to a variable with de Bruijn indices. Use a ticket once.",
+    "loop": "Which 2 stops the loop? Why does one edit turn 16 into 32?",
 }
 
 
@@ -88,6 +89,10 @@ def _run_lesson(lesson, *, interactive, directory, program=None):
     print(f"Running {directory}/{name}.py")
     print("Open that file at main() to follow along.\n")
     objects = lesson["main"]()
+    if guide := lesson.get("WALKTHROUGH"):
+        print(f"Walkthrough in {(Path(directory).parent / guide).as_posix()}.")
+        if section := lesson.get("SECTION"):
+            print(f'Look for the heading "{section}".')
     if interactive:
         print(f"More things to try in {directory}/README.md under {name}.")
         shell(lesson, objects)
@@ -98,6 +103,33 @@ def _run_lesson(lesson, *, interactive, directory, program=None):
     else:
         command = program if name == "route" else f"{program} {name}"
         print(f"\nTry it yourself with {command} --shell")
+
+
+def _check_loaded_package(expected, filename):
+    """Changing sys.path cannot replace modules imported during Python startup."""
+    if "nominal_sets" not in sys.modules:
+        return
+    loaded = getattr(sys.modules["nominal_sets"], "__file__", None)
+    if loaded and Path(loaded).resolve() == expected.resolve():
+        return
+    # Keep one consistent set of Name classes. Never unload a package that
+    # other objects in the original process may still depend on.
+    import subprocess
+
+    print("Python already loaded another copy of Nominal Sets. "
+          "Restarting the lesson with the local src/ folder.", file=sys.stderr, flush=True)
+    raise SystemExit(subprocess.call([sys.executable, "-I", "-S", "-B", "-X", "utf8",
+                                      str(filename), *sys.argv[1:]]))
+
+
+def _use_source(filename):
+    """Keep a partial checkout from silently falling back to an older installation."""
+    source = HERE.parent / "src"
+    expected = source / "nominal_sets" / "__init__.py"
+    if not expected.is_file():
+        raise SystemExit(f"Incomplete source tree. Restore {expected}.")
+    _check_loaded_package(expected, filename)
+    sys.path.insert(0, str(source))
 
 
 def prepare_script(filename):
@@ -117,23 +149,31 @@ def prepare_script(filename):
     # A direct launch can test a matching installation. An older wheel may
     # lack the very names this lesson needs, so select the source *before*
     # importing nominal_sets. The catalogue always uses the checkout.
-    from importlib.metadata import PackageNotFoundError, version
+    from importlib.metadata import PackageNotFoundError, distribution
     from importlib.util import find_spec
 
     root = HERE.parent
     expected = (root / "VERSION").read_text(encoding="ascii").strip()
     try:
-        installed = version("nominal-sets")
+        package = distribution("nominal-sets")
     except PackageNotFoundError:
-        installed = None
-    if installed != expected or find_spec("nominal_sets") is None:
-        sys.path.insert(0, str(root / "src"))
-        if installed == expected:
-            print("Found package metadata but no nominal_sets. Using the local src/ folder.",
-                  file=sys.stderr)
-        elif installed is not None:
-            print(f"Installed Nominal Sets {installed} differs from lesson version {expected}. "
-                  "Using the local src/ folder.", file=sys.stderr)
+        package = None
+    reason = ""
+    if package is not None and package.version != expected:
+        reason = f"Installed Nominal Sets {package.version} differs from lesson version {expected}."
+    elif package is not None:
+        # An old checkout on PYTHONPATH can supply the code while a wheel
+        # later on the path supplies plausible matching version metadata.
+        installed = Path(str(package.locate_file("nominal_sets/__init__.py")))
+        _check_loaded_package(installed, filename)
+        if "nominal_sets" not in sys.modules:
+            spec = find_spec("nominal_sets")
+            if not spec or not spec.origin or Path(spec.origin).resolve() != installed.resolve():
+                reason = "The import path does not match the installed package metadata."
+    if package is None or reason:
+        _use_source(filename)
+        if reason:
+            print(reason, "Using the local src/ folder.", file=sys.stderr)
     return partial(_run_lesson, interactive=args.shell, directory=HERE.as_posix())
 
 
@@ -141,6 +181,7 @@ def main():
     """Run the catalogue using the checkout beside these examples."""
     program = f"{PYTHON} -m examples"
     directory = "examples"
+    catalogue = "\n".join(f"{name:18} {topic}" for name, topic in DEMOS.items())
     parser, action = _parser(
         prog=program, formatter_class=argparse.RawDescriptionHelpFormatter,
         description=f"Run a lesson offline, without installing anything.\n"
@@ -149,18 +190,23 @@ def main():
   {program}                    Fill in two stops in a list.
   {program} --shell            Try your own stops at a Python prompt.
   {program} --list             See what each lesson teaches.
-  {program} functions --shell  Experiment with a real Python closure.""",
+  {program} functions --shell  Experiment with a real Python closure.
+  {program} loop --shell       Which 2 stops the loop? No ONNX needed.
+
+Choose a lesson with {program} NAME --shell
+{catalogue}""",
     )
     parser.add_argument("example", nargs="?", help="lesson name from --list (default: route)")
     action.add_argument("--list", action="store_true", help="list examples with descriptions")
     action.add_argument("--all", action="store_true", help=f"run all {len(DEMOS)} examples")
+    if Path.cwd() != HERE.parent:
+        print(f"For the paths and commands below, open a terminal beside pyproject.toml in\n  {HERE.parent}")
     args = parser.parse_args()
     if args.example is not None and (args.list or args.all):
         parser.error(f"Choose a single lesson with {program} functions or {program} functions --shell.")
     if args.list:
         print(f"Choose a lesson by name. For example, run {program} functions --shell")
-        for name, description in DEMOS.items():
-            print(f"{name:18} {description}")
+        print(catalogue)
         return
 
     name = "route" if args.example is None else args.example.removesuffix(".py").replace("-", "_")
@@ -172,7 +218,8 @@ def main():
         hint = f" Try {program} {match[0]}{option}." if match else ""
         parser.error(f"Unknown example {args.example!r}.{hint} Run {program} --list to see the examples.")
     # A launch by path also needs the project root for imports from examples.
-    sys.path[:0] = [str(HERE.parent / "src"), str(HERE.parent)]
+    sys.path.insert(0, str(HERE.parent))
+    _use_source(__file__)
     for example in (DEMOS if args.all else (name,)):
         lesson = runpy.run_path(str(HERE / f"{example}.py"))
         _run_lesson(lesson, interactive=args.shell, directory=directory, program=program)

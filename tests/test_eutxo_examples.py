@@ -2,8 +2,8 @@
 
 https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/IdealisedEUTxO.hs
 
-See ../EUTXO.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/EUTXO.md
+See ../docs/EUTXO.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/EUTXO.md
 """
 
 if __name__ == "__main__":
@@ -56,6 +56,25 @@ class OriginalExamples(unittest.TestCase):
         ):
             with self.subTest(context=invalid):
                 self.assertFalse(rule.validate(7, invalid))
+
+    def test_counter_action_must_be_a_plain_string(self):
+        from dataclasses import dataclass
+
+        @dataclass(frozen=True)
+        class Label:
+            action: str
+
+            def __eq__(self, other):
+                return self.action.lower() == other
+
+        lookalike = Label("INCREMENT")
+        self.assertEqual(lookalike, "increment")
+        rule = e.Val(demo.increment)
+        successor = e.Output(e.position(), 8, rule)
+        for action in (lookalike, "decrement", b"increment"):
+            with self.subTest(action=action):
+                spend = e.Input(e.position(), action)
+                self.assertFalse(rule.validate(7, e.Context((spend,), (successor,))))
 
     def test_changing_the_validator_class_can_change_the_next_spend(self):
         class DifferentRule(e.Val):

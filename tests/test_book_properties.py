@@ -1,7 +1,7 @@
 """Use Hypothesis to check the six book lessons against independent answers.
 
-Run from a checkout with the test extra. See ../SLIGHTLY_INFINITE.md#testing
-https://github.com/bellissimogiorno/nominal-sets/blob/main/SLIGHTLY_INFINITE.md#testing
+Run from a checkout with the test extra. See ../docs/SLIGHTLY_INFINITE.md#testing
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINITE.md#testing
 """
 
 if __name__ == "__main__":

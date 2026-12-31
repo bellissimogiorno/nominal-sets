@@ -1,6 +1,6 @@
 """Check circular recordings with repeated colours and different starting points.
 
-See ../examples/rotation.py and ../SLIGHTLY_INFINITE.md#rotation
+See ../examples/rotation.py and ../docs/SLIGHTLY_INFINITE.md#rotation
 """
 
 if __name__ == "__main__":

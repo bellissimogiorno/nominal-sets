@@ -1,15 +1,19 @@
 # Six experiments from Slightly Infinite Sets
 
-What could you learn from a list of staff numbers if you could tell which numbers match, but you couldn’t look up anyone’s name? You could still spot a person working twice in a row. You could even **plan the shortest schedule** that satisfies a rule about repeats. The six lessons below each ask which details you can forget without changing the answer. Start anywhere.
+**Ada, Ben, Ada. Can you spot who came back?**
 
-| Start with a question | Run an experiment | Read the program |
+Replace the names with 4, 9, 4. You can still tell that the first and third shifts went to the same person. But if a second list says 9, 4, 9, could the two lists describe the very same shifts?
+
+It depends on who assigned the numbers. Two independent systems could easily have swapped their codes for Ada and Ben. On a single payroll the numbers have to keep their meaning. That distinction matters in each of these six problems. You can start with any one of them.
+
+| Start with a question | Short exercise | Script |
 |---|---|---|
-| How soon can two workers return in reverse order? | [Plan shifts](examples/README.md#shifts) | [shifts.py](examples/shifts.py) |
-| Do two recordings show the same repeating signal? | [Turn a loop](examples/README.md#rotation) | [rotation.py](examples/rotation.py) |
-| Which parcels prove the unloading order changed? | [Compare scans](examples/README.md#parcels) | [parcels.py](examples/parcels.py) |
-| Did two scanners record a return by the same route? | [Compare checkpoint trails](examples/README.md#checkpoints) | [checkpoints.py](examples/checkpoints.py) |
-| How can depots exchange crates to reach given stock levels? | [Plan the moves](examples/README.md#balances) | [balances.py](examples/balances.py) |
-| Can yesterday’s booking check answer today’s question? | [Compare timetables](examples/README.md#intervals) | [intervals.py](examples/intervals.py) |
+| [How soon can two workers return in reverse order?](#shifts) | [Plan shifts](../examples/README.md#shifts) | [shifts.py](../examples/shifts.py) |
+| [Do two recordings fit the same repeating signal?](#rotation) | [Turn a loop](../examples/README.md#rotation) | [rotation.py](../examples/rotation.py) |
+| [Which parcels prove the unloading order changed?](#parcels) | [Compare scans](../examples/README.md#parcels) | [parcels.py](../examples/parcels.py) |
+| [Did two scanners record a return by the same route?](#checkpoints) | [Compare checkpoint trails](../examples/README.md#checkpoints) | [checkpoints.py](../examples/checkpoints.py) |
+| [How can depots exchange crates to reach given stock levels?](#balances) | [Plan the moves](../examples/README.md#balances) | [balances.py](../examples/balances.py) |
+| [Can yesterday’s booking check answer today’s question?](#intervals) | [Compare timetables](../examples/README.md#intervals) | [intervals.py](../examples/intervals.py) |
 
 These lessons follow Mikołaj Bojańczyk’s [*Slightly Infinite Sets*, 3 July 2025 draft](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf). Each reference uses the number printed on the page. If you have the PDF open, add six to that number to navigate by file page. For example, printed page 35 is PDF page 41. The [source notes](#sources) distinguish the exercises from the related papers and our applications. You need only Python 3.10 or later and the source folder.
 
@@ -26,25 +30,31 @@ python3 -m examples balances --shell
 python3 -m examples intervals --shell
 ```
 
-The lesson runs first. At `>>>` you can enter the Python lines from the matching section below, omitting `>>>` itself. Type `exit()` to return to the terminal. The commands load the library from the adjacent source. If you have installed the library, you can also start an ordinary Python session in the source folder and follow any section from scratch.
+The lesson runs first. At `>>>` you can enter the Python lines from the matching section below, omitting `>>>` itself. Type `exit()` to return to the terminal. The commands load the library from the adjacent source. With the library installed, you can also start an ordinary Python session **beside `pyproject.toml`**. Each of the six experiments imports a helper from `examples/`, which ships with the source.
 
-The longer walkthroughs here use fresh IDs in separate variables, so you can return to the shorter [catalogue exercises](examples/README.md#try-the-experiments) in the same prompt.
+The longer walkthroughs here use fresh IDs in separate variables, so you can return to the shorter [catalogue exercises](../examples/README.md#try-the-experiments) in the same prompt.
 
-A [`Name`](src/nominal_sets/_core.py) is an ID. Calling `Name("Ada")` twice creates two IDs. To refer to the same person twice, save one ID in a variable and use it again. With actual parcel codes, for example, build one dictionary of codes to IDs and keep it across both scans.
+A [`Name`](../src/nominal_sets/_core.py) is an ID. Calling `Name("Ada")` twice creates two IDs. To refer to the same person twice, save one ID in a variable and use it again. With actual parcel codes, for example, build one dictionary of codes to IDs and keep it across both scans.
 
 A **sort** is a category of ID. For example, `Name("A", sort="room")` can be exchanged with another room ID, but not with a parcel ID of sort `"parcel"`. Omit `sort` and you get the same category, `"default"`, throughout these lessons.
 
 ## Shifts
 
-[Run and edit](examples/README.md#shifts) · [Search and rules](examples/shifts.py) · [Pattern comparison](src/nominal_sets/_tree.py) · [Streaming checker](src/nominal_sets/automata.py) · [Tests](tests/test_shifts.py)
+[Short exercise](../examples/README.md#shifts) · [Search and rules](../examples/shifts.py) · [Pattern comparison](../src/nominal_sets/_tree.py) · [Streaming checker](../src/nominal_sets/automata.py) · [Tests](../tests/test_shifts.py)
 
-A rota is a list or tuple of people, one per shift. In **every three consecutive shifts** all three people must be different. Ada and Ben have taken the first two. How soon can we end with Ben and Ada, in that order? The start and the end may overlap.
+At a terminal beside `pyproject.toml` run `python3 -m examples shifts --shell`. [Using Windows or a new prompt?](#get-a-prompt)
+
+Ada and Ben cover the first two shifts. We need Ben and Ada to cover the last two, in that order. How few shifts can we get away with if **every three in a row must have three different people**?
+
+Try the shortest candidates on paper. In `Ada, Ben, Ada` the two pairs overlap, which is allowed. But Ada works twice in one group of three, which breaks the rule. Would adding just one new worker between the two pairs be enough?
 
 ```pycon
 >>> from nominal_sets import Name, orbit_key
 >>> from examples.shifts import valid_rota, shortest_rota, rota_checker
 >>> ada, ben, cal = Name("Ada"), Name("Ben"), Name("Cal")
 >>> valid_rota((ada, ben, ada))
+False
+>>> valid_rota((ada, ben, ben, ada))
 False
 >>> valid_rota((ada, ben, cal, ben, ada))
 False
@@ -59,11 +69,13 @@ True
 
 ```
 
-Why six? Three shifts would repeat Ada. Four would put Ben next to Ben. With five, Ben would still occur twice in the middle three. Six works with two different helpers. Each new ID represents somebody who could take the shift. This model assumes an unlimited pool and ignores individual availability.
+**Six shifts suffice.** With four the middle two are both Ben. With five the middle three read Ben, Cal, Ben. With six, try Ada, Ben, Cal, Dee, Ben, Ada. Slide a window of three across the list. All four windows pass. The planner invents two new IDs, `h1` and `h2`, to play the roles of Cal and Dee. Each new ID represents somebody who could take the shift. This model assumes an unlimited pool and ignores individual availability.
 
 ### Why the search stops
 
-When adding a shift you need just the last two people to check the rule. To recognise success you also need the two names requested at the end. Compare what happens when you drop that context.
+Start with the [rota above](#shifts) so you have `ada`, `ben`, `h1` and `h2` at your prompt.
+
+When adding a shift to an already valid plan you need just the last two people to check the new triple. To recognise success you also need the two names requested at the end. Compare what happens when you drop that context.
 
 ```pycon
 >>> opening, goal = (ada, ben), (ben, ada)
@@ -75,6 +87,8 @@ False
 True
 
 ```
+
+The first `True` might look alarming. Both pairs have the same pattern, “two different workers”. If we used just that pattern, we would already think we had finished. In the second test we put the current pair and the required ending side by side. In `((Ada, Ben), (Ben, Ada))` the first worker reappears last. In `((Ben, Ada), (Ben, Ada))` the first worker reappears third. Now the keys differ.
 
 An **orbit** here is a group of values related by consistently renaming their IDs. The last expression says that either helper would leave the same choices open. Someone with access to the four slots can tell whether two slots agree. They cannot tell one outside ID from another. The search tries the people in the requested ending and one new helper, excluding anyone who has worked either of the last two shifts.
 
@@ -135,9 +149,15 @@ The last call searches for a shortest input the checkers disagree on. Two identi
 
 ## Rotation
 
-[Run and edit](examples/README.md#rotation) · [Checker](examples/rotation.py) · [Support and renaming](src/nominal_sets/_tree.py) · [Tests](tests/test_rotation.py)
+[Short exercise](../examples/README.md#rotation) · [Checker](../examples/rotation.py) · [Support and renaming](../src/nominal_sets/_tree.py) · [Tests](../tests/test_rotation.py)
 
-A lamp repeats a sequence of three flashes. One camera sees red, blue, green. Another starts a flash later. It sees blue, green, red. The second recording looks different, but both could come from the same lamp. Store the possible recordings in a Python `frozenset`, a set whose contents cannot be changed.
+At a terminal beside `pyproject.toml` run `python3 -m examples rotation --shell`. [Using Windows or a new prompt?](#get-a-prompt)
+
+A lamp repeats red, blue, green. A camera that starts one flash late sees blue, green, red. One that starts two flashes late sees green, red, blue. Could a camera starting at any point see red, green, blue?
+
+Watch what follows red. It is always blue, even when red is the last item in a recording and we have to wrap round. In the reversed recording it is green. Remembering the three colours alone loses that clue.
+
+`cycle` collects the possible starting points in a `frozenset`, a set whose contents cannot be changed. `accepts` reads six flashes. It treats the first three as one camera’s recording and the last three as the other’s.
 
 ```pycon
 >>> from nominal_sets import Name, support, swap
@@ -170,7 +190,7 @@ True
 
 ```
 
-The **support** of a recording is the set of names on which it depends. That tells us which colours occur, but loses their order. We keep the order inside each tuple. The outer set forgets which flash came first. Apply the library’s operations to the tuples. The library does not traverse arbitrary Python sets or frozen sets.
+A recording of three reds has one possible value for all three starting positions. The set stores that value once. The **support** of a recording is the set of names on which it depends. That tells us which colours occur, but loses their order. We keep the order inside each tuple. The outer set forgets which flash came first. Apply the library’s operations to the tuples. The library does not traverse arbitrary Python sets or frozen sets.
 
 ### What must a checker remember?
 
@@ -193,7 +213,11 @@ A deterministic checker with initially empty ordered registers and rules based o
 
 ## Parcels
 
-[Run and edit](examples/README.md#parcels) · [Finder](examples/parcels.py) · [Joint patterns](src/nominal_sets/_tree.py) · [Tests](tests/test_parcels.py)
+[Short exercise](../examples/README.md#parcels) · [Finder](../examples/parcels.py) · [Joint patterns](../src/nominal_sets/_tree.py) · [Tests](../tests/test_parcels.py)
+
+At a terminal beside `pyproject.toml` run `python3 -m examples parcels --shell`. [Using Windows or a new prompt?](#get-a-prompt)
+
+A driver loads A, B, C and unloads B, C, A. Which two parcels would you show someone to prove the order changed? A went in before B and came out after B. The two parcels need not be neighbours when they come out.
 
 A driver scans every parcel once on loading and once on unloading. We want evidence of a change in order. One pair is enough. The two IDs must appear in opposite orders in the two scans. Here each letter is a tracking code. We reuse one dictionary for both scans and print each ID’s original label with `.hint`.
 
@@ -214,7 +238,11 @@ False
 
 ```
 
-The position of A in the second list is 2, B is at 0 and C is at 1. Reading these positions in loading order gives `[2, 0, 1]`. The drop from 2 to 0 gives the answer. If there is no drop between neighbours, the entire sequence is increasing. Since both lists contain exactly the same IDs once each, the order must be identical. This takes expected linear time and linear space using Python dictionaries. You can pass a list, a tuple or an iterator for each scan. A set loses the order of the scans and can hide repeats. Pass the original readings directly so the program can check them.
+Look at the last two answers. Viewed separately, each list has the pattern “three different parcels”. Pair the lists **before** comparing patterns and the identity of each parcel carries over from one list to the next. Now we can detect the change.
+
+Counting from zero, the position of A in the second list is 2, B is at 0 and C is at 1. Reading these positions in loading order gives `[2, 0, 1]`. The drop from 2 to 0 gives the answer. If there is no drop between neighbours, the entire sequence is increasing. Since both lists contain exactly the same IDs once each, the order must be identical. This takes expected linear time and linear space using Python dictionaries. You can pass a list, a tuple or an iterator for each scan. A set loses the order of the scans and can hide repeats. Pass the original readings directly so the program can check them.
+
+The next block first relabels A in both scans. It then deliberately supplies an invalid scan with A twice. Expect an error on the final line. You can keep using the prompt afterwards.
 
 ```pycon
 >>> other = Name("replacement")
@@ -254,9 +282,13 @@ The second result tells us C and A reappeared, in that order, and B did not. We 
 
 ## Checkpoints
 
-[Run and edit](examples/README.md#checkpoints) · [Trail checker](examples/checkpoints.py) · [Renaming implementation](src/nominal_sets/_tree.py) · [Tests](tests/test_checkpoints.py)
+[Short exercise](../examples/README.md#checkpoints) · [Trail checker](../examples/checkpoints.py) · [Renaming implementation](../src/nominal_sets/_tree.py) · [Tests](../tests/test_checkpoints.py)
 
-Two hikers scan a tag each time they reach a checkpoint. The outward route takes them from a gate across a bridge to a hill. If they return the same way, which tag should come immediately after the hill?
+At a terminal beside `pyproject.toml` run `python3 -m examples checkpoints --shell`. [Using Windows or a new prompt?](#get-a-prompt)
+
+Two hikers visit the gate, the bridge and the hill. They scan the hill just once, at the turning point. If they retrace their steps, which scan comes next?
+
+Read the outward leg backwards, leaving out the hill. First the bridge, then the gate. That passes the ordinary return test. A second test, `middle_is_first=True`, adds a different requirement. The middle scan itself must be the same as the first. The hill and the gate are different, so predict a different answer there.
 
 ```pycon
 >>> from nominal_sets import Name
@@ -272,10 +304,10 @@ True
 
 ```
 
-A **palindrome** reads the same in either direction. The bridge must come first on the way back, then the gate. You can predict this with a list used as a **stack**. Record the outward visits. To check the way back, remove the most recent entry first. The program uses one iterator over the trail. It fills the stack from the first half, skips the middle scan if there is one, then compares each remaining scan with the next value popped off the stack.
+A **palindrome** reads the same in either direction. The bridge must come first on the way back, then the gate. You can predict this with a list used as a **stack**. Record the outward visits. To check the way back, remove the most recent entry first. After validating the input, the program uses one iterator over the checked sequence. It fills the stack from the first half, skips the middle scan if there is one, then compares each remaining scan with the next value popped off the stack.
 
 ```pycon
->>> visits = list(route[:2])
+>>> visits = list(route[:2])  # Repeat this line before trying the two pops again.
 >>> visits.pop() == bridge, visits.pop() == gate, visits
 (True, True, [])
 >>> is_palindrome((gate, bridge, bridge, gate))
@@ -289,7 +321,7 @@ False
 
 ### The scanners disagree on labels
 
-Suppose the bridge was scanned twice on the way out. The other scanner has completely different IDs. The two visits must still receive a single consistent translation. Supply each leg separately, leaving out any unpaired midpoint.
+Suppose the bridge was scanned twice on the way out. We expect bridge, bridge, gate on the way back, but the other scanner reports W, W, E. Those labels could fit if W means bridge and E means gate. The two visits must still receive a single consistent translation. Supply each leg separately, leaving out any unpaired midpoint.
 
 ```pycon
 >>> west, east = Name("W"), Name("E")
@@ -311,9 +343,13 @@ The library’s `unify` looks for a permutation, a one-to-one renaming. The last
 
 ## Balances
 
-[Run and edit](examples/README.md#balances) · [Transfer planner](examples/balances.py) · [Support and swapping](src/nominal_sets/_tree.py) · [Tests](tests/test_balances.py)
+[Short exercise](../examples/README.md#balances) · [Transfer planner](../examples/balances.py) · [Support and swapping](../src/nominal_sets/_tree.py) · [Tests](../tests/test_balances.py)
 
-North has three spare crates. East needs one and West needs two. Use negative amounts when crates leave and positive amounts when they arrive. Each row of the request is a pair of a depot ID and a signed change. The answer gives moves of the form `(sender, receiver, number_of_crates)`.
+At a terminal beside `pyproject.toml` run `python3 -m examples balances --shell`. [Using Windows or a new prompt?](#get-a-prompt)
+
+North has three spare crates. East needs one and West needs two. Send one crate directly to East and two directly to West. Now imagine routing all three through a hub. The hub handled three crates. How many more does it have at the end?
+
+Start with the direct deliveries. Use negative amounts when crates leave and positive amounts when they arrive. Each row of the request is a pair of a depot ID and a signed change. The answer gives moves of the form `(sender, receiver, number_of_crates)`.
 
 ```pycon
 >>> from nominal_sets import Name, support, swap
@@ -336,6 +372,8 @@ Each move subtracts the same number from one depot as it adds to another. So all
 
 ```pycon
 >>> through_hub = ((north, hub, 3), (hub, east, 1), (hub, west, 2))
+>>> [(place.hint, amount) for place, amount in net_changes(through_hub)]
+[('N', -3), ('E', 1), ('W', 2)]
 >>> hub in support(through_hub), hub in support(net_changes(through_hub))
 (True, False)
 >>> dict(net_changes(through_hub)) == dict(net_changes(moves))
@@ -353,9 +391,13 @@ The order of first appearances breaks ties. Consistent renaming preserves that o
 
 ## Intervals
 
-[Run and edit](examples/README.md#intervals) · [Schedule comparison](examples/intervals.py) · [Orbit keys](src/nominal_sets/_tree.py) · [Tests](tests/test_intervals.py)
+[Short exercise](../examples/README.md#intervals) · [Schedule comparison](../examples/intervals.py) · [Orbit keys](../src/nominal_sets/_tree.py) · [Tests](../tests/test_intervals.py)
 
-Two meetings need the same room. A booking gives a room ID, a start time and an end time. Use integers or exact Python fractions in the same units. Each meeting occupies the time **strictly between** its endpoints. Can the second meeting start at the moment the first one ends?
+At a terminal beside `pyproject.toml` run `python3 -m examples intervals --shell`. [Using Windows or a new prompt?](#get-a-prompt)
+
+One team has the studio from 9 to 11. Another wants it from 11 to 12. Do they clash? What if the second team arrives half an hour early?
+
+A booking gives a room ID, a start time and an end time. Use integers or exact Python fractions in the same units. Each meeting occupies the time **strictly between** its endpoints. Touching at 11 is fine under this rule. Starting at 10½ puts both teams in the room together for half an hour. In Python, `Fraction(21, 2)` is exactly 10½.
 
 ```pycon
 >>> from fractions import Fraction
@@ -377,6 +419,10 @@ The first timetable works. Moving the second start to 10½ creates a conflict be
 
 [Example 38, p. 68](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=74) treats rational times as ordered atoms. Two finite lists of times have the same **order type** if every comparison, including every tie, agrees. Sort all the different times together and replace each by its position in that sorted list. A tie gets one rank.
 
+Yesterday’s meetings ran from 9 to 11 and 10½ to 12. Today they run from 1 to 7 and 3 to 20 in a different room. List the four events in order in each case. Meeting one starts, meeting two starts, meeting one ends, meeting two ends. As long as the two rows still refer to the same room as each other, that order settles the question.
+
+Replace the earliest distinct time by 0, the next by 1 and so on. Equal times get the same rank. That is why the two occurrences of 11 in `touching` both become 1.
+
 The book asks for an increasing bijection of *all* rational times. Why can we just compare ranks? List the times from each schedule in increasing order and match equal ranks. Join successive pairs of matched points with straight lines. Each line has a positive rational slope. Extend both ends with slope one. This gives a reversible change of clock on all rational times.
 
 ```pycon
@@ -395,19 +441,25 @@ False
 >>> separate = [(studio, 1, 7), (office, 3, 20)]
 >>> schedule_key(separate) in checked, conflicts(separate)
 (False, ())
+>>> conflicts(separate) == conflicts(touching)
+True
+>>> schedule_key(separate) == schedule_key(touching)
+False
 
 ```
 
 Why does this work? `ranked` handles the order of times. Then `orbit_key` can consistently rename room IDs while keeping the integer ranks fixed. This ranking step is local to the example. The core library has equality-based names and cannot treat an arbitrary `Fraction` as an ordered name. Apply nominal operations to the ranked rows.
 
-A conflict depends only on whether the rooms agree and whether the later start precedes the earlier end. Both survive a matching key. The checker groups bookings by room and scans each group in start-time order. Once a booking starts at or after the current booking’s end, all later starts are safe too. The result uses the original row numbers in row order, so a matching key identifies the same clashes. Different keys can still give the same answer. A cache miss means we must check again. The key forgets durations and cannot price an hourly rental.
+A conflict depends only on whether the rooms agree and whether the later start precedes the earlier end. Both survive a matching key. The checker groups bookings by room and scans each group in start-time order. Once a booking starts at or after the current booking’s end, no later booking can clash with **that particular booking**. Two later bookings can still clash with each other. The result uses the original row numbers in row order, so a matching key identifies the same clashes. Different keys can still give the same answer. For instance, `separate` and `touching` both have no clashes for different reasons. A cache miss means we must check again. The key forgets durations and cannot price an hourly rental.
 
-For two bookings there are 13 possible arrangements of the four endpoints once we require each start to precede its end. The bookings can share a room or use different rooms. We can check all 26 possibilities with four sample times. Every pattern uses at most four different points.
+For two bookings there are 13 possible arrangements of the four endpoints once we require each start to precede its end. The bookings can share a room or use different rooms. We can check all 26 possibilities with four sample times. Every pattern uses at most four different points. Six possible windows per booking and two choices of room for the second booking give 72 cases. We keep them in a list so you can repeat the count.
 
 ```pycon
 >>> from itertools import combinations, product
 >>> windows = list(combinations(range(4), 2))
->>> pairs = product(windows, windows, (studio, office))
+>>> pairs = list(product(windows, windows, (studio, office)))
+>>> len(pairs)
+72
 >>> len({schedule_key([(studio, *one), (room, *two)]) for one, two, room in pairs})
 26
 
@@ -415,7 +467,7 @@ For two bookings there are 13 possible arrangements of the four endpoints once w
 
 ## Testing
 
-From the source folder, [set up a test environment](CONTRIBUTING.md#test-a-change). Run these commands with that environment’s Python.
+From the source folder, [set up a test environment](../CONTRIBUTING.md#test-a-change). Run these commands with that environment’s Python.
 
 ```sh
 python -m unittest tests.test_shifts tests.test_rotation tests.test_parcels -v
@@ -423,7 +475,7 @@ python -m unittest tests.test_checkpoints tests.test_balances tests.test_interva
 python -m unittest tests.test_book_properties -v
 ```
 
-The first command checks concrete cases, including all four-slot requests over four IDs, all six-flash inputs over three colours and all permutations of five parcels. The second checks the additional lessons against concrete trails, depot requests and all 26 room and time patterns for two bookings. The [twelve Hypothesis properties](tests/test_book_properties.py) also generate longer logs, renamed schedules, colour changes, permutations, damaged scans, scanner translations, stock changes and exact rational times. Check that the last command reports twelve tests. A count of zero means you still need the test extra in that environment. These tests import the lessons, so you need the source alongside the installed library. The [wheel’s test inventory](PROPERTIES.md) counts only its own tests.
+The first command checks concrete cases, including all four-slot requests over four IDs, all six-flash inputs over three colours and all permutations of five parcels. The second checks the additional lessons against concrete trails, depot requests and all 26 room and time patterns for two bookings. The [twelve Hypothesis properties](../tests/test_book_properties.py) also generate longer logs, renamed schedules, colour changes, permutations, damaged scans, scanner translations, stock changes and exact rational times. Check that the last command reports twelve tests. A count of zero means you still need the test extra in that environment. These tests import the lessons, so you need the source alongside the installed library. The [wheel’s test inventory](PROPERTIES.md) counts only its own tests.
 
 ## Sources
 
@@ -440,3 +492,7 @@ The first command checks concrete cases, including all four-slot requests over f
 | [Checkpoints](#checkpoints) | [Examples 14–15, p. 35](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=41) | Use a known midpoint and find a translation between scanner IDs. |
 | [Balances](#balances) | [Example 61, pp. 113–114](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=119) | Construct positive whole-crate transfers using a stated tie-break. |
 | [Intervals](#intervals) | [Example 38, p. 68](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=74), [Example 81, p. 174](https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=180) | Combine equal room IDs and ordered endpoints to reuse overlap checks. |
+
+---
+
+[Guide index](README.md) · [All short exercises](../examples/README.md#choose-a-script) · [Project home](../README.md)

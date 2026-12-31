@@ -23,8 +23,8 @@ See examples/private_graph.py for a network with two private relays.
 Compare the original Haskell code in Murdoch J. Gabbay's nom package.
 https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Graph.hs
 
-Trace two paths with private relays in ../../PROGRAMS.md#graphs-with-private-vertices
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PROGRAMS.md#graphs-with-private-vertices
+Trace two paths with private relays in ../../docs/PROGRAMS.md#graphs-with-private-vertices
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROGRAMS.md#graphs-with-private-vertices
 """
 from __future__ import annotations
 

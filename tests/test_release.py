@@ -26,7 +26,7 @@ from zipfile import ZipFile
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 with patch.object(sys, "path", [str(TOOLS), *sys.path]):
     import check_release
-    from artifacts import check_generated, check_metadata, source_files, verified_members
+    from artifacts import check_generated, check_metadata, project_list, source_files, verified_members
 
 
 class ReleaseTargets(unittest.TestCase):
@@ -78,13 +78,29 @@ class ReleaseTargets(unittest.TestCase):
                     for name in line.split()[1:] if name.endswith(".md")}
         guides = {file.name for file in root.glob("*.md")}
         self.assertEqual(included, guides, "Check the root guides listed in MANIFEST.in")
+        self.assertIn("recursive-include docs *.md", manifest.splitlines())
+        documents = {p.relative_to(root).as_posix() for p in (root / "docs").rglob("*.md")}
+        self.assertIn("docs/README.md", documents)
+        self.assertEqual(documents, {p for p in source_files() if p.startswith("docs/")})
+        self.assertFalse(guides.intersection({Path(p).name for p in documents}) - {"README.md"})
+
+    def test_loop_and_its_optional_extension_travel_with_the_source(self):
+        sources = source_files()
+        extension = "optional/onnx_loop/"
+        required = {"docs/LOOP.md", "examples/loop.py", "tests/test_loop.py", "optional/__init__.py"}
+        required.update(extension + name for name in (
+            "README.md", "loop_check.py", "nominal_onnx.py", "with_onnx.py", "test_onnx_loop.py"))
+        self.assertFalse(required - sources)
+        for path in required:
+            with self.subTest(path=path):
+                self.assertTrue((TOOLS.parent / path).is_file())
 
     def test_workflow_uses_the_same_attempt_for_all_targets(self):
         # Both workflows ship with the source. Only the build workflow can
         # supply the distribution pair that the release checks validate.
         sources = source_files()
         for name in (".github/workflows/tests.yml", ".github/workflows/references.yml",
-                     "EXTERNAL_LINKS.md", "tools/check_references.py", "tests/test_references.py"):
+                     "docs/EXTERNAL_LINKS.md", "tools/check_references.py", "tests/test_references.py"):
             with self.subTest(name=name):
                 self.assertIn(name, sources)
                 self.assertTrue((TOOLS.parent / name).is_file())
@@ -157,7 +173,16 @@ class DistributionChecks(unittest.TestCase):
                 check_generated({"PKG-INFO": b"Original", filename: data}, {"VERSION"})
 
     def test_metadata_must_match_release_even_if_both_archives_agree(self):
-        source = """Name: nominal-sets
+        classifiers = "\n".join("Classifier: " + value for value in project_list("classifiers"))
+        source = f"""Metadata-Version: 2.4
+Keywords: {",".join(project_list("keywords"))}
+{classifiers}
+Name: nominal-sets
+Summary: Fresh names, alpha-equivalence and capture-avoiding substitution for Python data
+Project-URL: Repository, https://github.com/bellissimogiorno/nominal-sets
+Project-URL: Documentation, https://github.com/bellissimogiorno/nominal-sets/blob/main/README.md
+Project-URL: Issues, https://github.com/bellissimogiorno/nominal-sets/issues
+Project-URL: Changelog, https://github.com/bellissimogiorno/nominal-sets/blob/main/CHANGELOG.md
 Version: 1
 Requires-Python: >=3.10
 Author: Murdoch J. Gabbay
@@ -167,15 +192,32 @@ License-File: NOTICE
 Provides-Extra: test
 Requires-Dist: hypothesis<7,>=6.100; extra == "test"
 Description-Content-Type: text/markdown
-"""
+
+""" + (TOOLS.parent / "PYPI.md").read_text("utf-8")
+        check_metadata(source.encode(), "1")
         for before, after, expected in (
+            ("Metadata-Version: 2.4", "Metadata-Version: 0.0", "Metadata-Version"),
+            ("Metadata-Version: 2.4\n", "", "Metadata-Version"),
+            ("Metadata-Version:", "Metadata-Version: 2.4\nMetadata-Version:", "Metadata-Version"),
+            ("Metadata-Version: 2.4", "Metadata-Version: 2.99", "Metadata-Version"),
+            ("Keywords:", "Keywords: wrong,", "Keywords"),
+            ("Classifier:", "Classifier: Development Status :: 7 - Inactive\nClassifier:", "Classifier"),
+            ("Typing :: Typed", "Programming Language :: Python :: 3.8", "Classifier"),
+            ("Author:", "Maintainer: Incorrect\nAuthor:", "Unexpected distribution"),
+            ("Author:", "Home-page: https://example.org/\nAuthor:", "Unexpected distribution"),
+            ("Author:", "Requires-External: anything\nAuthor:", "Unexpected distribution"),
+            ("Author:", "License: Unrelated\nAuthor:", "Unexpected distribution"),
+            ("Author:", "Dynamic: Name\nAuthor:", "Unexpected Dynamic"),
+            ("Summary: Fresh", "Summary: Unrelated", "Summary"),
+            ("Summary:", "Summary: Duplicate\nSummary:", "Summary"),
+            ("Summary:", "Earlier-Summary:", "Summary"),
             ("Gabbay", "Unknown", "Author"),
             ("Provides-Extra:", "Requires-Dist: other\nProvides-Extra:", "Hypothesis"),
             ('; extra == "test"', "", "Hypothesis"),
             ("Name:", "Project-URL: Home, example\nName:", "project links"),
         ):
             with self.subTest(field=expected), self.assertRaisesRegex(SystemExit, expected):
-                check_metadata(source.replace(before, after).encode(), "1")
+                check_metadata(source.replace(before, after, 1).encode(), "1")
 
 
 class BuildChecksums(unittest.TestCase):

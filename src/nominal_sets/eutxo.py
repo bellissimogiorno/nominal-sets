@@ -33,8 +33,8 @@ An input can await funding from an earlier fragment. Wrap a chunk in
 Blockchain to require that every input has already been funded.
 See examples/idealised_eutxo.py in the source distribution for worked examples.
 
-Check a spend in ../../EUTXO.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/EUTXO.md
+Check a spend in ../../docs/EUTXO.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/EUTXO.md
 """
 from __future__ import annotations
 

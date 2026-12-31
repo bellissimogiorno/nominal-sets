@@ -1,7 +1,7 @@
 """Check that crate transfers preserve the total stock and keep depots distinct.
 
-See ../examples/balances.py and ../SLIGHTLY_INFINITE.md#balances
-https://github.com/bellissimogiorno/nominal-sets/blob/main/SLIGHTLY_INFINITE.md#balances
+See ../examples/balances.py and ../docs/SLIGHTLY_INFINITE.md#balances
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINITE.md#balances
 """
 
 if __name__ == "__main__":

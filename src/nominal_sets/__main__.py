@@ -34,12 +34,15 @@ def main(argv: list[str] | None = None) -> None:
     python = python_command()
     title = "Nominal Sets " + _version()
     lessons = f"""The example scripts come with the source archive or repository.
-https://github.com/bellissimogiorno/nominal-sets
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/README.md
 From the folder containing pyproject.toml, run
   {python} -m examples --list
-Run either lesson with --shell to explore its objects at the Python prompt.
+Add --shell to explore a lesson at the Python prompt without extra packages.
   {python} -m examples route --shell
-  {python} -m examples functions --shell"""
+  {python} -m examples functions --shell
+  {python} -m examples loop --shell
+For a short loop experiment using just the installed library, see
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/LOOP.md#try-it-with-just-the-library"""
     parser = argparse.ArgumentParser(
         prog="python -m nominal_sets", allow_abbrev=False,
         formatter_class=argparse.RawDescriptionHelpFormatter,

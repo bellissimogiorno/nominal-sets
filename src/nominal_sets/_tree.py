@@ -9,8 +9,8 @@ Compare substitution and matching in Murdoch J. Gabbay’s Haskell package.
 https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Sub.hs
 https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Unify.hs
 
-Build a syntax tree in ../../CORE.md#bring-your-own-syntax
-https://github.com/bellissimogiorno/nominal-sets/blob/main/CORE.md#bring-your-own-syntax
+Build a syntax tree in ../../docs/CORE.md#bring-your-own-syntax
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md#bring-your-own-syntax
 """
 from __future__ import annotations
 

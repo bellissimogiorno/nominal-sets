@@ -1,11 +1,9 @@
-include VERSION
-include README.md PYPI.md CORE.md PROGRAMS.md SYSTEM_F.md EUTXO.md
-include COMPARISON.md PROPERTIES.md FUNCTIONS.md STUDIES.md SLIGHTLY_INFINITE.md
-include NO_LF.md AUTOMATA.md PI.md PI_FM.md LOGIC.md DEPTH.md
-include CHANGELOG.md CONTRIBUTING.md EXTERNAL_LINKS.md
+include VERSION README.md PYPI.md CHANGELOG.md CONTRIBUTING.md
+recursive-include docs *.md
 include .github/workflows/tests.yml
 include .github/workflows/references.yml
 include benchmarks/audit.py
 recursive-include tools *.py
 recursive-include tests *.py
 recursive-include examples *.py *.md
+recursive-include optional *.py *.md

@@ -26,9 +26,27 @@ def run(filename=None, doc=None):
     if sys.flags.optimize:
         parser.error("Run Python without -O or -OO so all checks and docstrings are available.")
 
+    # A startup hook can import another release before we see sys.path.
+    # Never report results from that copy as evidence about this checkout.
+    packages = {"nominal_sets": ROOT / "src/nominal_sets", "tests": ROOT / "tests", "examples": ROOT / "examples"}
+    for folder in (packages["nominal_sets"], packages["tests"]):
+        expected = folder / "__init__.py"
+        if not expected.is_file():
+            parser.error(f"No tests ran. Incomplete source tree. Restore {expected}.")
+    # In particular, unittest resolves a direct file as tests.<module>.
+    # An unrelated package named tests can supply a passing test instead.
+    for key, module in tuple(sys.modules.items()):
+        package = key.partition(".")[0]
+        if package in packages:
+            loaded = getattr(module, "__file__", None)
+            if not loaded or not Path(loaded).resolve().is_relative_to(packages[package]):
+                parser.error(f"No tests ran. Python already loaded another copy of {package}. "
+                             "Use a clean environment without that startup import. "
+                             "For the base suite, run python -I -S tools/run_suite.py beside pyproject.toml.")
+
     # Discovery by tools/run_suite.py in an installed build bypasses this
     # entry point. Only a direct source run puts this checkout first.
-    sys.path[:0] = [str(ROOT), str(ROOT / "src")]
+    sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
     print(f"{Path(sys.argv[0]).name}  {purpose}\n{SAFETY}", flush=True)
     if (name in OPTIONAL or name in (None, "test_property_runner")) and find_spec("hypothesis") is None:
         from nominal_sets.__main__ import python_command
@@ -70,6 +88,15 @@ def _execute(name, parser, args):
     result = unittest.TextTestRunner(stream=sys.stdout, verbosity=2 if args.verbose else 1).run(suite)
     if result.wasSuccessful() and result.testsRun == len(result.skipped):
         print("No checks ran. All selected tests were skipped.")
+        return 1
+    for test, reason in result.skipped:
+        if (reason == "Install the test extra to run the nominal properties"
+                and find_spec("hypothesis") is None and test.id().endswith("tests.test_properties")):
+            continue
+        if (sys.implementation.name != "cpython" and reason == "Requires reference counting"
+                and test.id() == "tests.test_depth.TraversalState.test_completed_walks_release_user_data_before_cyclic_collection"):
+            continue
+        print(f"Checks incomplete. Unexpected skip in {test.id()}. Run with -v to see why.")
         return 1
     return 0 if result.wasSuccessful() else 1
 

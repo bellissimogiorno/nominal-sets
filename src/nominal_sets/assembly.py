@@ -19,8 +19,8 @@ Compare the original Haskell code in Murdoch J. Gabbay's nom package.
 https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Assembly1.hs
 https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Assembly2.hs
 
-Trace the registers in ../../PROGRAMS.md#assembly
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PROGRAMS.md#assembly
+Trace the registers in ../../docs/PROGRAMS.md#assembly
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROGRAMS.md#assembly
 """
 from __future__ import annotations
 

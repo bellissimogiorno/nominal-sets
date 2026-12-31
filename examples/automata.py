@@ -9,8 +9,8 @@ https://doi.org/10.2168/LMCS-10(3:4)2014
 Try the exercises in README.md#automata
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#automata
 
-Follow the search in ../AUTOMATA.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/AUTOMATA.md
+Follow the search in ../docs/AUTOMATA.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/AUTOMATA.md
 """
 
 # Direct launches by path or module can fall back to the adjacent source.
@@ -24,6 +24,8 @@ if __name__ == "__main__":
 from nominal_sets import Name
 from nominal_sets.automata import Automaton, State
 
+
+WALKTHROUGH = "docs/AUTOMATA.md"
 
 TRY = (
     'machine.accepts([a, b, Name("b")])',

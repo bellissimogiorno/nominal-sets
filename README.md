@@ -6,6 +6,8 @@ A travel app needs the same stop at both ends of a trip. The word `"start"` is a
 
 Nominal Sets lets you mark which parts of a Python value belong together. A marker has its own identity, so two people can independently build templates using the same label without accidentally connecting them. This works in ordinary data, programs represented as trees and Python functions.
 
+[Browse all 19 case studies](docs/README.md) · [Choose an operation](#choose-an-operation) · [Installation](#install-for-your-own-code)
+
 ## Get started
 
 **New here?** On [GitHub](https://github.com/bellissimogiorno/nominal-sets), select **Code → Download ZIP** and extract it, or use a Git checkout. Open a terminal in the folder containing `pyproject.toml` and `examples/`. You need Python 3.10 or later. These commands work offline with no installation.
@@ -14,6 +16,7 @@ Nominal Sets lets you mark which parts of a Python value belong together. A mark
 |---|---|---|
 | Watch the route example | `python3 -m examples` | `py -3 -m examples` |
 | Change the route yourself | `python3 -m examples --shell` | `py -3 -m examples --shell` |
+| [Which 2 stops the loop?](docs/LOOP.md) | `python3 -m examples loop --shell` | `py -3 -m examples loop --shell` |
 | Choose another lesson | `python3 -m examples --list` | `py -3 -m examples --list` |
 
 If you use `python`, run `python -m examples`. The [runner](examples/__main__.py) opens [examples/route.py](examples/route.py). Look for `['home', 'park', 'home']`. The button still says `start`. In the second command, wait for `>>>`, type `route.instantiate("work")` and press Enter. Type `exit()` when you want to return to the terminal.
@@ -24,11 +27,11 @@ If you use `python`, run `python -m examples`. The [runner](examples/__main__.py
 |---|---|
 | Understand why the button stays the same | [Build the route yourself](#a-round-trip-in-a-dictionary) |
 | Use the package in a project | [Install it](#install-for-your-own-code), then [fill several fields in a data export](#prepare-a-delivery-for-export) |
-| Understand names in functions | [Follow a real Python closure](FUNCTIONS.md) or [inspect a function as data](#keep-the-first-input) |
+| Understand names in functions | [Follow a real Python closure](docs/FUNCTIONS.md) or [inspect a function as data](#keep-the-first-input) |
 | Try a bigger example | [Choose a case study](#run-a-case-study) |
 | Run the tests without installing the library | Run `python3 tests/test_core.py` or `python3 tools/run_suite.py` for the whole checkout. On Windows use `py -3`. See [test options](CONTRIBUTING.md#run-a-test-file-directly). |
 | Show us a difficult rename, substitution or merge | [Share a small example](CONTRIBUTING.md#report-a-problem) or [suggest a change](CONTRIBUTING.md#propose-a-change). |
-| Check the assumptions and evidence | [Supported data and limits](CORE.md#data-model-and-limits), [Haskell comparison](COMPARISON.md), [published models](STUDIES.md) and [reproducible tests](CONTRIBUTING.md#reproduce-a-result) |
+| Check the assumptions and evidence | [Supported data and limits](docs/CORE.md#data-model-and-limits), [Haskell comparison](docs/COMPARISON.md), [published models](docs/STUDIES.md) and [reproducible tests](CONTRIBUTING.md#reproduce-a-result) |
 
 ## Try it in Python
 
@@ -69,11 +72,15 @@ True
 
 `first` is **bound** by this template. Only the first position belongs to it. `second` is **free**, meaning the template leaves it for someone else to supply. `support` tells you which names are free.
 
-**If nothing changed**, check that you reused the same marker. **If editing one inserted object changes another**, remember that both slots receive the same object. See [using mutable values](CORE.md#names-in-python-data).
+**If nothing changed**, check that you reused the same marker. **If editing one inserted object changes another**, remember that both slots receive the same object. See [using mutable values](docs/CORE.md#names-in-python-data).
 
 ### Prepare a delivery for export
 
-A warehouse and a customer both give you fields called “address”. The warehouse address must also be the return address. Give each party a separate marker, fill in the details as they arrive and check what is still missing. [Install the library](#install-for-your-own-code), then save the complete program below as `delivery.py` next to your `.venv` folder.
+A warehouse and a customer both give you fields called “address”. The warehouse address must also be the return address. Give each party a separate marker, fill in the details as they arrive and check what is still missing.
+
+**Using a handover ZIP?** Stay beside `START-HERE.txt` and run `python3 actions.py install` (or `py -3 actions.py install` in Windows PowerShell). Follow the instructions for your system. Save the code below as `../delivery.py`, beside `nominal-env`. Use the run command from that menu.
+
+**Working in a source checkout?** [Install the library](#install-for-your-own-code), then save the complete program below as `delivery.py` next to your `.venv` folder.
 
 ```python
 import json
@@ -90,7 +97,7 @@ if support(ready):
 print(json.dumps(ready))
 ```
 
-Run one command in the terminal in the folder containing `delivery.py`.
+If you followed the handover menu, skip to the expected output. Otherwise run one command in the terminal in the folder containing `delivery.py`.
 
 | Your environment | Command |
 |---|---|
@@ -113,15 +120,16 @@ For a fixed pair of fields, writing a plain Python function can be simpler. Mark
 
 The library has no third-party runtime dependencies. Choose the instructions that match what you have. Run terminal commands after leaving the Python prompt with `exit()`.
 
+* **Handover ZIP**. For an offline installation, run `python3 actions.py install` beside `START-HERE.txt`. This explains how to use the bundled wheel. To edit the library itself, copy `repository/` outside the extracted handover and follow the source instructions in the copy.
 * **Source checkout or unpacked source archive**. Follow the [virtual environment commands](examples/README.md#install-for-your-own-programs) or run `python -m pip install .` in an existing environment in the folder containing `pyproject.toml`.
-* **Downloaded wheel**. In its folder, run `python -m pip install --no-index ./nominal_sets-0.38.11-py3-none-any.whl`.
+* **Downloaded wheel**. In its folder, run `python -m pip install --no-index ./nominal_sets-0.38.19-py3-none-any.whl`.
 * **From PyPI**. For a published version, use `python -m pip install nominal-sets`. To work with the code in this checkout, install from source as above.
 
-Run `python -m nominal_sets --version` with that same interpreter. The distribution uses a hyphen and the import uses an underscore. Use `python3`, `py -3` or the path to your environment’s Python in place of `python` as appropriate.
+Run `python -m nominal_sets --version` with that same interpreter. If you see an older version after a successful installation, try `python -I -m nominal_sets --version` in your virtual environment. This ignores `PYTHONPATH`, the current directory and user site packages. To see which file an ordinary program imports, run `python -c "import nominal_sets; print(nominal_sets.__file__)"`. The distribution uses a hyphen and the import uses an underscore. Use `python3`, `py -3` or the path to your environment’s Python in place of `python` as appropriate.
 
 ## Keep the first input
 
-To follow the [guided experiment](examples/README.md#untyped_lambda), run `python -m examples untyped_lambda --shell` in your terminal. To build it yourself instead, start a fresh Python session and follow the steps below.
+To follow the [guided experiment](examples/README.md#untyped_lambda), run `python -m examples untyped_lambda --shell` in your terminal. The steps below build their own example. Use the lesson prompt from the source folder or start a fresh Python session with the library installed. Restart the lesson before using its original objects again.
 
 Imagine keeping a delivery address even when someone supplies a second address. In ordinary Python you could write a function that remembers the first argument.
 
@@ -196,46 +204,26 @@ The real function returns the first input, `y`. In `λy.y`, the local parameter 
 
 | What you want to do | Where to start |
 |---|---|
-| Fill one slot with a Python callback and another with a number | [Keep the callback’s own names free](FUNCTIONS.md#can-a-function-itself-fill-a-slot) |
-| Bind a parameter and later supply its value | [`Abs` and substitution](CORE.md#names-in-python-data) |
-| Keep several identities private while transforming data | [`Nom` and scopes](CORE.md#working-with-scopes) |
-| Substitute a whole expression for a variable node | [Define your syntax](CORE.md#bring-your-own-syntax) |
-| Find which names are free or match two trees up to renaming | [Support, equality and unification](CORE.md#equality-permutations-and-unification) |
-| Exchange ordered binders with de Bruijn syntax | [Context changes and substitution](NO_LF.md#change-the-context) |
-| Store one rule for all renamings of an input | [Orbit tables](CORE.md#rules-that-work-for-any-fresh-names) |
-| Substitute under thousands of binders | [Deeply nested data](CORE.md#deeply-nested-data) |
-| Check which objects can be traversed | [Data model and limits](CORE.md#data-model-and-limits) |
+| Fill one slot with a Python callback and another with a number | [Keep the callback’s own names free](docs/FUNCTIONS.md#can-a-function-itself-fill-a-slot) |
+| Bind a parameter and later supply its value | [`Abs` and substitution](docs/CORE.md#names-in-python-data) |
+| Keep several identities private while transforming data | [`Nom` and scopes](docs/CORE.md#working-with-scopes) |
+| Substitute a whole expression for a variable node | [Define your syntax](docs/CORE.md#bring-your-own-syntax) |
+| Find which names are free or match two trees up to renaming | [Support, equality and unification](docs/CORE.md#equality-permutations-and-unification) |
+| Check that a rename kept every use connected to the right definition | [Compare the two binding structures](docs/LOOP.md#compare-the-bindings) |
+| Exchange ordered binders with de Bruijn syntax | [Context changes and substitution](docs/NO_LF.md#change-the-context) |
+| Store one rule for all renamings of an input | [Orbit tables](docs/CORE.md#rules-that-work-for-any-fresh-names) |
+| Substitute under thousands of binders | [Deeply nested data](docs/CORE.md#deeply-nested-data) |
+| Check which objects can be traversed | [Data model and limits](docs/CORE.md#data-model-and-limits) |
 
 ## Run a case study
 
 **Every lesson is interactive.** In the folder containing `pyproject.toml`, run `python -m examples automata --shell`. The program checks whether the last ID in a three-event log repeats an earlier one. At `>>>`, try `machine.accepts([a, b, b])`. Expect `True`. Now replace the last `b` with `Name("b")`. Why does the answer change? [Check your prediction](examples/README.md#automata). Type `exit()` to leave Python.
 
-Choose any question below. Use the script name without `.py` in place of `automata`. Leave off `--shell` to watch just the worked example, or run `python -m examples --all` to watch all eighteen. The module command always reads the local source. Running `python examples/route.py --shell` also works. Use `--help` on any script for its options. Importing a script leaves the lesson idle.
+For another example, [browse the guides by topic](docs/README.md) or pick a [short exercise](examples/README.md#choose-a-script). Replace `automata` with the lesson name. Leave off `--shell` to watch the example, or run `python -m examples --all` to see all nineteen. The module command always reads the local source. Running `python examples/route.py --shell` also works. Use `--help` on any script for its options.
 
-**Follow a result to its source.** Click a question for the experiment. Each experiment links to its script, the library code and the original work. The module docstrings give a relative path for local reading and a GitHub link for installed users. Try `from nominal_sets import pi_fm` and then `help(pi_fm)`. For example, the [listener experiment](examples/README.md#pi_fm) leads to the [transition rules](src/nominal_sets/pi_fm.py) and [Gabbay’s chapter](https://doi.org/10.1007/978-94-017-0253-9_10).
+Each script prints the path to its guide. To trace a result back to its source, follow the links in the short exercise. For example, the [listener experiment](examples/README.md#pi_fm) leads to the [transition rules](src/nominal_sets/pi_fm.py) and [Gabbay’s chapter](https://doi.org/10.1007/978-94-017-0253-9_10). If the library is installed, try `from nominal_sets import pi_fm` and then `help(pi_fm)`.
 
-| Guided experiment | Source | Further reading |
-|---|---|---|
-| [Which stops change if I change the starting point?](examples/README.md#route) | [route.py](examples/route.py) | [Templates in Python data](#a-round-trip-in-a-dictionary) |
-| [Can I change just the value a Python function remembers?](examples/README.md#functions) | [functions.py](examples/functions.py) | [Functions and closures](FUNCTIONS.md) |
-| [Can two paths share their endpoints and keep separate relays?](examples/README.md#private_graph) | [private_graph.py](examples/private_graph.py) | [Graphs](PROGRAMS.md#graphs-with-private-vertices) |
-| [Why does a calculator double 3 and then return 3?](examples/README.md#assembly) | [assembly.py](examples/assembly.py) | [Assembly](PROGRAMS.md#assembly) |
-| [Does the last event in a log repeat an earlier session ID?](examples/README.md#automata) | [automata.py](examples/automata.py) | [Nominal automata](AUTOMATA.md) |
-| [How soon can two workers return in the opposite order?](examples/README.md#shifts) | [shifts.py](examples/shifts.py) | [Shift planning](SLIGHTLY_INFINITE.md#shifts) |
-| [Do two cameras see the same repeating signal?](examples/README.md#rotation) | [rotation.py](examples/rotation.py) | [Cyclic order](SLIGHTLY_INFINITE.md#rotation) |
-| [Which pair of parcels came out in the opposite order?](examples/README.md#parcels) | [parcels.py](examples/parcels.py) | [Parcel scans](SLIGHTLY_INFINITE.md#parcels) |
-| [Did the hikers retrace their steps?](examples/README.md#checkpoints) | [checkpoints.py](examples/checkpoints.py) | [Checkpoint scans](SLIGHTLY_INFINITE.md#checkpoints) |
-| [How can a depot handle three crates and finish with no change?](examples/README.md#balances) | [balances.py](examples/balances.py) | [Stock transfers](SLIGHTLY_INFINITE.md#balances) |
-| [Can a booking app reuse an earlier check for room clashes?](examples/README.md#intervals) | [intervals.py](examples/intervals.py) | [Room bookings](SLIGHTLY_INFINITE.md#intervals) |
-| [How can three checks cover infinitely many possible badges?](examples/README.md#logic) | [logic.py](examples/logic.py) | [Quantifiers](LOGIC.md) |
-| [Who checks whether a counter can jump from 7 to 9?](examples/README.md#idealised_eutxo) | [idealised_eutxo.py](examples/idealised_eutxo.py) | [Idealised EUTxO](EUTXO.md) |
-| [If two senders race for one reader, which message gets through?](examples/README.md#pi) | [pi.py](examples/pi.py) | [Synchronous π-calculus](PI.md) |
-| [Can a listener tell whether a sender reused an address?](examples/README.md#pi_fm) | [pi_fm.py](examples/pi_fm.py) | [The π-calculus in FM](PI_FM.md) |
-| [How can a local parameter steal the first input?](examples/README.md#untyped_lambda) | [untyped_lambda.py](examples/untyped_lambda.py) | [Untyped lambda calculus](PROGRAMS.md#untyped-lambda-calculus) |
-| [How do you calculate 2 + 3 using only functions?](examples/README.md#system_f) | [system_f.py](examples/system_f.py) | [System F](SYSTEM_F.md) |
-| [Where was a variable declared? How many times can I use a ticket?](examples/README.md#no_lf) | [no_lf.py](examples/no_lf.py) | [No, proof substitution and linear choice](NO_LF.md) |
-
-For the mathematics behind `support` and `Abs`, start with §§2.4 and 3 of Gabbay’s [*Foundations of nominal techniques*](https://doi.org/10.2178/bsl/1305810911) ([author’s PDF](https://gabbay.org.uk/papers/fountl.pdf)). The [reference inventory](EXTERNAL_LINKS.md) lists the sources and explains how to read the latest link checks on GitHub. The [literature survey](STUDIES.md) covers machines, communicating processes and queries over names. The [Haskell comparison](COMPARISON.md) maps the original interfaces to Python. For help at the prompt, try `from nominal_sets import system_f as f` followed by `help(f.reductions)`.
+For the mathematics behind `support` and `Abs`, start with §§2.4 and 3 of Gabbay’s [*Foundations of nominal techniques*](https://doi.org/10.2178/bsl/1305810911) ([author’s PDF](https://gabbay.org.uk/papers/fountl.pdf)). The [reference inventory](docs/EXTERNAL_LINKS.md) lists the sources and explains how to read the latest link checks on GitHub. The [literature survey](docs/STUDIES.md) covers machines, communicating processes and queries over names. The [Haskell comparison](docs/COMPARISON.md) maps the original interfaces to Python. For help at the prompt, try `from nominal_sets import system_f as f` followed by `help(f.reductions)`.
 
 ## Test the package
 
@@ -252,7 +240,7 @@ python -m nominal_sets.properties functions.ClosureScopes -v
 python -m nominal_sets.properties functions.FunctionArguments -v
 ```
 
-The last two commands check what a lambda remembers when you bind a name inside it or supply the lambda itself as an argument. Try [the shadowing example](FUNCTIONS.md#what-does-a-binder-protect) and see [how to test a closure](PROPERTIES.md#testing-a-python-closure). The [property guide](PROPERTIES.md) also covers running from a wheel and selecting a group or a QuickCheck name. The [depth guide](DEPTH.md) explains the recursion tests and remaining limits.
+The last two commands check what a lambda remembers when you bind a name inside it or supply the lambda itself as an argument. Try [the shadowing example](docs/FUNCTIONS.md#what-does-a-binder-protect) and see [how to test a closure](docs/PROPERTIES.md#testing-a-python-closure). The [property guide](docs/PROPERTIES.md) also covers running from a wheel and selecting a group or a QuickCheck name. The [depth guide](docs/DEPTH.md) explains the recursion tests and remaining limits.
 
 The [VERSION](VERSION) file supplies the package version. See the [change log](CHANGELOG.md) and [contributor guide](CONTRIBUTING.md) for the release history and the build and test procedure.
 
@@ -260,4 +248,4 @@ The [VERSION](VERSION) file supplies the package version. See the [change log](C
 
 Nominal Sets was vibe-coded with OpenAI Codex following prompts by Murdoch J. Gabbay.
 
-Nominal Sets is distributed under the [BSD 3-Clause License](LICENSE). The Python implementation adapts the Haskell interface, examples and QuickCheck properties. The [No study](NO_LF.md) adapts examples and scope tests from [Edward Kmett’s Rust implementation](https://github.com/ekmett/no). [NOTICE](NOTICE) includes both original notices. The [literature survey](STUDIES.md) identifies the sources for the additional case studies.
+Nominal Sets is distributed under the [BSD 3-Clause License](LICENSE). The Python implementation adapts the Haskell interface, examples and QuickCheck properties. The [No study](docs/NO_LF.md) adapts examples and scope tests from [Edward Kmett’s Rust implementation](https://github.com/ekmett/no). [NOTICE](NOTICE) includes both original notices. The [literature survey](docs/STUDIES.md) identifies the sources for the additional case studies.

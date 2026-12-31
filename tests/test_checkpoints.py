@@ -1,6 +1,6 @@
 """Check return trips and the translation between two sets of scanner IDs.
 
-See ../examples/checkpoints.py and ../SLIGHTLY_INFINITE.md#checkpoints
+See ../examples/checkpoints.py and ../docs/SLIGHTLY_INFINITE.md#checkpoints
 """
 
 if __name__ == "__main__":

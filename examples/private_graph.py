@@ -9,8 +9,8 @@ https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Exa
 Try the exercises in README.md#private_graph
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#private_graph
 
-Trace two paths with private relays in ../PROGRAMS.md#graphs-with-private-vertices
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PROGRAMS.md#graphs-with-private-vertices
+Trace two paths with private relays in ../docs/PROGRAMS.md#graphs-with-private-vertices
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROGRAMS.md#graphs-with-private-vertices
 """
 
 # Direct launches by path or module can fall back to the adjacent source.
@@ -40,6 +40,9 @@ def parallel(left: Nom[Edges], right: Nom[Edges]) -> Nom[Edges]:
     # the left one, so even parallel(path, path) allocates two relays.
     return left.bind(lambda xs: right.map(lambda ys: xs + ys))
 
+
+WALKTHROUGH = "docs/PROGRAMS.md"
+SECTION = "Graphs with private vertices"
 
 TRY = (
     'edges[0][1] == edges[2][1]',

@@ -21,8 +21,8 @@ True
 >>> list(preservation(App(identity, Lit(7))))[-1]
 (Lit(value=7), OfLit(value=7))
 
-Replay the proof in ../../NO_LF.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/NO_LF.md
+Replay the proof in ../../docs/NO_LF.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/NO_LF.md
 """
 from __future__ import annotations
 

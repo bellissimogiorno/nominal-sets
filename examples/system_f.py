@@ -14,8 +14,8 @@ https://www.paultaylor.eu/stable/prot.pdf#page=96
 Try the exercises in README.md#system_f
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#system_f
 
-Follow a type check and a reduction in ../SYSTEM_F.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/SYSTEM_F.md
+Follow a type check and a reduction in ../docs/SYSTEM_F.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SYSTEM_F.md
 """
 
 # Direct launches by path or module can fall back to the adjacent source.
@@ -32,6 +32,8 @@ from nominal_sets.system_f import (
     lam, nat, normalise, pretty, reductions, suc, tall, tlam, tvar, type_of, var,
 )
 
+
+WALKTHROUGH = "docs/SYSTEM_F.md"
 
 TRY = (
     "decode_church(add(three, three))",

@@ -1,6 +1,6 @@
 """Check shift schedules and the shortest changes between valid teams.
 
-See ../examples/shifts.py and ../SLIGHTLY_INFINITE.md#shifts
+See ../examples/shifts.py and ../docs/SLIGHTLY_INFINITE.md#shifts
 """
 
 if __name__ == "__main__":

@@ -10,8 +10,8 @@ https://doi.org/10.2178/bsl/1305810911
 Try the exercises in README.md#route
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#route
 
-Learn how a template binds a name in ../CORE.md#names-in-python-data
-https://github.com/bellissimogiorno/nominal-sets/blob/main/CORE.md#names-in-python-data
+Learn how a template binds a name in ../docs/CORE.md#names-in-python-data
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md#names-in-python-data
 """
 
 # Direct launches by path or module can fall back to the adjacent source.
@@ -23,6 +23,9 @@ if __name__ == "__main__":
     _run = prepare_script(__file__)
 
 from nominal_sets import Abs, Name, support
+
+WALKTHROUGH = "docs/CORE.md"
+SECTION = "Names in Python data"
 
 TRY = (
     'route.instantiate("work")',

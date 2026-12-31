@@ -14,8 +14,8 @@ https://doi.org/10.1007/978-94-017-0253-9_10
 Try the exercises in README.md#pi
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#pi
 
-Trace a private reply in ../PI.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PI.md
+Trace a private reply in ../docs/PI.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PI.md
 """
 
 # Direct launches by path or module can fall back to the adjacent source.
@@ -29,6 +29,8 @@ if __name__ == "__main__":
 from nominal_sets import Name, support
 from nominal_sets.pi import Parallel, Send, Stop, new, outcomes, receive, steps
 
+
+WALKTHROUGH = "docs/PI.md"
 
 TRY = (
     "steps(Parallel(final, receive(report, lambda _: Stop())))",
@@ -91,6 +93,9 @@ def main() -> dict[str, object]:
     final, = steps(waiting)
     print("final, = steps(waiting)")
     print(f"After the reply, the client offers '{final.message.hint}' on '{final.channel.hint}'.")
+    print("Did the client forward the very name the server sent?")
+    print("final == Send(report, value) gives", final == Send(report, value))
+    print("The exercise tries a different reply with the same label.")
     print("steps(final) gives", steps(final), "because nobody has taken the report yet.")
 
     print("\n4. If two messages compete for one reader, which one gets through?")

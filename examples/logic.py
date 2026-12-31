@@ -10,8 +10,8 @@ https://doi.org/10.2178/bsl/1305810911
 Try the exercises in README.md#logic
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#logic
 
-Follow the finite search in ../LOGIC.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/LOGIC.md
+Follow the finite search in ../docs/LOGIC.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/LOGIC.md
 """
 
 # Direct launches by path or module can fall back to the adjacent source.
@@ -25,6 +25,8 @@ if __name__ == "__main__":
 from nominal_sets import Name, closure, equivariant, supported
 from nominal_sets.logic import answers, exists, for_fresh, forall
 
+
+WALKTHROUGH = "docs/LOGIC.md"
 
 TRY = (
     "different(guest)(guest), different(guest)(admin)",

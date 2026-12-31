@@ -9,8 +9,8 @@ https://doi.org/10.1007/978-94-017-0253-9_10
 Try the exercises in README.md#pi_fm
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#pi_fm
 
-Follow the transition rules in ../PI_FM.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PI_FM.md
+Follow the transition rules in ../docs/PI_FM.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PI_FM.md
 """
 
 # Direct launches by path or module can fall back to the adjacent source.
@@ -25,6 +25,8 @@ from nominal_sets import Name
 from nominal_sets.pi import Parallel, Process, Send, Tau, new, receive, steps
 from nominal_sets.pi_fm import Output, bisimilar, transitions
 
+
+WALKTHROUGH = "docs/PI_FM.md"
 
 TRY = (
     "bisimilar(handshake, report)",
@@ -90,7 +92,8 @@ def main() -> dict[str, object]:
     print("after == Send(a, r) gives", after == Send(a, r))
 
     print("\n3. Compare the two messages. Can the listener tell the plans apart?")
-    print("The helper repeats_channel opens each offer and compares .message values.")
+    print("In both plans the mailbox (.channel) stays a. The helper")
+    print("repeats_channel checks the addresses inside the messages (.message).")
     for label, sender in (("shared", shared), ("separate", separate)):
         again = repeats_channel(sender)
         description = "send r, then send r again" if again else "send r, then send a new s"

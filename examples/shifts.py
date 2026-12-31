@@ -27,8 +27,8 @@ https://drops.dagstuhl.de/storage/00lipics/lipics-vol080-icalp2017/LIPIcs.ICALP.
 Try the exercises in README.md#shifts
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#shifts
 
-Follow the search in ../SLIGHTLY_INFINITE.md#shifts
-https://github.com/bellissimogiorno/nominal-sets/blob/main/SLIGHTLY_INFINITE.md#shifts
+Follow the search in ../docs/SLIGHTLY_INFINITE.md#shifts
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINITE.md#shifts
 """
 
 if __name__ == "__main__":
@@ -44,6 +44,9 @@ from collections.abc import Sequence
 from examples import checked_names
 from nominal_sets import Name, orbit_key
 from nominal_sets.automata import Automaton, State
+
+WALKTHROUGH = "docs/SLIGHTLY_INFINITE.md"
+SECTION = "Shifts"
 
 TRY = (
     "shortest_rota(start, (b, c)) == (a, b, c)",

@@ -10,8 +10,8 @@ https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Exa
 Try the exercises in README.md#untyped_lambda
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#untyped_lambda
 
-See how substitution protects free names in ../PROGRAMS.md#untyped-lambda-calculus
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PROGRAMS.md#untyped-lambda-calculus
+See how substitution protects free names in ../docs/PROGRAMS.md#untyped-lambda-calculus
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROGRAMS.md#untyped-lambda-calculus
 """
 
 # Direct launches by path or module can fall back to the adjacent source.
@@ -25,6 +25,9 @@ if __name__ == "__main__":
 from nominal_sets import Abs, Name, alpha_eq, support
 from nominal_sets.untyped_lambda import App, Lam, Var, lam, whnf
 
+
+WALKTHROUGH = "docs/PROGRAMS.md"
+SECTION = "Untyped lambda calculus"
 
 TRY = (
     "whnf(App(result, Var(x))).name.hint",

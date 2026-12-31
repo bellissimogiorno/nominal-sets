@@ -25,8 +25,8 @@ False
 Use pi.steps for internal execution alone. See examples/pi_fm.py for
 the observer.
 
-Follow the rules and input quantifiers in ../../PI_FM.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PI_FM.md
+Follow the rules and input quantifiers in ../../docs/PI_FM.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PI_FM.md
 """
 from __future__ import annotations
 

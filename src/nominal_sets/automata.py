@@ -22,8 +22,8 @@ Imperative Programming in Sets with Atoms, Examples 5 and 6.
 https://doi.org/10.4230/LIPIcs.FSTTCS.2012.4
 https://drops.dagstuhl.de/storage/00lipics/lipics-vol018-fsttcs2012/LIPIcs.FSTTCS.2012.4/LIPIcs.FSTTCS.2012.4.pdf#page=10
 
-Follow the search in ../../AUTOMATA.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/AUTOMATA.md
+Follow the search in ../../docs/AUTOMATA.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/AUTOMATA.md
 """
 from __future__ import annotations
 

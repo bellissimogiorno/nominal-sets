@@ -1,10 +1,33 @@
 # Names, binding and substitution
 
-Suppose a list contains two places to fill in and a piece of text to leave alone. How do you mark which entries should change? Start with [names in Python data](#names-in-python-data), or try the [round trip in a dictionary](README.md#a-round-trip-in-a-dictionary).
+**A round trip starts and ends at home. What should change if we start at school?**
 
-[Guided experiment](examples/README.md#route) · [Script](examples/route.py) · [Implementation](src/nominal_sets/_core.py) · [Property tests](src/nominal_sets/properties/binders.py) · [Sources](#sources-and-code)
+Imagine a route planner showing `["home", "park", "home"]` and a button labelled `"start"`. The first and last stops should change together. The button should keep its label, even if you call the starting point `start` in your code. How can Python tell the difference?
 
-With [the library installed](examples/README.md#install-for-your-own-programs), start a fresh Python session at any major section. Run the blocks in order within it.
+## Names in Python data
+
+[Guided experiment](../examples/README.md#route) · [Script](../examples/route.py) · [Implementation](../src/nominal_sets/_core.py) · [Property tests](../src/nominal_sets/properties/binders.py) · [Sources](#sources-and-code)
+
+To try the examples without installing anything, run `python3 -m examples route --shell` beside `pyproject.toml`. On Windows, use `py -3` in place of `python3`. At `>>>`, follow the blocks in order within each section. With [the library installed](../examples/README.md#install-for-your-own-programs), you can also start a fresh Python session at any major section.
+
+In the [route lesson](../examples/route.py), put a marker labelled `start` in both places where the same stop belongs. Keep the button label in quotes. If you are already in the route lesson, use the new names `origin` and `journey` below to leave the original route untouched. Predict the two results before you read them.
+
+```pycon
+>>> from nominal_sets import Abs, Name
+>>> origin = Name("start")
+>>> journey = Abs(origin, {"hops": [origin, "park", origin], "button": "start"})
+>>> journey.instantiate("home")
+{'hops': ['home', 'park', 'home'], 'button': 'start'}
+>>> journey.instantiate("school")
+{'hops': ['school', 'park', 'school'], 'button': 'start'}
+
+```
+
+Look at the last stop. We supplied `"school"` only once. The route ends there because the same marker occurs twice. The text `"start"` on the button is an ordinary string. It stays put.
+
+`Name("start")` makes a new marker. `Abs` is short for *abstraction*. Here it makes a reusable template by tying the marker to its uses in the dictionary. We call that **binding** the name. `instantiate` fills every place tied to that marker.
+
+**Where next?** Keep reading to see what happens when two markers share a spelling, or choose a question below.
 
 | What do you want to do? | Start here |
 |---|---|
@@ -15,9 +38,7 @@ With [the library installed](examples/README.md#install-for-your-own-programs), 
 | Write one rule that works for every choice of names | [Rules for fresh names](#rules-that-work-for-any-fresh-names) |
 | Check how far a traversal can go | [Deep trees](#deeply-nested-data) and [supported data](#data-model-and-limits) |
 
-## Names in Python data
-
-In the [route example](examples/route.py), the start and end of a journey change together. Use one `Name` in both slots. `Abs` makes a template, and `instantiate` fills its slots with the value you supply.
+Can a number go in the slots? Try a smaller template with one bit of literal text in the middle.
 
 ```pycon
 >>> from nominal_sets import Abs, Name, support
@@ -30,7 +51,7 @@ In the [route example](examples/route.py), the start and end of a journey change
 
 ```
 
-The middle entry stays literal and you can reuse the template. Each call to `Name("x")` creates a new identity. Its spelling is a **hint** for readers. The number in a display like `<x#7>` helps tell names apart. Your numbers may differ.
+The middle entry is still text. Each call to `Name("x")` creates a new identity. Its spelling is a **hint** for readers. The number in a display like `<x#7>` helps tell names apart. Your numbers may differ.
 
 **Will two slots get independent copies?** Both slots here receive the same object. If you want to edit the results separately, copy each slot before changing it. Here each stop gets its own list of notes.
 
@@ -49,7 +70,7 @@ True
 
 One `deepcopy(stops)` would preserve the sharing inside the list.
 
-In `Abs(x, body)`, each use of `x` in `body` belongs to this parameter unless a closer binder already takes it. An occurrence with a binder is **bound**. One without a binder is **free**. Think of `Abs(x, x)` as a template that returns whatever you put in. `Abs(x, y)` ignores its input and returns the outside name `y`.
+What if two markers have the same spelling? Binding follows the identity of a marker. Try making a second `Name("x")` below. In `Abs(x, body)`, each use of `x` in `body` belongs to this parameter unless another `Abs` or private scope inside it already binds that use. An occurrence with a binder is **bound**. One without a binder is **free**. Think of `Abs(x, x)` as a template that returns whatever you put in. `Abs(x, y)` ignores its input and returns the outside name `y`.
 
 ```pycon
 >>> y, z = Name("y"), Name("z")
@@ -66,7 +87,7 @@ True
 
 ```
 
-The **support** of a value is the set of its free names. A name is **fresh for** a value if it is absent from that set. Dictionaries keep their string keys. Binding reaches names in their values, including occurrences in nested containers.
+Which markers still refer to something outside the template? For these data, `support` collects all the **free** names, even deep inside lists and dictionaries. A name is **fresh for** a value if it is absent from this set. In the next example, look for `y` after we bind `x`.
 
 ```pycon
 >>> record = {"route": [x, (y, x)]}
@@ -87,8 +108,8 @@ True
 Ask which names the body uses before binding. A new token with the same hint cannot fill the old token’s place. An inner binder may also be protecting the occurrence.
 
 ```pycon
->>> other = Name("x")
->>> Abs(x, other).instantiate(7) is other
+>>> lookalike = Name("x")
+>>> Abs(x, lookalike).instantiate(7) is lookalike
 True
 >>> Abs(x, "x").instantiate(7)
 'x'
@@ -102,8 +123,8 @@ True
 The last example is **shadowing**. Only the first item uses the outer parameter. To avoid accidentally reusing a token, try `Abs.fresh`. It supplies a new name to a Python function that builds the body, then binds that name. Here `x` stays free even though the new name has the same hint.
 
 ```pycon
->>> template = Abs.fresh(lambda v: [x, v], hint="x")
->>> template.instantiate(7) == [x, 7]
+>>> fresh_template = Abs.fresh(lambda v: [x, v], hint="x")
+>>> fresh_template.instantiate(7) == [x, 7]
 True
 
 ```
@@ -146,11 +167,13 @@ True
 
 ```
 
-The middle fragment supplied its own value. Reusing the object could never justify reusing the first answer inside that binder. The library keeps track of this distinction for you. See [a larger example](DEPTH.md#when-a-small-object-represents-a-large-tree).
+The middle fragment had a local parameter of its own. Substituting `"chair"` for a free name left that parameter alone. We could still supply `"table"` later. The library keeps track of this distinction for you. See [a larger example](DEPTH.md#when-a-small-object-represents-a-large-tree).
 
 ### Why a parameter sometimes changes its name
 
-Consider `(λx.λy.x) y`. This function takes two inputs and returns the first. Simply replacing the letter `x` with `y` would give `λy.y`, which returns the second input. We say the inner binder **captured** the free variable. The correct result is equivalent to `λz.y`.
+Imagine a function that accepts two inputs, one at a time, and always keeps the first. In `Abs(x, Abs(y, x))` the outer `x` is the first parameter. The inner `y` is the second. The final `x` tells us which input to keep.
+
+Now supply `y` as the first input. If we simply replaced every `x` by `y`, we would get `Abs(y, y)`. Supply 7 next and that function would return 7. The second parameter would have **captured** the outside name `y`. We want the original `y` back. What happens if we call the second parameter `z`?
 
 ```pycon
 >>> result = Abs(x, Abs(y, x)).instantiate(y)
@@ -165,11 +188,13 @@ True
 
 ```
 
+The [untyped lambda example](PROGRAMS.md#untyped-lambda-calculus) writes this calculation as `(λx.λy.x) y` giving `λz.y`. The spelling of the second parameter can change. The source of the answer must stay the same.
+
 For the mathematics, see Murdoch J. Gabbay’s [*Foundations of nominal techniques*](https://doi.org/10.2178/bsl/1305810911) ([author’s PDF](https://gabbay.org.uk/papers/fountl.pdf)). There a name is called an *atom* and `Abs(x, t)` is written $[x]t$. [Section 2.4](https://gabbay.org.uk/papers/fountl.pdf#page=10) explains support and [Definition 3.8](https://gabbay.org.uk/papers/fountl.pdf#page=17) constructs the abstraction of an atom in an element with finite support.
 
 ## Bring your own syntax
 
-The [tree traversal](src/nominal_sets/_tree.py) works through ordinary frozen dataclasses. When a variable is wrapped in a syntax node, tell the library which nodes to replace as a whole.
+The [tree traversal](../src/nominal_sets/_tree.py) works through ordinary frozen dataclasses. When a variable is wrapped in a syntax node, tell the library which nodes to replace as a whole.
 
 ```pycon
 >>> from dataclasses import dataclass
@@ -197,9 +222,9 @@ With `variable=`, the callback identifies nodes to replace as a whole. Renaming 
 
 ```pycon
 >>> from nominal_sets import CaptureError
->>> mixed = Abs(x, (Var(x), x))
+>>> two_forms = Abs(x, (Var(x), x))
 >>> try:
-...     mixed.instantiate(Var(y), variable=variable)
+...     two_forms.instantiate(Var(y), variable=variable)
 ... except CaptureError as error:
 ...     print(error)
 ...
@@ -207,7 +232,7 @@ variable recogniser missed a bound occurrence
 >>> def both(node):
 ...     return node if isinstance(node, Name) else variable(node)
 ...
->>> mixed.instantiate(Var(y), variable=both) == (Var(y), Var(y))
+>>> two_forms.instantiate(Var(y), variable=both) == (Var(y), Var(y))
 True
 >>> Abs(x, Var(x)).instantiate(Var(x), variable=variable) == Var(x)
 True
@@ -231,7 +256,9 @@ True
 
 ### Write a conditional rule
 
-`rewrite` tries a rule before visiting children. Returning `NotImplemented` asks it to continue looking inside the node. A successful replacement ends the search on that branch for this pass. Here a pair of identical expressions simplifies to one copy.
+Use [the expression classes and names](#bring-your-own-syntax) from the start of this section, including `Apply` and `Var`.
+
+`rewrite` tries a rule before visiting children. Returning `NotImplemented` asks it to continue looking inside the node. A successful replacement ends the search on that branch for this pass. For practice, define a rule that replaces two identical children of an `Apply` node by one copy. This is an arbitrary exercise in tree editing. In an actual programming language, applying a function to itself can change what it computes.
 
 ```pycon
 >>> from nominal_sets import rewrite, fixed_point
@@ -252,11 +279,11 @@ True
 
 ```
 
-Both input and result of a rule must have one of the selected exact types. The traversal gives bound names fresh identities first. Reusing a name from the matched node preserves its binding. A name supplied from outside stays free. Rules must leave their inputs unchanged. To add a list element, return a new list. A rule that accidentally inserts a reference to its own list can create a cycle. The traversal raises `ValueError` when it encounters the cycle. `fixed_point` compares successive results by alpha-equivalence. Its default limit of 100 calls includes the last call that confirms stability.
+The first pass removes the outer duplicate. A second pass removes the inner one. A third finds nothing to change. Both input and replacement must have one of the selected exact types. The traversal gives bound names fresh identities first. Reusing a name from the matched node preserves its binding. A name supplied from outside stays free. Rules must leave their inputs unchanged. To add a list element, return a new list. A rule that accidentally inserts a reference to its own list can create a cycle. The traversal raises `ValueError` when it encounters the cycle. `fixed_point` compares successive results by alpha-equivalence. Its default limit of 100 calls includes the last call that confirms stability.
 
 ## Interchanging names and indices
 
-Use [`nominal_sets.debruijn`](src/nominal_sets/debruijn.py) to read or write syntax in which zero means the nearest binder. The conversion keeps the positions of unused parameters and uses a single stack for all name sorts. In the following pair, the string is a label. The ordinary integer is a literal. Only `Index(0)` is a reference.
+Use [`nominal_sets.debruijn`](../src/nominal_sets/debruijn.py) to read or write syntax in which zero means the nearest binder. The conversion keeps the positions of unused parameters and uses a single stack for all name sorts. In the following pair, the string is a label. The ordinary integer is a literal. Only `Index(0)` is a reference.
 
 ```pycon
 >>> from nominal_sets import Abs, Name
@@ -285,6 +312,7 @@ Use **Abs** to express a parameter, as in a function body. Use **Nom** to keep i
 | `a.instantiate(t)` | You want to supply a value for the parameter. |
 | `m = Nom((x, y), body)` | You want several names to be private in a single value. |
 | `m.open()` | You need a fresh tuple of local names and the corresponding body. |
+| `m.open_at((a, b))` | You know the declaration order and want to choose both new names. |
 | `m.map(fn)` | You want to transform the body while keeping locals private. Also available on `Abs`. |
 | `m.bind(fn)` | The transformation returns a second `Nom`. The scopes combine without capture. |
 | `m.release()` | You expect no private name to occur free in the result. Otherwise this raises `CaptureError`. |
@@ -294,12 +322,12 @@ Use **Abs** to express a parameter, as in a function body. Use **Nom** to keep i
 ```pycon
 >>> from nominal_sets import Abs, Name, Nom, support
 >>> x, y, z = Name("x"), Name("y"), Name("z")
->>> route = Abs(x, [x, y])
->>> first, body = route.open()
->>> again, other_body = route.open()
+>>> path = Abs(x, [x, y])
+>>> first, body = path.open()
+>>> again, other_body = path.open()
 >>> first != again and body == [first, y] and other_body == [again, y]
 True
->>> Abs(first, body) == Abs(again, other_body) == route
+>>> Abs(first, body) == Abs(again, other_body) == path
 True
 
 ```
@@ -319,7 +347,7 @@ True
 
 ```
 
-`Nom.pure(value)` creates an empty scope. The [graph example](examples/private_graph.py) uses the same relay fragment twice. Each path gets a private relay while both paths share the public ports.
+`Nom.pure(value)` creates an empty scope. The [graph example](../examples/private_graph.py) uses the same relay fragment twice. Each path gets a private relay while both paths share the public ports.
 
 ### Work with multiple local names
 
@@ -332,6 +360,30 @@ True
 >>> pair.is_trivial(), pair.map(len).is_trivial()
 (False, True)
 >>> Nom.pure([x, y]).restrict([x, x]) == Nom((x,), [x, y])
+True
+
+```
+
+**Which new name goes where?** Suppose you want the first private stop to become `x` and the second to become `y`. Supply the two targets in the order the stops were declared, even when the body visits them in reverse. Scope equality ignores the order of declarations, so two equal scopes can give different results here.
+
+```pycon
+>>> a, b = Name("stop"), Name("stop")
+>>> outward = Nom((a, b), (b, a))
+>>> reversed_declarations = Nom((b, a), (b, a))
+>>> outward == reversed_declarations
+True
+>>> outward.open_at((x, y)) == (y, x)
+True
+>>> reversed_declarations.open_at((x, y)) == (x, y)
+True
+
+```
+
+Use a tuple or list for the targets. `open_at` iterates what you pass it. A dictionary supplies its **keys** and a set cannot specify which target comes first. If you have a dictionary of replacements, look up each target explicitly.
+
+```pycon
+>>> replacements = {b: y, a: x}
+>>> outward.open_at((replacements[a], replacements[b])) == (y, x)
 True
 
 ```
@@ -371,7 +423,7 @@ True
 
 ### Give a value fresh names
 
-`apart(a, b)` asks whether two values share any free names, returning true when the sets are disjoint. To make a copy with fresh identities, use `freshen(value).open()`. Its first result lists the fresh names by first occurrence, visiting dictionary fields in sorted key order. Shared references stay shared.
+`apart(a, b)` asks whether two values share any free names, returning true when the sets are disjoint. To make a copy with fresh identities, use `freshen(value).open()`. Its first result lists the fresh names by first occurrence, visiting dictionary fields in sorted key order. Repeated uses of the same free name get the same new name.
 
 ```pycon
 >>> from nominal_sets import apart, freshen, rewrite
@@ -498,7 +550,9 @@ Think of a key as a snapshot. It can index a dictionary in the current run. If y
 
 ## Rules that work for any fresh names
 
-An orbit is a group of inputs that differ only by renaming. [`OrbitMap`](src/nominal_sets/_orbit.py) stores one rule per orbit. Lookup transports the result into the caller’s names. This example needs just two rules to cover every pair of names of the default sort. Pass a mapping or an ordered iterable of pairs such as `[(x, True), (y, False)]`. If `x` and `y` are names of the same sort, these keys are in the same orbit. The second rule wins for both. A set of rules would make that decision depend on iteration order, so it is rejected. The [orbit tests](tests/test_orbits.py) explore what happens when rules overlap.
+How many rules do we need for **every pair of names** of one sort? The two names are either equal or different. If we may consistently rename the inputs, every pair of equal names looks like `(x, x)` and every pair of different names looks like `(x, y)`. Each such group is called an **orbit**.
+
+[`OrbitMap`](../src/nominal_sets/_orbit.py) stores one rule per orbit. Let equal inputs give the word `"loop"` and different inputs give an edge in reverse order. What will the table do with `z`, which appears in neither rule?
 
 ```pycon
 >>> from nominal_sets import Name, OrbitMap
@@ -528,7 +582,9 @@ The table records the result pattern and the positions of its free names when yo
 
 You can start with a dictionary such as `OrbitMap({(x, x): "loop"})`. A tuple key is a single input. Use an iterable of pairs when a key is unhashable, for example `OrbitMap([([x, y], y)])`. To reuse the explicit rules from an existing table, pass `table.items()` and choose the default and sort for the new table.
 
-Assigning an equivalent key replaces the rule. You can also call `rules(key)` to evaluate `rules[key]`. Missing keys raise `KeyError` unless you give a default. In a result, each free name that can move must occur in the key. The default has to be fixed under every allowed renaming. For `sort="term"`, for example, it may contain free type names.
+Assigning an equivalent key replaces the rule. For example, in `OrbitMap([(x, True), (y, False)])` the second rule wins for both names because they have the same sort. A set of rules would make that decision depend on iteration order, so it is rejected. The [orbit tests](../tests/test_orbits.py) explore what happens when rules overlap.
+
+You can also call `rules(key)` to evaluate `rules[key]`. Missing keys raise `KeyError` unless you give a default. In a result, each free name that can move must occur in the key. The default has to be fixed under every allowed renaming. For `sort="term"`, for example, it may contain free type names.
 
 ```pycon
 >>> from nominal_sets import orbit_representatives
@@ -636,6 +692,10 @@ Positional patterns such as `case Abs(parameter, body):` and `case Nom(names, bo
 
 ## Sources and code
 
-* [Murdoch J. Gabbay, *Foundations of nominal techniques*](https://doi.org/10.2178/bsl/1305810911) develops support in §2.4 and abstraction in §3. The [route experiment](examples/README.md#route) uses that abstraction to fill two stops at once.
-* The [public API](src/nominal_sets/__init__.py) brings together [names and binders](src/nominal_sets/_core.py), [substitution and matching](src/nominal_sets/_tree.py) and [orbit tables](src/nominal_sets/_orbit.py). See the [Haskell comparison](COMPARISON.md) for the correspondence with [Gabbay’s `nom`](https://github.com/bellissimogiorno/nominal).
-* [N. G. de Bruijn’s paper on nameless variables](https://doi.org/10.1016/1385-7258(72)90034-0) describes how to identify a binder by counting back from a variable. The [Python conversion](src/nominal_sets/debruijn.py) follows [No’s convention](NO_LF.md) of counting from zero.
+* [Murdoch J. Gabbay, *Foundations of nominal techniques*](https://doi.org/10.2178/bsl/1305810911) develops support in §2.4 and abstraction in §3. The [route experiment](../examples/README.md#route) uses that abstraction to fill two stops at once.
+* The [public API](../src/nominal_sets/__init__.py) brings together [names and binders](../src/nominal_sets/_core.py), [substitution and matching](../src/nominal_sets/_tree.py) and [orbit tables](../src/nominal_sets/_orbit.py). See the [Haskell comparison](COMPARISON.md) for the correspondence with [Gabbay’s `nom`](https://github.com/bellissimogiorno/nominal).
+* [N. G. de Bruijn’s paper on nameless variables](https://doi.org/10.1016/1385-7258(72)90034-0) describes how to identify a binder by counting back from a variable. The [Python conversion](../src/nominal_sets/debruijn.py) follows [No’s convention](NO_LF.md) of counting from zero.
+
+---
+
+[Guide index](README.md) · [All short exercises](../examples/README.md#choose-a-script) · [Project home](../README.md)

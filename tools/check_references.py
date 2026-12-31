@@ -6,13 +6,16 @@ Run from the source directory with Python 3.10 or newer.
     python tools/check_references.py --all            Visit all 100 reviewed links.
     python tools/check_references.py --retry --output link-results
 
+In a handover ZIP, use --output ../../link-results from repository/
+to keep both reports outside the extracted handover.
+
 The online modes make public GET requests without signing in. Blocked requests
 and restricted redirects produce warnings. Exit 0 means no failed checks,
 1 means at least one failure and 2 means a usage, inventory or report error.
 Check the warning count even on success. The saved audit is never rewritten.
 
-See ../EXTERNAL_LINKS.md for the sources and GitHub Actions instructions.
-https://github.com/bellissimogiorno/nominal-sets/blob/main/EXTERNAL_LINKS.md
+See ../docs/EXTERNAL_LINKS.md for the sources and GitHub Actions instructions.
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/EXTERNAL_LINKS.md
 """
 import argparse
 from collections import Counter
@@ -32,7 +35,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
-INVENTORY = Path(__file__).resolve().parents[1] / "EXTERNAL_LINKS.md"
+INVENTORY = Path(__file__).resolve().parents[1] / "docs/EXTERNAL_LINKS.md"
 # Review changes to both the URLs and the outstanding subset before enabling
 # automatic requests. Headings, source notes and row order can change freely.
 AUDIT_DIGEST = "dbc9a4324f85eee52b5e9028a0e94e5e0e517b9ffd3bd0a666a0888b2e172921"
@@ -46,7 +49,7 @@ def entries():
                       INVENTORY.read_text(encoding="utf-8"), re.M)
     data = "\n".join(sorted(url + " " + label for url, label in rows))
     if sha256(data.encode()).hexdigest() != AUDIT_DIGEST:
-        raise ValueError("The reviewed addresses or their labels changed. Compare EXTERNAL_LINKS.md "
+        raise ValueError("The reviewed addresses or their labels changed. Compare docs/EXTERNAL_LINKS.md "
                          "with the original audit before making requests.")
     return rows
 

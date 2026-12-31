@@ -1,8 +1,10 @@
 # Nominal Sets property guide
 
-[Command-line runner](src/nominal_sets/properties/__main__.py) · [Test discovery](src/nominal_sets/properties/__init__.py) · [Shared generators](src/nominal_sets/properties/strategies.py) · [Python groups](#what-is-covered) · [Haskell specifications](https://hackage-content.haskell.org/package/nom-0.1.0.2)
+[Command-line runner](../src/nominal_sets/properties/__main__.py) · [Test discovery](../src/nominal_sets/properties/__init__.py) · [Shared generators](../src/nominal_sets/properties/strategies.py) · [Python groups](#what-is-covered) · [Haskell specifications](https://hackage-content.haskell.org/package/nom-0.1.0.2)
 
-A property is a rule you expect to hold across many inputs. For example, swap two names throughout a list, then swap them back. You should recover the original list, even if one name occurs several times. Hypothesis generates the lists and checks the rule.
+**Start with `[Ada, Ben, Ada]`. Swap Ada and Ben everywhere.** You get `[Ben, Ada, Ben]`. Swap them again and you are back where you started. Would this still work on an empty list? On a list containing Ada but no Ben?
+
+A **property** is a rule we expect to hold for many inputs. Here the rule is “two identical swaps restore the list”. Hypothesis generates inputs and checks the rule on each. A passing run gives evidence about those cases. The identity for all lists follows because each swap restores the other’s action at each position.
 
 ## Run a test file directly
 
@@ -14,16 +16,20 @@ python3 src/nominal_sets/properties/names.py
 python3 src/nominal_sets/properties/names.py -k test_swap_twice -v
 ```
 
-If Hypothesis is missing, the file stops with an installation command for your interpreter. It never installs anything automatically. On success, the second command reports `Ran 14 tests` and `OK`. The third runs just the double swap check. Use `--list` to find other test names, then give part of a name to `-k`. To run all sixteen groups from source, use `python3 src/nominal_sets/properties/__main__.py`.
+If you see `Incomplete source tree`, restore the missing file from the same version of the source. Installing a different copy cannot repair the checkout. If Hypothesis is missing, the file stops with an installation command for your interpreter. It never installs anything automatically. On success, the second command reports `Ran 14 tests` and `OK`. The third runs just the double swap check. Use `--list` to find other test names, then give part of a name to `-k`. To run all sixteen groups from source, use `python3 src/nominal_sets/properties/__main__.py`.
 
 Run the tests with ordinary Python settings. The runners reject `-O` and `-OO` because optimisation can strip checks or the docstrings used to select laws. Running a file directly uses a temporary Hypothesis database unless you set `HYPOTHESIS_STORAGE_DIRECTORY`. The [installed runner](#try-one-property) uses the usual Hypothesis database so it can replay earlier failures.
+
+**Did the selected tests actually run?** A property that reports a skip leaves the run incomplete. Use `-v` to find its reason. A broken test loader could otherwise look like a group containing just one test. Before applying a filter, the runner checks each requested group for discovery errors, duplicate identifiers and the expected number of tests. On a discrepancy it stops before printing a partial list. If you intentionally add a property, update `_GROUP_SIZES` in the [group registry](../src/nominal_sets/properties/__init__.py) and the tables in this guide.
+
+**Did Python already load another copy?** A startup hook may have imported a different installation. The direct files stop before running tests in that case. Use a fresh virtual environment with Hypothesis and no startup import. To see which copy an installed command would use, run `python -c "import nominal_sets; print(nominal_sets.__file__)"`.
 
 ## Try one property
 
 Use the same Python interpreter throughout. Choose one installation method if you have not already installed the `test` extra.
 
-* **From source**, run `python -m pip install -e ".[test]"` in the directory containing `pyproject.toml`. See [how to set up an environment](CONTRIBUTING.md#test-a-change).
-* **From a wheel**, run `python -m pip install "nominal_sets-0.38.11-py3-none-any.whl[test]"` in the download directory. All sixteen groups run without the source tree or standalone examples.
+* **From source**, run `python -m pip install -e ".[test]"` in the directory containing `pyproject.toml`. See [how to set up an environment](../CONTRIBUTING.md#test-a-change).
+* **From a wheel**, run `python -m pip install "nominal_sets-0.38.19-py3-none-any.whl[test]"` in the download directory. All sixteen groups run without the source tree or standalone examples.
 
 ```sh
 python -m nominal_sets.properties prop_doubleswap -v
@@ -31,7 +37,7 @@ python -m nominal_sets.properties prop_doubleswap -v
 
 Look for `prop_doubleswap undoes a swap even at repeated occurrences`, followed by `ok` and a final `OK`. The summary says `Ran 1 test` because it counts test methods. A single method can check many generated inputs.
 
-Now try `python -m nominal_sets.properties prop_singleswap -v`. This test passes when Hypothesis finds a list that **changes** after one swap. The two tests illustrate the difference between a [law and a witness](#how-the-tests-work). You can read both in [names.py](src/nominal_sets/properties/names.py).
+Now try `python -m nominal_sets.properties prop_singleswap -v`. This test passes when Hypothesis finds a list that **changes** after one swap. The two tests illustrate the difference between a [law and a witness](#how-the-tests-work). You can read both in [names.py](../src/nominal_sets/properties/names.py).
 
 ## Choose what to run
 
@@ -64,26 +70,26 @@ To rerun a failing test, replace `--list` with the ID in the final column or use
 
 A Haskell property can exist without being run. In [`nom` 0.1.0.2](https://hackage-content.haskell.org/package/nom-0.1.0.2), the **definitions** live in `src/Language/Nominal/Properties/`. The Hspec **runners** in `test/Language/Nominal/` select which ones to execute. Open the [full source comparison](https://hdiff.luite.com/diff/nom/new/0.1.0.0) and choose a file under either path. Both include an `Examples/` subdirectory. The [two subsequent releases](COMPARISON.md#reading-the-haskell-sources) leave these ten pairs of files unchanged.
 
-Choose a Python file below or [look up an original QuickCheck name](#index-by-quickcheck-name) under its Haskell specification. The [inventory tests](tests/test_property_runner.py) check for duplicate, missing and extra mappings against the installed runner.
+Choose a Python file below or [look up an original QuickCheck name](#index-by-quickcheck-name) under its Haskell specification. The [inventory tests](../tests/test_property_runner.py) check for duplicate, missing and extra mappings against the installed runner.
 
 | Runner group | Python file and Haskell specifications | QuickCheck names | Python tests | Witness searches |
 |---|---|---:|---:|---:|
-| `names` | [names.py](src/nominal_sets/properties/names.py) · Name, NameSet, Equivar, Utilities | 14 | 14 | 2 |
-| `scopes` | [scopes.py](src/nominal_sets/properties/scopes.py) · Nom | 24 | 24 | 4 |
-| `binders` | [binders.py](src/nominal_sets/properties/binders.py) · Abs, Unify | 17 | 19 | 2 |
-| `system_f` | [system_f.py](src/nominal_sets/properties/system_f.py) · Sub, SystemF | 25 | 30 | 2 |
-| `eutxo` | [eutxo.py](src/nominal_sets/properties/eutxo.py) · IdealisedEUTxO | 25 | 40 | 8 |
-| `operations` | [operations.py](src/nominal_sets/properties/operations.py) | 0 | 22 | 0 |
-| `matching` | [matching.py](src/nominal_sets/properties/matching.py) | 0 | 10 | 0 |
-| `programs` | [programs.py](src/nominal_sets/properties/programs.py) | 0 | 10 | 0 |
-| `functions` | [functions.py](src/nominal_sets/properties/functions.py) | 0 | 40 | 0 |
-| `automata` | [automata.py](src/nominal_sets/properties/automata.py) | 0 | 6 | 0 |
-| `pi` | [pi.py](src/nominal_sets/properties/pi.py) | 0 | 6 | 0 |
-| `pi_fm` | [pi_fm.py](src/nominal_sets/properties/pi_fm.py) | 0 | 11 | 0 |
-| `logic` | [logic.py](src/nominal_sets/properties/logic.py) | 0 | 4 | 0 |
-| `no_lf` | [no_lf.py](src/nominal_sets/properties/no_lf.py) | 0 | 9 | 0 |
-| `debruijn` | [debruijn.py](src/nominal_sets/properties/debruijn.py) | 0 | 7 | 0 |
-| `no_core` | [no_core.py](src/nominal_sets/properties/no_core.py) | 0 | 8 | 0 |
+| `names` | [names.py](../src/nominal_sets/properties/names.py) · Name, NameSet, Equivar, Utilities | 14 | 14 | 2 |
+| `scopes` | [scopes.py](../src/nominal_sets/properties/scopes.py) · Nom | 24 | 24 | 4 |
+| `binders` | [binders.py](../src/nominal_sets/properties/binders.py) · Abs, Unify | 17 | 19 | 2 |
+| `system_f` | [system_f.py](../src/nominal_sets/properties/system_f.py) · Sub, SystemF | 25 | 30 | 2 |
+| `eutxo` | [eutxo.py](../src/nominal_sets/properties/eutxo.py) · IdealisedEUTxO | 25 | 40 | 8 |
+| `operations` | [operations.py](../src/nominal_sets/properties/operations.py) | 0 | 22 | 0 |
+| `matching` | [matching.py](../src/nominal_sets/properties/matching.py) | 0 | 10 | 0 |
+| `programs` | [programs.py](../src/nominal_sets/properties/programs.py) | 0 | 10 | 0 |
+| `functions` | [functions.py](../src/nominal_sets/properties/functions.py) | 0 | 40 | 0 |
+| `automata` | [automata.py](../src/nominal_sets/properties/automata.py) | 0 | 6 | 0 |
+| `pi` | [pi.py](../src/nominal_sets/properties/pi.py) | 0 | 6 | 0 |
+| `pi_fm` | [pi_fm.py](../src/nominal_sets/properties/pi_fm.py) | 0 | 11 | 0 |
+| `logic` | [logic.py](../src/nominal_sets/properties/logic.py) | 0 | 4 | 0 |
+| `no_lf` | [no_lf.py](../src/nominal_sets/properties/no_lf.py) | 0 | 9 | 0 |
+| `debruijn` | [debruijn.py](../src/nominal_sets/properties/debruijn.py) | 0 | 7 | 0 |
+| `no_core` | [no_core.py](../src/nominal_sets/properties/no_core.py) | 0 | 8 | 0 |
 | **Total** | | **105** | **260** | **18** |
 
 The ten Haskell specifications contain 114 active `prop_` declarations. SubSpec and [SystemFSpec](https://hackage-content-origin.haskell.org/package/nom-0.1.0.2/docs/Language-Nominal-Properties-Examples-SystemFSpec.html) define the same nine identity, freshness and renaming tests on System F syntax. Counting each once under SystemFSpec gives 105 distinct names, 80 of them in the first four groups. SubSpec contributes five further list and binder cases. Haskell helper functions and commented experiments are excluded. These include `prop_supp_unions`, `prop_transposeListNom`, the two extra nested transpositions in runner comments and both `prop_typeable_sub` variants.
@@ -156,11 +162,11 @@ python -m nominal_sets.properties system_f.DeepSyntax -v
 python -m nominal_sets.properties eutxo.DeepHistories -v
 ```
 
-The [shared-tree properties](src/nominal_sets/properties/operations.py) compare shared and independently constructed fragments. A second reference calculation multiplies the number of branches at each level to predict the free occurrence count. Try it on the [pair example](DEPTH.md#when-a-small-object-represents-a-large-tree).
+The [shared-tree properties](../src/nominal_sets/properties/operations.py) compare shared and independently constructed fragments. A second reference calculation multiplies the number of branches at each level to predict the free occurrence count. Try it on the [pair example](DEPTH.md#when-a-small-object-represents-a-large-tree).
 
 In [the substitution example](CORE.md#deeply-nested-data) the reference tree uses a new name. The corresponding property varies which binders shadow earlier ones and adds a second field after each nested child. A missing restoration of the outer name then changes that field. The matching property also builds an almost identical tree in which a reference to the root instead belongs to the innermost scope. That pair must fail to unify.
 
-The `programs`, `pi` and `pi_fm` groups also vary deep additions and swaps, graph restrictions, lambda terms, private communication and input continuations. [The base depth tests](tests/test_depth.py) run without Hypothesis and cover error paths, cycles, shared subtrees and dictionary lookup. For the full set of checks and their limits see the [depth guide](DEPTH.md).
+The `programs`, `pi` and `pi_fm` groups also vary deep additions and swaps, graph restrictions, lambda terms, private communication and input continuations. [The base depth tests](../tests/test_depth.py) run without Hypothesis and cover error paths, cycles, shared subtrees and dictionary lookup. For the full set of checks and their limits see the [depth guide](DEPTH.md).
 
 ## Testing a Python closure
 
@@ -187,7 +193,7 @@ An ordinary lambda can be tested by calling it. The following property generates
 
 For `xs = [x, y, x]` and `arg = x`, the expected result is `([local, y, local], x)`. The list is captured before the binder opens. The argument arrives afterwards. The expected value follows directly from the list positions, so a bug in the library's renaming operation cannot also change that expectation.
 
-The [installed properties](src/nominal_sets/properties/functions.py) also exercise the following boundaries.
+The [installed properties](../src/nominal_sets/properties/functions.py) also exercise the following boundaries.
 
 * **Filling a form in stages.** One property compares applying the callback and number in sequence with replacing two slots simultaneously. Both must agree with an ordinary Python call. Other cases put callbacks inside explicit environments and lists up to 1,600 layers deep.
 * **Moving a fresh name.** A three-cycle moves a genuine capture onto a formerly safe name. The new safe name must work, and the new location of the capture must still be protected. A separate test puts the very same function in the template and in the supplied argument.
@@ -403,8 +409,12 @@ python -m unittest discover -v
 python -m pip check
 ```
 
-The [CI workflow](.github/workflows/tests.yml) targets CPython 3.10 through 3.15 on each of Linux, macOS and Windows. It tests the wheel without dependencies and a separate installation of the source distribution with the test extra. The base run skips the optional property suite. Run `python benchmarks/audit.py` to measure scope sizes, validation work, tree rebuilding, memory use and validator display size in your own environment.
+The [CI workflow](../.github/workflows/tests.yml) targets CPython 3.10 through 3.15 on each of Linux, macOS and Windows. It tests the wheel without dependencies and a separate installation of the source distribution with the test extra. The base run skips the optional property suite. Run `python benchmarks/audit.py` to measure scope sizes, validation work, tree rebuilding, memory use and validator display size in your own environment.
 
 The tests compare the normality predicate with a single reduction step on 161 generated well-typed System F terms. They also include all 9,361 pairs of canonical single-scope name lists of equal length up to four, 128 generated mixed-sort terms and all permutations of a four-name set. Other cases exercise nested shadowing, capture, sharing and the examples.
 
 The EUTxO tests include all 820 histories of up to three transactions on two positions, each of which can be absent, an input or an output in each transaction. The 146 valid histories are checked at all 527 cuts.
+
+---
+
+[Guide index](README.md) · [All short exercises](../examples/README.md#choose-a-script) · [Project home](../README.md)

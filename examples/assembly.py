@@ -11,8 +11,8 @@ https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Exa
 Try the exercises in README.md#assembly
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#assembly
 
-Trace the registers in ../PROGRAMS.md#assembly
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PROGRAMS.md#assembly
+Trace the registers in ../docs/PROGRAMS.md#assembly
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROGRAMS.md#assembly
 """
 
 # Direct launches by path or module can fall back to the adjacent source.
@@ -25,6 +25,9 @@ if __name__ == "__main__":
 
 from nominal_sets.assembly import Add, Lit, Ret, Swp, Var, add, evaluate, normalise
 
+
+WALKTHROUGH = "docs/PROGRAMS.md"
+SECTION = "Assembly"
 
 TRY = (
     'direct == add(Lit(1), Lit(2), double, hint="w")',

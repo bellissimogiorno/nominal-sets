@@ -13,8 +13,8 @@ search for a consistent change of IDs are our extension.
 Try the exercises in README.md#checkpoints
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#checkpoints
 
-Follow the stack in ../SLIGHTLY_INFINITE.md#checkpoints
-https://github.com/bellissimogiorno/nominal-sets/blob/main/SLIGHTLY_INFINITE.md#checkpoints
+Follow the stack in ../docs/SLIGHTLY_INFINITE.md#checkpoints
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINITE.md#checkpoints
 """
 
 if __name__ == "__main__":
@@ -29,6 +29,9 @@ from itertools import islice
 
 from examples import checked_names
 from nominal_sets import Name, Permutation, unify
+
+WALKTHROUGH = "docs/SLIGHTLY_INFINITE.md"
+SECTION = "Checkpoints"
 
 TRY = (
     "is_palindrome((a, b, c, b, a), middle_is_first=True)",

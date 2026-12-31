@@ -2,6 +2,8 @@
 
 Open a terminal in the directory containing `pyproject.toml`. To try [the route example](examples/route.py), run `python -m examples`. This command reads your working files directly and needs no installation. Look for the trip from home to the park and back. To run the [lambda example](examples/untyped_lambda.py) use `python -m examples untyped_lambda`.
 
+**Working from a handover ZIP?** Copy `repository/` outside the extracted handover before editing files, building packages or saving reports. Open a terminal in that copy beside `pyproject.toml`. This keeps the original files ready for verification.
+
 ## Report a problem
 
 If you have a real example where a rename, substitution or merge connects the wrong things, we would like to see it. A short Python example is enough. You can use the names from your own field.
@@ -31,9 +33,11 @@ Open a terminal beside `pyproject.toml`. Use Python 3.10 or newer. These command
 | Run all available source tests | `python3 tools/run_suite.py` |
 | Generate inputs to check a law about names | `python3 src/nominal_sets/properties/names.py` |
 
-Every `tests/test_*.py` file explains its purpose and runs its own tests. Try any filename in place of `test_core.py`. `-k` selects names containing the given text. `-v` shows individual results. The final count and `OK` mean the selected tests passed. A failure or an empty selection returns a nonzero exit status. If a check fails, rerun the file with `-v` and use the reported test name to narrow the run.
+Every `tests/test_*.py` file explains its purpose and runs its own tests. Try any filename in place of `test_core.py`. `-k` selects names containing the given text. `-v` shows individual results. Read the final lines after the count. The direct runner returns a nonzero status for a failure, an empty selection or an unexpected skip, even if `unittest` printed `OK (skipped=1)`. The base suite expects one skip for the optional properties when Hypothesis is absent. One reference-counting test also requires CPython. If a check fails, rerun the file with `-v` and use the reported test name to narrow the run.
 
-[Generated tests](PROPERTIES.md) require Hypothesis. Files that need it explain how to install it if it is missing. The [source runner](tools/run_suite.py) still runs the base tests and explains what it omits. Nothing installs automatically. To test a particular *installation*, use `python -m unittest discover` in that environment as described below.
+[Generated tests](docs/PROPERTIES.md) require Hypothesis. Files that need it explain how to install it if it is missing. The [source runner](tools/run_suite.py) still runs the base tests and explains what it omits. Nothing installs automatically. To test a particular *installation*, use `python -m unittest discover` in that environment as described below.
+
+**Does Python say it already loaded another copy?** A startup hook may have imported an older installation, or another package called `tests` or `examples`, before the runner could select your checkout. The direct runner stops in this case. From the folder containing `pyproject.toml`, try `python3 -I -S tools/run_suite.py` for the base tests. This starts an isolated interpreter and omits site packages, including Hypothesis. For the full suite use a clean environment without the startup import.
 
 ## Test a change
 
@@ -59,7 +63,7 @@ python -m nominal_sets.properties operations.DeepBindings -v
 python -m unittest discover
 ```
 
-Discovery includes the examples, documentation and [generated properties](PROPERTIES.md). With the test extra installed, expect `OK` with no skips. If the properties are skipped, rerun the editable install with the same Python executable you used for discovery.
+Discovery includes the examples, documentation and [generated properties](docs/PROPERTIES.md). With the test extra installed, expect `OK` with no skips. If the properties are skipped, rerun the editable install with the same Python executable you used for discovery.
 
 ## Reproduce a result
 
@@ -69,7 +73,7 @@ To see which version and files the tests will use, run this in the same environm
 python -c "import nominal_sets, importlib.metadata as m; print(m.version('nominal-sets')); print(nominal_sets.__file__)"
 ```
 
-* To run the [documentation tests](tests/test_documentation.py), use `python -m unittest tests.test_documentation -v`. One test can exercise an entire interactive session. The [property guide](PROPERTIES.md) runs alongside the generated tests in `python -m unittest tests.test_properties -v`.
+* To run the [documentation tests](tests/test_documentation.py), use `python -m unittest tests.test_documentation -v`. One test can exercise an entire interactive session. The [property guide](docs/PROPERTIES.md) runs alongside the generated tests in `python -m unittest tests.test_properties -v`.
 * To check a specific rule, run `python -m nominal_sets.properties prop_doubleswap -v`. This generates inputs and checks that swapping two names twice restores the original value. Use `python -m nominal_sets.properties --list` to see all the rules.
 * To test a wheel against the matching source, use a fresh virtual environment. In the directory with `pyproject.toml`, put just that wheel in a folder called `dist`. Run `python -m pip install --no-index --find-links=dist nominal-sets` and then `python -m unittest discover`. Expect one skip for the optional properties. For the full run, install Hypothesis with `python -m pip install "hypothesis>=6.100,<7"` in the same environment and repeat discovery.
 
@@ -92,7 +96,7 @@ The remaining probes measure several different kinds of work.
 
 ## Add a case study
 
-Put reusable definitions under `src/nominal_sets/`. Add a regression test for a bug and, when possible, a law relating the result to an independent calculation. The [property guide](PROPERTIES.md) explains how the inventory is checked.
+Put reusable definitions under `src/nominal_sets/`. Add a regression test for a bug and, when possible, a law relating the result to an independent calculation. The [property guide](docs/PROPERTIES.md) explains how the inventory is checked.
 
 ### Write a lesson
 
@@ -101,10 +105,12 @@ Use [route.py](examples/route.py) as a small working model. Write for someone wh
 1. Start with a question. Show the code that creates the example. Introduce each new object or symbol before the reader needs it. Ask for a prediction and explain the result.
 2. Put the demonstration in `main()`. Return a dictionary containing the actual objects you showed, keyed by their Python names. A second call to a builder might create different names. The runner also provides the module's imports and helper functions. Keep both `if __name__ == "__main__"` blocks from `route.py`. The first prepares the command and chooses the library before imports. The last runs the lesson and handles `--shell` after all the definitions are ready.
 3. Define `TRY` as a tuple of three strings. Give a short Python expression, its expected displayed result and a tip about what to change next. The runner displays the expression for the reader to type.
-4. Register a short description in [the example runner](examples/__main__.py). Link the script from [the main catalogue](README.md#run-a-case-study) and [the example catalogue](examples/README.md#choose-a-script). In [the experiments](examples/README.md#try-the-experiments), start the Python block with the same expression and expected answer as `TRY`. Include a variation. Use one statement per line, with two spaces and `# ` before each expected answer.
-5. Link both ways. In the guide, link to the script, implementation, tests and original sources. Give a paper’s DOI and the section, theorem or figure you used. For borrowed code, link directly to the upstream file and pin the revision for line numbers. In each module docstring, give the local path to the guide and a GitHub URL for readers using `help()`. See [the FM guide](PI_FM.md) and its [implementation](src/nominal_sets/pi_fm.py).
-6. If you add a guide at the repository root, include it in [MANIFEST.in](MANIFEST.in) so readers of the source archive get it too. Check the [build](#build-and-check-the-distributions) before submitting.
+4. Register a short description in [the example runner](examples/__main__.py). Link the script from [the guide index](docs/README.md) and [the example catalogue](examples/README.md#choose-a-script). In [the experiments](examples/README.md#try-the-experiments), start the Python block with the same expression and expected answer as `TRY`. Include a variation. Use one statement per line, with two spaces and `# ` before each expected answer.
+5. Link both ways. In the guide, link to the script, implementation, tests and original sources. Give a paper’s DOI and the section, theorem or figure you used. For borrowed code, link directly to the upstream file and pin the revision for line numbers. In each module docstring, give the local path to the guide and a GitHub URL for readers using `help()`. See [the FM guide](docs/PI_FM.md) and its [implementation](src/nominal_sets/pi_fm.py).
+6. Put the guide in `docs/` and link it from the [guide index](docs/README.md). Set `WALKTHROUGH` in the script to the guide path from the project root, for example `"docs/CORE.md"`. If the link points to a section, also set `SECTION` to the exact heading text, as in `SECTION = "Names in Python data"` for the [route lesson](docs/CORE.md#names-in-python-data). If the link opens the whole guide, leave out `SECTION`. The [source manifest](MANIFEST.in) includes the guides automatically. Check the [build](#build-and-check-the-distributions) before submitting.
 7. Run `python tests/test_examples.py` and `python tests/test_documentation.py`. These tests open a fresh Python prompt for each lesson, enter the guide's lines and compare the replies. Also read the output yourself. Can you tell why the result changed?
+
+The [loop lesson](docs/LOOP.md) illustrates how to keep a specialised dependency optional. Its offline demonstration uses just the library. The [ONNX extension](optional/onnx_loop/README.md) has its own tests, including a replay of the repair. If you edit it, run those tests separately with ONNX and NumPy available. The base suite checks links, packaging and the offline lesson without importing either dependency.
 
 ## Build and check the distributions
 
@@ -134,8 +140,8 @@ Both workflows identify GitHub actions by the full commit from each action’s o
 
 ## Check the external sources
 
-[Check external links](.github/workflows/references.yml) runs on pushes to `main`. The initial audit marked 48 addresses as unconfirmed. Each push checks that same set. Anyone with write access can also [run all 100 checks](EXTERNAL_LINKS.md#check-links-on-github). This workflow has no publication step. Blocked requests and restricted redirects produce warnings. Other failed checks, including missing pages, fail this job. The build and test workflow remains independent.
+[Check external links](.github/workflows/references.yml) runs on pushes to `main`. The initial audit marked 48 addresses as unconfirmed. Each push checks that same set. Anyone with write access can also [run all 100 checks](docs/EXTERNAL_LINKS.md#check-links-on-github). This workflow has no publication step. Blocked requests and restricted redirects produce warnings. Other failed checks, including missing pages, fail this job. The build and test workflow remains independent.
 
-To test the [checker](tools/check_references.py) offline, run `python tests/test_references.py` from the project root. For a real check, use `python tools/check_references.py --retry --output link-results` from a source checkout. In `report.md` look at **Severity**. Inspect errors first, then warnings. The [results guide](EXTERNAL_LINKS.md#how-to-interpret-a-result) explains the exit codes and JSON totals. Open the cited page and locate the claim before replacing a reference.
+To test the [checker](tools/check_references.py) offline, run `python tests/test_references.py` from the project root. To contact the sites, use the [local check instructions](docs/EXTERNAL_LINKS.md#check-links-locally). Choose the report location for your checkout or handover before running the command. In `report.md` look at **Severity**. Inspect errors first, then warnings. The [results guide](docs/EXTERNAL_LINKS.md#how-to-interpret-a-result) explains the exit codes and JSON totals. Open the cited page and locate the claim before replacing a reference.
 
-The checker reads the first link in each results row of [EXTERNAL_LINKS.md](EXTERNAL_LINKS.md). It verifies a digest of the URL and original status pairs before sending requests. This protects the reviewed list from accidental edits. If you revise the audit, review the destinations and labels first, then update `AUDIT_DIGEST` in the checker and the expected inventories in [the tests](tests/test_references.py). A rerun never rewrites a historical result.
+The checker reads the first link in each results row of [docs/EXTERNAL_LINKS.md](docs/EXTERNAL_LINKS.md). It verifies a digest of the URL and original status pairs before sending requests. This protects the reviewed list from accidental edits. If you revise the audit, review the destinations and labels first, then update `AUDIT_DIGEST` in the checker and the expected inventories in [the tests](tests/test_references.py). A rerun never rewrites a historical result.

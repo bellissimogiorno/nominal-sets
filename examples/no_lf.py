@@ -14,8 +14,8 @@ https://github.com/ekmett/no/blob/2a85f5034f6df69f534b0028106ecd1628b6190a/examp
 Try the exercises in README.md#no_lf
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#no_lf
 
-Compare names with indices in ../NO_LF.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/NO_LF.md
+Compare names with indices in ../docs/NO_LF.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/NO_LF.md
 """
 
 # Direct launches by path or module can fall back to the adjacent source.
@@ -35,6 +35,8 @@ from nominal_sets.no_lf import (
 from nominal_sets.no_preservation import derive, preservation, proof_syntax, verify
 
 
+WALKTHROUGH = "docs/NO_LF.md"
+
 TRY = (
     'display(to_indices(applied, [Name("extra"), x]))',
     "'(λ. (#2 #0))'",
@@ -53,7 +55,11 @@ def program() -> Term:
 
 
 def display(tree: Indexed | db.Scope) -> str:
-    """Print indices with a # to distinguish them from natural number literals."""
+    """Show indices with a # to distinguish them from natural number literals.
+
+    This view omits parameter types and binder sorts. Compare the trees
+    themselves with alpha_eq when these distinctions matter.
+    """
     # Keep layout instructions distinct from input. A plain string such
     # as "#0" inside a scope must never pass for a variable reference.
     space, close = object(), object()
@@ -79,7 +85,9 @@ def display(tree: Indexed | db.Scope) -> str:
             case Lit():
                 pieces.append(str(node.value))
             case lf.Const():
-                pieces.append(node.name)
+                # Keep ofApp readable, but distinguish a constant called
+                # "#0" from an index, or "0" from the number zero.
+                pieces.append(node.name if node.name.isidentifier() else repr(node.name))
             case _ if type(node) is int:
                 pieces.append(str(node))
             case _:
@@ -135,6 +143,7 @@ def main() -> dict[str, object]:
     print("No uses numbers called de Bruijn indices to record how far back to look.")
     print("Read (λ. body) as a function, (f x) as f(x), and #0 as the nearest")
     print("parameter. So (λ. #0) returns its input. Plain 0 is still the number zero.")
+    print("The display leaves out parameter types and binder sorts. The tree keeps them.")
     print("Can we change names to distances and back without changing the program?")
     print("to_indices replaces variable references with distances. from_indices")
     print("gives each parameter a new name and links its uses back to it.")

@@ -20,8 +20,8 @@ https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Exa
 The Haskell whnf contracts an application whose head is already a lambda.
 Python also looks down nested calls to find the function to apply.
 
-See how substitution protects free names in ../../PROGRAMS.md#untyped-lambda-calculus
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PROGRAMS.md#untyped-lambda-calculus
+See how substitution protects free names in ../../docs/PROGRAMS.md#untyped-lambda-calculus
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROGRAMS.md#untyped-lambda-calculus
 """
 
 from __future__ import annotations

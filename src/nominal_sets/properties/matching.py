@@ -4,19 +4,21 @@ With three term and two type names, at most 3! × 2! = 12 renamings are
 possible. The model applies ordinary dictionaries to tuples of names. It
 never calls unify or a structural key function to decide who should match.
 
-Find test commands and coverage in ../../../PROPERTIES.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PROPERTIES.md
+Find test commands and coverage in ../../../docs/PROPERTIES.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROPERTIES.md
 
-Try matching terms in ../../../CORE.md#equality-permutations-and-unification
-https://github.com/bellissimogiorno/nominal-sets/blob/main/CORE.md#equality-permutations-and-unification
+Try matching terms in ../../../docs/CORE.md#equality-permutations-and-unification
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md#equality-permutations-and-unification
 """
 from __future__ import annotations
 
 if __name__ == "__main__":
-    from pathlib import Path
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from nominal_sets.properties.__main__ import run_file
+    if __package__:
+        from .__main__ import run_file
+    else:
+        from pathlib import Path
+        from runpy import run_path
+        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
     raise SystemExit(run_file(__file__, __doc__))
 
 from itertools import islice, permutations, product

@@ -20,8 +20,8 @@ True
 The supplied types are assumed well formed. Conversion reduces beta and
 projection redexes. Type formation and general LF conversion are omitted.
 
-Find the scope of the model and the Rust source map in ../../NO_LF.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/NO_LF.md
+Find the scope of the model and the Rust source map in ../../docs/NO_LF.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/NO_LF.md
 """
 from __future__ import annotations
 

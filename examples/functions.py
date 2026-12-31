@@ -10,11 +10,11 @@ https://doi.org/10.2178/bsl/1305810911
 Try the exercises in README.md#functions
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#functions
 
-Explore closures in ../FUNCTIONS.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/FUNCTIONS.md
+Explore closures in ../docs/FUNCTIONS.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/FUNCTIONS.md
 
-Follow the last experiment in ../FUNCTIONS.md#can-a-function-itself-fill-a-slot
-https://github.com/bellissimogiorno/nominal-sets/blob/main/FUNCTIONS.md#can-a-function-itself-fill-a-slot
+Follow the last experiment in ../docs/FUNCTIONS.md#can-a-function-itself-fill-a-slot
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/FUNCTIONS.md#can-a-function-itself-fill-a-slot
 """
 
 # Direct launches by path or module can fall back to the adjacent source.
@@ -27,6 +27,8 @@ if __name__ == "__main__":
 
 from nominal_sets import Abs, Name, closure, support, supported, swap
 
+WALKTHROUGH = "docs/FUNCTIONS.md"
+
 TRY = (
     'renamed(y) == (y, y)',
     'True',
@@ -34,18 +36,24 @@ TRY = (
 )
 
 
+def remember(sender):
+    return lambda recipient: (sender, recipient)
+
+
 def main() -> dict[str, object]:
     print("A function returns two values. It remembers one and you supply the other.")
     print("If both values happen to be the same, can you change just the first?")
 
     x, y = Name("x"), Name("y")
-    pair = lambda argument: (x, argument)
+    pair = remember(x)
     print('\n1. Start with an ordinary Python lambda.')
     print('from nominal_sets import Abs, Name, closure, support, supported, swap')
     print('x, y = Name("x"), Name("y")')
-    print('pair = lambda argument: (x, argument)')
-    print('Each Name is a distinct marker. Inside main(), the lambda remembers')
-    print('the local variable x. A function that does this is called a closure.')
+    print('def remember(sender):')
+    print('    return lambda recipient: (sender, recipient)\n')
+    print('pair = remember(x)')
+    print('Each Name is a distinct marker. The lambda keeps the sender supplied')
+    print('to remember. Here that sender is x. This function is a closure.')
     print('pair(x) == (x, x)  gives', pair(x) == (x, x))
     print('Swapping the markers in the finished tuple would change both entries.')
     print('swap(pair(x), x, y) == (y, y)  gives', swap(pair(x), x, y) == (y, y))

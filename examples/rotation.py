@@ -18,8 +18,8 @@ https://drops.dagstuhl.de/storage/00lipics/lipics-vol080-icalp2017/LIPIcs.ICALP.
 Try the exercises in README.md#rotation
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#rotation
 
-Explore the connection with the book in ../SLIGHTLY_INFINITE.md#rotation
-https://github.com/bellissimogiorno/nominal-sets/blob/main/SLIGHTLY_INFINITE.md#rotation
+Explore the connection with the book in ../docs/SLIGHTLY_INFINITE.md#rotation
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINITE.md#rotation
 """
 
 # Direct launches by path or module can fall back to the adjacent source.
@@ -34,6 +34,9 @@ from collections.abc import Sequence
 
 from examples import checked_names
 from nominal_sets import Name, support, swap
+
+WALKTHROUGH = "docs/SLIGHTLY_INFINITE.md"
+SECTION = "Rotation"
 
 TRY = (
     "accepts(first + (c, a, b))",

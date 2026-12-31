@@ -31,8 +31,8 @@ For support and name abstraction see Murdoch J. Gabbay,
 Foundations of nominal techniques (2011), §§2.4 and 3.
 https://doi.org/10.2178/bsl/1305810911
 
-Learn the operations in ../../CORE.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/CORE.md
+Learn the operations in ../../docs/CORE.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md
 """
 
 from ._core import (

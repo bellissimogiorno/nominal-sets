@@ -3,8 +3,8 @@
 Run python -m nominal_sets.properties --list to find a test, then pass
 its group, Python identifier or original Haskell QuickCheck name to run it.
 
-Find test commands and coverage in ../../../PROPERTIES.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/PROPERTIES.md
+Find test commands and coverage in ../../../docs/PROPERTIES.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROPERTIES.md
 """
 import argparse
 import os
@@ -13,9 +13,22 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-# Direct file launches should exercise this copy even without an installation.
+# A direct file launch loads this runner by path. Importing it by package
+# name first could already select an older installation during startup.
 if __spec__ is None:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    library = Path(__file__).resolve().parents[1]
+    # If __init__.py is missing, Python can silently find an installed
+    # regular package further down the path instead of using this folder.
+    for folder in (library, library / "properties"):
+        if not (folder / "__init__.py").is_file():
+            raise SystemExit(f"No tests ran. Incomplete source tree. Restore {folder / '__init__.py'}.")
+    for module_name, module in tuple(sys.modules.items()):
+        if module_name == "nominal_sets" or module_name.startswith("nominal_sets."):
+            origin = getattr(module, "__file__", None)
+            if not origin or not Path(origin).resolve().is_relative_to(library):
+                raise SystemExit("No tests ran. Python already loaded another copy of nominal_sets. "
+                                 "Run this file in a clean environment without the startup import.")
+    sys.path.insert(0, str(library.parent))
 
 from nominal_sets import properties
 from nominal_sets.__main__ import python_command
@@ -90,9 +103,15 @@ Each listing gives the group, QuickCheck name or (Python), and test ID.""",
     if __doc__ is None and need_names:
         parser.error("listing and filtering by origin require docstrings. Run Python without -OO")
     suite = unittest.TestSuite()
+    listing = []
     try:
         for group in groups:
-            for case in properties.cases(group):
+            # Check discovery before filtering. A filter can legitimately
+            # exclude a whole group, but every registered group has tests.
+            discovered = list(properties.cases(group))
+            if not discovered:
+                parser.error(f"No tests discovered in property group {group!r}. Check the installation.")
+            for case in discovered:
                 if args.k and args.k not in case.id():
                     continue
                 name = properties.property_name(case) if need_names else ""
@@ -104,7 +123,9 @@ Each listing gives the group, QuickCheck name or (Python), and test ID.""",
                         continue
                 suite.addTest(case)
                 if args.list:
-                    print(group, name or "(Python)", case.id(), sep="\t")
+                    listing.append((group, name or "(Python)", case.id()))
+    except properties._DiscoveryError as exc:
+        parser.error(str(exc))
     except ModuleNotFoundError as exc:
         if exc.name != "hypothesis":
             raise
@@ -113,11 +134,17 @@ Each listing gives the group, QuickCheck name or (Python), and test ID.""",
     if not count:
         parser.error("no properties matched. Use --list without filters to see available names")
     if args.list:
+        # Avoid printing an incomplete inventory if a later group failed.
+        for row in listing:
+            print(*row, sep="\t")
         return 0
     if not script:
         print(description, flush=True)
     print(f"Running {count} test{'s' if count != 1 else ''}. Use -v for names or --help for options.", flush=True)
     result = unittest.TextTestRunner(stream=sys.stdout, verbosity=2 if args.verbose else 1).run(suite)
+    if result.skipped:
+        print("Property checks incomplete. A selected check was skipped. Run with -v to see why.")
+        return 1
     return 0 if result.wasSuccessful() else 1
 
 

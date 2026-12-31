@@ -1,4 +1,4 @@
-"""Run the Hypothesis property groups and the examples in PROPERTIES.md."""
+"""Run the Hypothesis property groups and the examples in docs/PROPERTIES.md."""
 
 if __name__ == "__main__":
     from pathlib import Path
@@ -22,7 +22,7 @@ except ModuleNotFoundError as exc:
 
 
 def load_tests(loader, tests, pattern):
-    guide = Path(__file__).resolve().parents[1] / "PROPERTIES.md"
+    guide = Path(__file__).resolve().parents[1] / "docs/PROPERTIES.md"
     tests.addTests(doctest.DocFileSuite(str(guide), module_relative=False, encoding="utf-8"))
     for group in GROUPS:
         tests.addTests(cases(group))

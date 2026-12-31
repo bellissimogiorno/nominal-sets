@@ -1,15 +1,17 @@
 # Deep trees and recursion limits
 
-A deeply nested term can require only one substitution. The library uses an explicit stack for the traversal, so a new Python call is unnecessary at each binder. The interpreter's recursion limit stays unchanged.
+**Can you replace one item buried inside 2,000 layers?**
 
-Inspect the [tree traversal](src/nominal_sets/_tree.py) and [binding operations](src/nominal_sets/_core.py) alongside the [depth tests](tests/test_depth.py). The [core guide](CORE.md#sources-and-code) explains the operations and their mathematical origins.
+Imagine a folder inside a folder, and so on, with a single note in the last one. A Python function that calls itself once per folder can run out of room on the call stack before it gets to the note. Here the layers are `Abs` objects, each of which introduces a local name. Our note is the name `outside`. The library keeps track of unfinished work in a separate stack and leaves Python’s recursion limit alone.
+
+Inspect the [tree traversal](../src/nominal_sets/_tree.py) and [binding operations](../src/nominal_sets/_core.py) alongside the [depth tests](../tests/test_depth.py). The [core guide](CORE.md#sources-and-code) explains the operations and their mathematical origins.
 
 ## Try a tree deeper than a thousand levels
 
-After [installing the library](examples/README.md#install-for-your-own-programs), start Python. Wrap a free name in 2,000 functions. Each one binds a different parameter, so the original name should still be visible. Check that prediction, then replace the free name with a number.
+Use `python3 -m examples route --shell` beside `pyproject.toml` or start Python with [the library installed](../examples/README.md#install-for-your-own-programs). Wrap a free name in 2,000 layers. Each one binds a different parameter, so the original name should still be visible. Check that prediction, then replace the free name with a number.
 
 ```pycon
->>> from nominal_sets import Abs, Name, substitute, support
+>>> from nominal_sets import Abs, Name, alpha_eq, substitute, support
 >>> outside = Name("outside")
 >>> value = outside
 >>> for _ in range(2000):
@@ -17,12 +19,19 @@ After [installing the library](examples/README.md#install-for-your-own-programs)
 ...
 >>> support(value) == {outside}
 True
->>> support(substitute(value, outside, 7)) == set()
+>>> edited = substitute(value, outside, 7)
+>>> support(edited) == set()
+True
+>>> expected = 7
+>>> for _ in range(2000):
+...     expected = Abs(Name("another"), expected)
+...
+>>> alpha_eq(edited, expected)
 True
 
 ```
 
-The second check is true because the number has no free names. If your program raises `RecursionError`, first try just the operation, assigning its result to a variable. Then inspect a small property such as the size of its support. This separates traversal from the work Python does to print or compare the entire result.
+The second check shows that there are no free names left. Replacing the note with 8 would pass that check too. So we build the expected result separately, starting with 7. `alpha_eq` checks the entire structure while allowing consistent changes of bound names. The local parameters can have different labels. The number and the 2,000 surrounding layers still have to match. If your program raises `RecursionError`, first try just the operation, assigning its result to a variable. Then inspect a small property such as the size of its support. This separates traversal from the work Python does to print or compare the entire result.
 
 ## When a small object represents a large tree
 
@@ -60,7 +69,7 @@ True
 
 ```
 
-The traversal groups repeated references in small batches. For `free_counts`, it visits `branch` once with a weight of two, so each occurrence of `marker` contributes two. For `support`, it only needs to know whether the branch occurs. It can skip later references to the same object in that batch without counting them. An occurrence under a different binder still gets its own scope. You can [measure this](CONTRIBUTING.md#reproduce-a-result) with 751 distinct names.
+The traversal groups repeated references in small batches. For `free_counts`, it visits `branch` once with a weight of two, so each occurrence of `marker` contributes two. For `support`, it only needs to know whether the branch occurs. It can skip later references to the same object in that batch without counting them. An occurrence under a different binder still gets its own scope. You can [measure this](../CONTRIBUTING.md#reproduce-a-result) with 751 distinct names.
 
 Temporary tables take space while a walk is in progress. Once it finishes, Python can reclaim the tables without waiting for cyclic garbage collection. A comparison or substitution can still revisit a shared object in many distinct scopes. A user-defined `rewrite` rule gets a separate visit for each occurrence. Printing or rewriting the entire example above would be impractical.
 
@@ -106,7 +115,7 @@ python -m nominal_sets.properties eutxo.DeepHistories -v
 python -m unittest discover -v
 ```
 
-The last command also covers the program and process properties, all eighteen examples and the runnable guides. The source distribution includes the complete property inventory in [PROPERTIES.md](PROPERTIES.md). The standalone examples do not require Hypothesis.
+The last command also covers the program and process properties, all nineteen examples and the runnable guides. The source distribution includes the complete property inventory in [PROPERTIES.md](PROPERTIES.md). The standalone examples do not require Hypothesis.
 
 ## Remaining limits
 
@@ -114,3 +123,7 @@ The last command also covers the program and process properties, all eighteen ex
 * A user-written constructor, callback, method or validator still runs as Python code. Even a one-line replacement such as `lambda old: old(x) + 1` can create a deep chain of dependent calls if applied repeatedly to the same name. Combine increments first when possible.
 * For arbitrary nested containers and user records, prefer `alpha_eq` and `alpha_key`. Python's own comparisons, display, copying and serialisation have their own limits. A bounded `repr` is a diagnostic preview.
 * Acyclic data can still be expensive. Sharing one subtree at many positions may require visiting it in several binding environments. Full reduction can expand a term and parallel execution can generate many states. A step budget bounds contractions, independently of the size of a single traversal.
+
+---
+
+[Guide index](README.md) · [All short exercises](../examples/README.md#choose-a-script) · [Project home](../README.md)

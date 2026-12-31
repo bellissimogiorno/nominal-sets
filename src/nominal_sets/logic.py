@@ -25,8 +25,8 @@ The some/any property is Theorem 6.5 in his Foundations of nominal techniques.
 https://gabbay.org.uk/papers/theida.pdf#page=41
 https://doi.org/10.2178/bsl/1305810911
 
-Read the argument and its limits in ../../LOGIC.md
-https://github.com/bellissimogiorno/nominal-sets/blob/main/LOGIC.md
+Read the argument and its limits in ../../docs/LOGIC.md
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/LOGIC.md
 """
 from __future__ import annotations
 

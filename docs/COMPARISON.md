@@ -1,10 +1,10 @@
 # Nominal Sets and Haskell nom
 
-[Haskell sources](#reading-the-haskell-sources) · [Python API](src/nominal_sets/__init__.py) · [Examples](#examples) · [Property tests](PROPERTIES.md#what-is-covered)
+[Haskell sources](#reading-the-haskell-sources) · [Python API](../src/nominal_sets/__init__.py) · [Examples](#examples) · [Property tests](PROPERTIES.md#what-is-covered)
 
-If you know a module in `Language.Nominal`, look it up in the first column. If you prefer to compare running programs, [choose a Haskell example](#examples). For a first encounter with names and binding, [fill in a Python list](README.md#a-round-trip-in-a-dictionary).
+If you know a module in `Language.Nominal`, look it up in the first column. If you prefer to compare running programs, [choose a Haskell example](#examples). For a first encounter with names and binding, [fill in a Python dictionary](../README.md#a-round-trip-in-a-dictionary).
 
-The smallest translation is a parameter used twice. In a Python session with the library installed, make one fresh name, bind it over a pair and supply a number. Both occurrences refer to the same parameter.
+**One parameter, two uses.** Imagine a function that takes 5 and returns `(5, 5)`. In the example below `(x, x)` marks two places for the very same argument. `Abs` groups the pair with its parameter. `instantiate` supplies the 5. Try this in an installed Python session or run `python3 -m examples route --shell` beside `pyproject.toml`.
 
 ```pycon
 >>> from nominal_sets import Abs, Name
@@ -24,9 +24,9 @@ If an individual file does not open, the following release comparisons also show
 * [0.1.0.1](https://hdiff.luite.com/diff/nom/0.1.0.0/0.1.0.1) removes a commented substitution experiment and corrects a comment in the ledger example.
 * [0.1.0.2](https://hdiff.luite.com/diff/nom/0.1.0.1/0.1.0.2) adds `Graph.hs`, changes the untyped evaluator and revises several core modules. When reading a changed line, use the added version.
 
-**Upstream licence.** Murdoch J. Gabbay, author of Nominal Haskell, confirmed that BSD-3-Clause is the intended licence. This agrees with [nom.cabal](https://github.com/bellissimogiorno/nominal/blob/master/nom.cabal) and the [repository licence](https://github.com/bellissimogiorno/nominal/blob/master/LICENSE). Some historical headers, including [SystemF.hs](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/SystemF.hs), say GPL-3. See the [Python licence](LICENSE) and [original notices](NOTICE).
+**Upstream licence.** Murdoch J. Gabbay, author of Nominal Haskell, confirmed that BSD-3-Clause is the intended licence. This agrees with [nom.cabal](https://github.com/bellissimogiorno/nominal/blob/master/nom.cabal) and the [repository licence](https://github.com/bellissimogiorno/nominal/blob/master/LICENSE). Some historical headers, including [SystemF.hs](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/SystemF.hs), say GPL-3. See the [Python licence](../LICENSE) and [original notices](../NOTICE).
 
-The [core types](src/nominal_sets/_core.py) represent names and scopes. The [tree traversal](src/nominal_sets/_tree.py) lets different operations agree on which names are free. The [orbit tables](src/nominal_sets/_orbit.py) use that information to look up rules by pattern. In System F, for example, a renaming can move term variables while fixing free type variables. The graph example uses the same support calculation to connect public vertices while protecting private ones.
+The [core types](../src/nominal_sets/_core.py) represent names and scopes. The [tree traversal](../src/nominal_sets/_tree.py) lets different operations agree on which names are free. The [orbit tables](../src/nominal_sets/_orbit.py) use that information to look up rules by pattern. In System F, for example, a renaming can move term variables while fixing free type variables. The graph example uses the same support calculation to connect public vertices while protecting private ones.
 
 ## From Haskell operations to Python
 
@@ -42,7 +42,7 @@ The [core types](src/nominal_sets/_core.py) represent names and scopes. The [tre
 
 ### Functions
 
-The [Python implementation](src/nominal_sets/functions.py) follows the function instances in `Name`, `NameSet`, `Equivar`, `Abs` and `Sub`. It handles ordinary Python lambdas, closures, higher-order arguments and returned callables. The [correspondence table](FUNCTIONS.md#correspondence-with-haskell-nom) links the definitions and explains where Python supplies additional representations. The [additional case studies](STUDIES.md) draw on separate publications. The [No example](NO_LF.md) compares de Bruijn indices with nominal binders, transports typing evidence during evaluation and checks linear resources in alternative branches.
+The [Python implementation](../src/nominal_sets/functions.py) follows the function instances in `Name`, `NameSet`, `Equivar`, `Abs` and `Sub`. It handles ordinary Python lambdas, closures, higher-order arguments and returned callables. The [correspondence table](FUNCTIONS.md#correspondence-with-haskell-nom) links the definitions and explains where Python supplies additional representations. The [additional case studies](STUDIES.md) draw on separate publications. The [No example](NO_LF.md) compares de Bruijn indices with nominal binders, transports typing evidence during evaluation and checks linear resources in alternative branches.
 
 ### Three distinctions that affect programs
 
@@ -59,15 +59,15 @@ The [Python implementation](src/nominal_sets/functions.py) follows the function 
 
 ## Examples
 
-Run each command from the unpacked project root without installation. The [examples directory](examples/README.md) also contains the Python case studies from the literature.
+Run each command from the unpacked project root without installation. The [examples directory](../examples/README.md) also contains the Python case studies from the literature.
 
 | Haskell example | Run in Python | What to observe |
 |---|---|---|
-| [Assembly1](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Assembly1.hs) and [Assembly2](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Assembly2.hs) | `python -m examples assembly` · [Script](examples/assembly.py) · [Implementation](src/nominal_sets/assembly.py) | One instruction set handles both examples. The registers contain 3 and 6. The program without an exchange returns 6 and the program with one returns 3. |
-| [Graph](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Graph.hs) | `python -m examples private_graph` · [Script](examples/private_graph.py) · [Implementation](src/nominal_sets/graph.py) | The constructors and fold follow the Haskell code. The concrete network interpretation completes the idea outlined in its comments. Connections use exposed vertices only and preserve existing internal edges. |
-| [UntypedLambda](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/UntypedLambda.hs) | `python -m examples untyped_lambda` · [Script](examples/untyped_lambda.py) · [Implementation](src/nominal_sets/untyped_lambda.py) | The script’s `haskell_examples` reproduces both expressions. Python also [evaluates the function side of a nested call](PROGRAMS.md#how-much-evaluation-is-enough) and has a step budget. |
-| [SystemF](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/SystemF.hs) | `python -m examples system_f` · [Script](examples/system_f.py) · [Implementation](src/nominal_sets/system_f.py) | Type checking, normalisation, reduction traces, pretty printing and Church numerals. The separate semantic evaluator sketched in a Haskell comment is outside the active example. |
-| [IdealisedEUTxO](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/IdealisedEUTxO.hs) | `python -m examples idealised_eutxo` · [Script](examples/idealised_eutxo.py) · [Implementation](src/nominal_sets/eutxo.py) | Validate and compose histories. Position queries read public endpoints independently of any name references in payloads. Passing `None` to `append_tx_chunk` propagates a failed construction. |
+| [Assembly1](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Assembly1.hs) and [Assembly2](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Assembly2.hs) | `python -m examples assembly` · [Script](../examples/assembly.py) · [Implementation](../src/nominal_sets/assembly.py) | One instruction set handles both examples. The registers contain 3 and 6. The program without an exchange returns 6 and the program with one returns 3. |
+| [Graph](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Graph.hs) | `python -m examples private_graph` · [Script](../examples/private_graph.py) · [Implementation](../src/nominal_sets/graph.py) | The constructors and fold follow the Haskell code. The concrete network interpretation completes the idea outlined in its comments. Connections use exposed vertices only and preserve existing internal edges. |
+| [UntypedLambda](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/UntypedLambda.hs) | `python -m examples untyped_lambda` · [Script](../examples/untyped_lambda.py) · [Implementation](../src/nominal_sets/untyped_lambda.py) | The script’s `haskell_examples` reproduces both expressions. Python also [evaluates the function side of a nested call](PROGRAMS.md#how-much-evaluation-is-enough) and has a step budget. |
+| [SystemF](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/SystemF.hs) | `python -m examples system_f` · [Script](../examples/system_f.py) · [Implementation](../src/nominal_sets/system_f.py) | Type checking, normalisation, reduction traces, pretty printing and Church numerals. The separate semantic evaluator sketched in a Haskell comment is outside the active example. |
+| [IdealisedEUTxO](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/IdealisedEUTxO.hs) | `python -m examples idealised_eutxo` · [Script](../examples/idealised_eutxo.py) · [Implementation](../src/nominal_sets/eutxo.py) | Validate and compose histories. Position queries read public endpoints independently of any name references in payloads. Passing `None` to `append_tx_chunk` propagates a failed construction. |
 
 The [tutorial](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Tutorial.hs) compares `res` with `abst`. The [style notes](https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Examples/Style.hs) contrast `badRestrict` and `okRestrict`. They show how to avoid allocating fresh identities just to rebind them.
 
@@ -92,3 +92,7 @@ python benchmarks/audit.py
 ```
 
 The [property inventory](PROPERTIES.md) covers 105 distinct QuickCheck names in 106 cases and adds 154 Python checks, for 260 in the installed runner. The laws exercise the public label, restriction, scope transposition, triviality and orbit operations directly. Additional regressions cover [lambda captures under binders](FUNCTIONS.md#what-does-a-binder-protect), overlapping names, sort-specific matching, capture in rewrite rules, nonconvergence, register swaps, graph restriction and EUTxO lifetimes. The comparisons use the Haskell source and runnable Python checks. They do not constitute a formal equivalence proof.
+
+---
+
+[Guide index](README.md) · [All short exercises](../examples/README.md#choose-a-script) · [Project home](../README.md)

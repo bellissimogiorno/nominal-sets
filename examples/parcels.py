@@ -18,8 +18,8 @@ https://www.mimuw.edu.pl/~bojan/papers/notes-July3.pdf#page=15
 Try the exercises in README.md#parcels
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#parcels
 
-Follow the argument in ../SLIGHTLY_INFINITE.md#parcels
-https://github.com/bellissimogiorno/nominal-sets/blob/main/SLIGHTLY_INFINITE.md#parcels
+Follow the argument in ../docs/SLIGHTLY_INFINITE.md#parcels
+https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINITE.md#parcels
 """
 
 # Direct launches by path or module can fall back to the adjacent source.
@@ -34,6 +34,9 @@ from collections.abc import Iterable, KeysView, Set
 from itertools import pairwise
 
 from nominal_sets import Name, orbit_key, swap
+
+WALKTHROUGH = "docs/SLIGHTLY_INFINITE.md"
+SECTION = "Parcels"
 
 TRY = (
     "reversed_pair(loaded, [a, c, b]) == (b, c)",

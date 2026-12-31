@@ -1,6 +1,6 @@
 """Check room availability, endpoint order and which bookings overlap.
 
-See ../examples/intervals.py and ../SLIGHTLY_INFINITE.md#intervals
+See ../examples/intervals.py and ../docs/SLIGHTLY_INFINITE.md#intervals
 """
 
 if __name__ == "__main__":
