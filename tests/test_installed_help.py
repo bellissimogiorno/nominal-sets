@@ -2,9 +2,11 @@
 
 if __name__ == "__main__":
     from pathlib import Path
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from _direct import run
+    from runpy import run_path
+    helper = Path(__file__).resolve().with_name("_direct.py")
+    if not helper.is_file():
+        raise SystemExit(f"No tests ran. Incomplete source tree. Restore {helper}.")
+    run = run_path(str(helper))["run"]
     raise SystemExit(run(__file__, __doc__))
 
 from contextlib import redirect_stderr, redirect_stdout
@@ -63,6 +65,7 @@ class InstalledHelp(unittest.TestCase):
         self.assertIn("-m examples route --shell", text)
         self.assertIn("-m examples functions --shell", text)
         self.assertIn("-m examples loop --shell", text)
+        self.assertIn("-m examples aliases --shell", text)
         self.assertIn("/blob/main/docs/README.md", text)
         self.assertIn("docs/LOOP.md#try-it-with-just-the-library", text)
         code = text.split("one at a time.\n", 1)[1].split("\n\n", 1)[0]

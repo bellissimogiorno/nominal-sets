@@ -115,7 +115,7 @@ python -m nominal_sets.properties eutxo.DeepHistories -v
 python -m unittest discover -v
 ```
 
-The last command also covers the program and process properties, all nineteen examples and the runnable guides. The source distribution includes the complete property inventory in [PROPERTIES.md](PROPERTIES.md). The standalone examples do not require Hypothesis.
+The last command also covers the program and process properties, all twenty examples and the runnable guides. The source distribution includes the complete property inventory in [PROPERTIES.md](PROPERTIES.md). The standalone examples do not require Hypothesis.
 
 ## Remaining limits
 

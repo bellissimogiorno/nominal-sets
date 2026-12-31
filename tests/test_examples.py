@@ -2,9 +2,11 @@
 
 if __name__ == "__main__":
     from pathlib import Path
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from _direct import run
+    from runpy import run_path
+    helper = Path(__file__).resolve().with_name("_direct.py")
+    if not helper.is_file():
+        raise SystemExit(f"No tests ran. Incomplete source tree. Restore {helper}.")
+    run = run_path(str(helper))["run"]
     raise SystemExit(run(__file__, __doc__))
 
 import contextlib
@@ -393,7 +395,8 @@ class SourceRunner(unittest.TestCase):
         transcript, marker, after = result.stdout.partition("Back to the catalogue")
         self.assertTrue(marker)
         session = transcript.partition("Type exit() to return to the terminal.")[2]
-        self.assertTrue(session.replace(">>> ", "").strip().startswith("(16, 32)"), session)
+        self.assertEqual(session.replace(">>> ", "").strip().splitlines()[:3],
+                         ["(16, 8)", "(16, 16)", "16"])
         self.assertNotIn("fixed = condition(", transcript.split("At >>> type")[-1].split("Type exit()")[0])
         self.assertIn("('Less', 'i', 'input')", session)
         self.assertEqual(after.replace(">>> ", "").strip().splitlines(), answers)
@@ -511,6 +514,110 @@ class SourceRunner(unittest.TestCase):
                     self.assertEqual(run.returncode, 0, run.stderr)
                     self.assertIn("beside pyproject.toml", run.stdout)
                     self.assertLess(run.stdout.index(str(ROOT)), run.stdout.index("-m examples"))
+
+    def test_loop_number_and_title_open_the_lesson_named_in_the_sql_ending(self):
+        for label in ("19", "lesson 19", "Which 2 stops the loop?", "loop.py"):
+            with self.subTest(label=label):
+                result = self.run_source(label, "--shell", commands="run(captured, 1)\nexit()\n")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                intro, marker, prompt = result.stdout.partition("Type exit() to return to the terminal.")
+                self.assertTrue(marker)
+                self.assertIn("--- loop ---", intro)
+                self.assertIn("run(before, 1), run(captured, 1)\nExpect (16, 8)", intro)
+                self.assertEqual(prompt.replace(">>> ", "").strip(), "8")
+
+    def test_sql_shortcuts_and_extra_experiment(self):
+        for alias in ("sql", "20"):
+            run = self.run_source(alias)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertIn("--- aliases ---", run.stdout)
+            self.assertIn("Binding Check accepts ['baba']", run.stdout)
+            self.assertIn("-m examples loop --shell", run.stdout)
+            self.assertNotIn("try_it.py", run.stdout)
+        guide = (ROOT / "docs/ALIASES.md").read_text("utf-8")
+        extra = guide.split("```python\n", 1)[1].split("```", 1)[0]
+        if "SQLite unavailable" in run.stdout:
+            self.assertIn("experiment(", extra)
+        else:
+            run = self.run_source("aliases", "--shell", commands=extra + "exit()\n")
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertNotIn("Traceback", run.stderr)
+            session = run.stdout.partition("Type exit() to return to the terminal.")[2]
+            self.assertIn("[(1, None), (2, None)], [(1, None), (2, None)]", session)
+            self.assertIn("[(1, 2), (2, None)], [(1, None), (2, 1)]", session)
+
+    def test_guide_imports_keep_the_same_lesson_objects(self):
+        commands = (
+            "from examples import aliases as session_module\n"
+            "print('Shared', session_module.DATA is DATA, session_module.SCHEMA is SCHEMA, "
+            "session_module.experiment is experiment)\n"
+            "print('Review', issubclass(Unsupported, ValueError))\nexit()\n"
+        )
+        for entry in (("-m", "examples", "aliases"), (EXAMPLES / "aliases.py",)):
+            with self.subTest(entry=entry):
+                run = self.launch(*entry, "--shell", commands=commands)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertNotIn("Traceback", run.stderr)
+                self.assertIn("Shared True True True", run.stdout)
+                self.assertIn("Review True", run.stdout)
+
+    def test_direct_lesson_uses_its_own_launcher_before_importing_examples(self):
+        start = (
+            "import runpy, sys\n"
+            "sys.path.insert(0, sys.argv.pop(1))\n"
+            "import examples\n"
+            "sys.path.pop(0)\n"
+            "runpy.run_path(sys.argv.pop(1), run_name='__main__')\n"
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            other = Path(folder) / "examples"
+            other.mkdir()
+            (other / "__init__.py").touch()
+            (other / "__main__.py").write_text("raise RuntimeError('different runner')", encoding="ascii")
+            cases = [(name, EXAMPLES / f"{name}.py") for name in ("route", "aliases")]
+            # A shortcut named after another real lesson must still run its
+            # target. Windows may require permission to create symlinks.
+            shortcut = Path(folder) / "route.py"
+            try:
+                shortcut.symlink_to(EXAMPLES / "aliases.py")
+            except (OSError, NotImplementedError):
+                pass
+            else:
+                cases.append(("aliases", shortcut))
+            for name, script in cases:
+                with self.subTest(script=script):
+                    result = self.launch(
+                        "-I", "-B", "-c", start, folder, script, "--shell", cwd=folder,
+                        commands="import examples\nprint('Source', examples.__file__)\nexit()\n")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("another copy of examples", result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertEqual(result.stdout.count(f"--- {name} ---"), 1)
+                    self.assertIn("Source " + str(EXAMPLES / "__init__.py"), result.stdout)
+
+    def test_preloaded_sql_checker_does_not_replace_the_local_one(self):
+        script = (
+            "import runpy, sys\n"
+            "sys.path.insert(0, sys.argv.pop(1))\n"
+            "import optional.bindingcheck.sql\n"
+            "sys.path.pop(0)\n"
+            "runpy.run_path(sys.argv.pop(1), run_name='__main__')\n"
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            shutil.copytree(ROOT / "optional", Path(folder) / "optional",
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            for entry in ((EXAMPLES / "__main__.py", "aliases"), (EXAMPLES / "aliases.py",)):
+                with self.subTest(entry=entry):
+                    result = self.launch(
+                        "-I", "-B", "-c", script, folder, *entry, "--shell", cwd=folder,
+                        commands="import optional.bindingcheck.sql as sql\n"
+                                 "print('Checker', sql.__file__)\nexit()\n")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("another copy of optional", result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertEqual(result.stdout.count("--- aliases ---"), 1)
+                    self.assertIn("Checker " + str(ROOT / "optional/bindingcheck/sql.py"), result.stdout)
 
     def test_metadata_alone_does_not_disable_source_fallback(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -16,11 +16,10 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/LOGIC.md
 
 # Direct launches by path or module can fall back to the adjacent source.
 if __name__ == "__main__":
-    import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from examples.__main__ import prepare_script
-    _run = prepare_script(__file__)
+    from runpy import run_path
+    runner = run_path(str(Path(__file__).resolve().with_name("__main__.py")))
+    raise SystemExit(runner["run_script"](__file__))
 
 from nominal_sets import Name, closure, equivariant, supported
 from nominal_sets.logic import answers, exists, for_fresh, forall
@@ -90,7 +89,3 @@ def main() -> dict[str, object]:
     print("I can choose your very same badge. The order of the choices matters.")
     return {"guest": guest, "admin": admin, "reserved": reserved,
             "available": available, "result": result}
-
-
-if __name__ == "__main__":
-    _run(globals())

@@ -1,5 +1,34 @@
 # Change log
 
+## 0.38.24
+
+* [Who manages whom?](docs/ALIASES.md#where-did-this-example-come-from) now follows the same name from the original ONNX model to the faulty one. The [loop lesson](docs/LOOP.md) shows the reported results for inputs 2, 1 and 0. It distinguishes the example’s correct rename from the contributor’s correction to the proposal. You can also open this lesson with `python3 -m examples 19 --shell`.
+* Four [Hypothesis checks](docs/PROPERTIES.md#timing-and-correctness) now test correctness without a per-example time limit. This leaves the test inputs, assertions, other health checks and CI job timeout unchanged.
+* The library API, SQL comparison rules and dependencies are unchanged.
+
+## 0.38.23
+
+* [Who manages whom?](docs/ALIASES.md#where-did-this-example-come-from) now ends with the ONNX bug that inspired the SQL puzzle. Both the walkthrough and the terminal demonstration show how a reference can keep its spelling while changing its source. Try the [loop lesson](docs/LOOP.md) with the inputs from the original report.
+* The installed library, SQL checker and dependencies are unchanged.
+
+## 0.38.22
+
+* Direct lesson scripts now start the runner beside them even if Python has imported a different `examples` package. The catalogue, [interactive lessons](examples/README.md) and later imports share the same module and data.
+* [Who manages whom?](docs/ALIASES.md) distinguishes an unsupported change of join type from a changed reference and an unfulfilled rename. All three exceptions are available at the prompt.
+* Each direct test script loads the [local test runner](tests/_direct.py) by path. The [SQL tests](tests/test_aliases.py) check which lesson and checker they ran. Incomplete copies can no longer pass by importing those packages from a second checkout.
+* The installed library, SQL comparison rules and dependencies are unchanged.
+
+## 0.38.21
+
+* [Who manages whom?](docs/ALIASES.md) now explains which ID is missing in the faulty output. Change one field in a two-person reporting structure to expose a reversed join. Use `print(explain("bbba"))` to see which read still needs fixing.
+* The [SQL example](optional/bindingcheck/SQL-LIMITS.md) requires `AS` for the output labels `MATCH`, `GLOB` and `REGEXP`. Its guide distinguishes explicit labels from generated column names and preserves the lesson’s variables.
+* The SQL lesson and the source test runner detect a checker already loaded from a different checkout. The [lesson tests](tests/test_aliases.py) compare 1,200 possible results with a direct left join and, when available, SQLite.
+* The installed library API and dependencies are unchanged.
+
+## 0.38.20
+
+* Try the twentieth lesson, [Who manages whom?](docs/ALIASES.md). The source includes a small SQL binding checker and examples of how to use it in tests. The installed library and its dependencies are unchanged.
+
 ## 0.38.19
 
 * In the [private reply](docs/PI.md) and [listener](docs/PI_FM.md) lessons, change the server’s reply and check which mailbox receives each message. The exercises distinguish a real exchange from a program that always returns the expected answer.

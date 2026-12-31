@@ -4,6 +4,8 @@
 
 **Already comfortable with Python names?** Try [Which 2 stops the loop?](LOOP.md). Two functions end with the same line and give the same answer for 2. Predict what happens for 3. No ONNX installation is needed.
 
+**Testing a rewrite?** Try [Who manages whom?](ALIASES.md). See how a query can return the right rows for the wrong reason.
+
 [Project home](../README.md) · [Short exercises](../examples/README.md) · [How to use a guide](#how-to-use-a-guide) · [For reviewers](#for-reviewers)
 
 ## How to use a guide
@@ -32,6 +34,7 @@ If you only have the installed library, start with [these recipes](../README.md#
 | [Find out what a function remembers](FUNCTIONS.md) | [Change the stored value](../examples/README.md#functions) | [`functions`](../examples/functions.py) |
 | [Share endpoints while keeping relays private](PROGRAMS.md#graphs-with-private-vertices) | [Join two paths](../examples/README.md#private_graph) | [`private_graph`](../examples/private_graph.py) |
 | [Follow a reference through a rename](LOOP.md) | [Repair the loop](../examples/README.md#loop) | [`loop`](../examples/loop.py) |
+| [Who manages whom?](ALIASES.md) | [Repair a SQL alias swap](../examples/README.md#aliases) | [`aliases`](../examples/aliases.py) |
 
 ## Records, schedules and matching
 

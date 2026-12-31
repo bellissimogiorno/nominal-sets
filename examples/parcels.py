@@ -24,11 +24,10 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINIT
 
 # Direct launches by path or module can fall back to the adjacent source.
 if __name__ == "__main__":
-    import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from examples.__main__ import prepare_script
-    _run = prepare_script(__file__)
+    from runpy import run_path
+    runner = run_path(str(Path(__file__).resolve().with_name("__main__.py")))
+    raise SystemExit(runner["run_script"](__file__))
 
 from collections.abc import Iterable, KeysView, Set
 from itertools import pairwise
@@ -173,7 +172,3 @@ def main() -> dict[str, object]:
     print("ValueError because b is missing and x has appeared in its place.")
     return {"a": a, "b": b, "c": c, "loaded": loaded, "unloaded": unloaded, "partial": partial,
             "positions": positions, "pair": pair, "scans": scans, "x": x, "renamed": renamed}
-
-
-if __name__ == "__main__":
-    _run(globals())

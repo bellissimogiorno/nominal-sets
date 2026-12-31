@@ -16,11 +16,10 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROGRAMS.md#unty
 
 # Direct launches by path or module can fall back to the adjacent source.
 if __name__ == "__main__":
-    import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from examples.__main__ import prepare_script
-    _run = prepare_script(__file__)
+    from runpy import run_path
+    runner = run_path(str(Path(__file__).resolve().with_name("__main__.py")))
+    raise SystemExit(runner["run_script"](__file__))
 
 from nominal_sets import Abs, Name, alpha_eq, support
 from nominal_sets.untyped_lambda import App, Lam, Var, lam, whnf
@@ -102,7 +101,3 @@ def haskell_examples(x: Name, y: Name):
     # (λx.x y) x → x y. The x supplied as an argument stays free.
     second = whnf(App(lam(x, App(Var(x), Var(y))), Var(x)))
     return first, second
-
-
-if __name__ == "__main__":
-    _run(globals())

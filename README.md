@@ -6,7 +6,7 @@ A travel app needs the same stop at both ends of a trip. The word `"start"` is a
 
 Nominal Sets lets you mark which parts of a Python value belong together. A marker has its own identity, so two people can independently build templates using the same label without accidentally connecting them. This works in ordinary data, programs represented as trees and Python functions.
 
-[Browse all 19 case studies](docs/README.md) · [Choose an operation](#choose-an-operation) · [Installation](#install-for-your-own-code)
+[Browse all 20 case studies](docs/README.md) · [Choose an operation](#choose-an-operation) · [Installation](#install-for-your-own-code)
 
 ## Get started
 
@@ -17,6 +17,7 @@ Nominal Sets lets you mark which parts of a Python value belong together. A mark
 | Watch the route example | `python3 -m examples` | `py -3 -m examples` |
 | Change the route yourself | `python3 -m examples --shell` | `py -3 -m examples --shell` |
 | [Which 2 stops the loop?](docs/LOOP.md) | `python3 -m examples loop --shell` | `py -3 -m examples loop --shell` |
+| [Who manages whom?](docs/ALIASES.md) | `python3 -m examples aliases --shell` | `py -3 -m examples aliases --shell` |
 | Choose another lesson | `python3 -m examples --list` | `py -3 -m examples --list` |
 
 If you use `python`, run `python -m examples`. The [runner](examples/__main__.py) opens [examples/route.py](examples/route.py). Look for `['home', 'park', 'home']`. The button still says `start`. In the second command, wait for `>>>`, type `route.instantiate("work")` and press Enter. Type `exit()` when you want to return to the terminal.
@@ -122,7 +123,7 @@ The library has no third-party runtime dependencies. Choose the instructions tha
 
 * **Handover ZIP**. For an offline installation, run `python3 actions.py install` beside `START-HERE.txt`. This explains how to use the bundled wheel. To edit the library itself, copy `repository/` outside the extracted handover and follow the source instructions in the copy.
 * **Source checkout or unpacked source archive**. Follow the [virtual environment commands](examples/README.md#install-for-your-own-programs) or run `python -m pip install .` in an existing environment in the folder containing `pyproject.toml`.
-* **Downloaded wheel**. In its folder, run `python -m pip install --no-index ./nominal_sets-0.38.19-py3-none-any.whl`.
+* **Downloaded wheel**. In its folder, run `python -m pip install --no-index ./nominal_sets-0.38.24-py3-none-any.whl`.
 * **From PyPI**. For a published version, use `python -m pip install nominal-sets`. To work with the code in this checkout, install from source as above.
 
 Run `python -m nominal_sets --version` with that same interpreter. If you see an older version after a successful installation, try `python -I -m nominal_sets --version` in your virtual environment. This ignores `PYTHONPATH`, the current directory and user site packages. To see which file an ordinary program imports, run `python -c "import nominal_sets; print(nominal_sets.__file__)"`. The distribution uses a hyphen and the import uses an underscore. Use `python3`, `py -3` or the path to your environment’s Python in place of `python` as appropriate.
@@ -217,9 +218,11 @@ The real function returns the first input, `y`. In `λy.y`, the local parameter 
 
 ## Run a case study
 
+**Can a rename exchange an employee and their manager?** Run `python -m examples aliases --shell`. Swap two aliases in a SQL query and try all sixteen ways to reconnect its four reads. With one self-manager, all sixteen return identical rows. [See which references survived](docs/ALIASES.md) and try the assertion on a query of your own.
+
 **Every lesson is interactive.** In the folder containing `pyproject.toml`, run `python -m examples automata --shell`. The program checks whether the last ID in a three-event log repeats an earlier one. At `>>>`, try `machine.accepts([a, b, b])`. Expect `True`. Now replace the last `b` with `Name("b")`. Why does the answer change? [Check your prediction](examples/README.md#automata). Type `exit()` to leave Python.
 
-For another example, [browse the guides by topic](docs/README.md) or pick a [short exercise](examples/README.md#choose-a-script). Replace `automata` with the lesson name. Leave off `--shell` to watch the example, or run `python -m examples --all` to see all nineteen. The module command always reads the local source. Running `python examples/route.py --shell` also works. Use `--help` on any script for its options.
+For another example, [browse the guides by topic](docs/README.md) or pick a [short exercise](examples/README.md#choose-a-script). Replace `automata` with the lesson name. Leave off `--shell` to watch the example, or run `python -m examples --all` to see all twenty. The module command always reads the local source. Running `python examples/route.py --shell` also works. Use `--help` on any script for its options.
 
 Each script prints the path to its guide. To trace a result back to its source, follow the links in the short exercise. For example, the [listener experiment](examples/README.md#pi_fm) leads to the [transition rules](src/nominal_sets/pi_fm.py) and [Gabbay’s chapter](https://doi.org/10.1007/978-94-017-0253-9_10). If the library is installed, try `from nominal_sets import pi_fm` and then `help(pi_fm)`.
 

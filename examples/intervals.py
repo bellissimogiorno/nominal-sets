@@ -19,11 +19,10 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINIT
 """
 
 if __name__ == "__main__":
-    import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from examples.__main__ import prepare_script
-    _run = prepare_script(__file__)
+    from runpy import run_path
+    runner = run_path(str(Path(__file__).resolve().with_name("__main__.py")))
+    raise SystemExit(runner["run_script"](__file__))
 
 from collections.abc import Sequence
 from fractions import Fraction
@@ -146,7 +145,3 @@ def main() -> dict[str, object]:
     print("An empty tuple means no clash. The first booking now ends before")
     print("the second starts. A shared boundary also leaves no time in common.")
     return dict(hall=hall, lab=lab, old=old, new=new, apart=apart, cache=cache)
-
-
-if __name__ == "__main__":
-    _run(globals())

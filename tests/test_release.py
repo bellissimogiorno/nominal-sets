@@ -2,9 +2,11 @@
 
 if __name__ == "__main__":
     from pathlib import Path
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from _direct import run
+    from runpy import run_path
+    helper = Path(__file__).resolve().with_name("_direct.py")
+    if not helper.is_file():
+        raise SystemExit(f"No tests ran. Incomplete source tree. Restore {helper}.")
+    run = run_path(str(helper))["run"]
     raise SystemExit(run(__file__, __doc__))
 
 import base64
@@ -83,6 +85,16 @@ class ReleaseTargets(unittest.TestCase):
         self.assertIn("docs/README.md", documents)
         self.assertEqual(documents, {p for p in source_files() if p.startswith("docs/")})
         self.assertFalse(guides.intersection({Path(p).name for p in documents}) - {"README.md"})
+
+    def test_sql_lesson_and_checker_travel_with_the_source(self):
+        required = {"docs/ALIASES.md", "examples/aliases.py", "tests/test_aliases.py",
+                    "optional/__init__.py"}
+        required.update("optional/bindingcheck/" + name for name in (
+            "__init__.py", "core.py", "sql.py", "SQL-LIMITS.md"))
+        self.assertFalse(required - source_files())
+        for path in required:
+            with self.subTest(path=path):
+                self.assertTrue((TOOLS.parent / path).is_file())
 
     def test_loop_and_its_optional_extension_travel_with_the_source(self):
         sources = source_files()

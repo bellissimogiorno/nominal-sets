@@ -2,9 +2,11 @@
 
 if __name__ == "__main__":
     from pathlib import Path
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from _direct import run
+    from runpy import run_path
+    helper = Path(__file__).resolve().with_name("_direct.py")
+    if not helper.is_file():
+        raise SystemExit(f"No tests ran. Incomplete source tree. Restore {helper}.")
+    run = run_path(str(helper))["run"]
     raise SystemExit(run(__file__, __doc__))
 
 import ast
@@ -93,6 +95,76 @@ class DirectTests(unittest.TestCase):
         self.assertIn("another copy of tests", run.stderr)
         self.assertNotIn("OK", run.stdout)
 
+    def test_preloaded_sql_checker_cannot_supply_a_passing_test(self):
+        # A previously imported checker need not have imported nominal_sets.
+        script = (
+            "import runpy, sys\n"
+            "sys.path.insert(0, sys.argv.pop(1))\n"
+            "import optional.bindingcheck\n"
+            "sys.path.pop(0)\n"
+            "runpy.run_path(sys.argv.pop(1), run_name='__main__')\n"
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            shutil.copytree(HERE.parent / "optional", Path(folder) / "optional",
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            for entry in (HERE / "test_aliases.py", HERE.parent / "tools/run_suite.py"):
+                with self.subTest(entry=entry):
+                    run = subprocess.run(
+                        [sys.executable, "-I", "-B", "-S", "-c", script, folder, entry, "-k", "test_aliases"],
+                        cwd=folder, capture_output=True, encoding="utf-8", timeout=30)
+                    self.assertEqual(run.returncode, 2, run.stderr)
+                    self.assertIn("No tests ran", run.stderr)
+                    self.assertIn("another copy of optional", run.stderr)
+                    self.assertNotIn("OK", run.stdout)
+
+    def test_missing_runner_cannot_delegate_to_another_checkout(self):
+        start = ("import runpy, sys\n"
+                 "sys.path.insert(0, sys.argv.pop(1))\n"
+                 "import _direct\n"
+                 "runpy.run_path(sys.argv.pop(1), run_name='__main__')\n")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            for path in ("tests/test_aliases.py", "tests/test_core.py", "tools/run_suite.py"):
+                with self.subTest(entry=path):
+                    (root / path).parent.mkdir(exist_ok=True, parents=True)
+                    shutil.copyfile(HERE.parent / path, root / path)
+                    result = subprocess.run(
+                        [sys.executable, "-I", "-S", "-B", "-c", start, HERE, root / path, "--list"],
+                        cwd=root, encoding="utf-8", capture_output=True, timeout=30)
+                    self.assertNotEqual(result.returncode, 0, result.stdout)
+                    self.assertIn("No tests ran", result.stderr)
+                    self.assertIn(str(root / "tests/_direct.py"), result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+
+    def test_partial_sql_checkout_cannot_borrow_a_second_copy(self):
+        # A missing __init__.py allows a later regular package to take
+        # precedence, even when no foreign module has been imported yet.
+        start = ("import runpy, sys\n"
+                 "sys.path.insert(0, sys.argv.pop(1))\n"
+                 "runpy.run_path(sys.argv.pop(1), run_name='__main__')\n")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for path in ("tests/_direct.py", "tests/test_aliases.py", "tests/__init__.py",
+                         "tools/run_suite.py", "examples/__init__.py", "examples/aliases.py",
+                         "optional/__init__.py", "optional/bindingcheck/__init__.py",
+                         "optional/bindingcheck/core.py", "optional/bindingcheck/sql.py"):
+                (root / path).parent.mkdir(exist_ok=True, parents=True)
+                shutil.copyfile(HERE.parent / path, root / path)
+            shutil.copytree(HERE.parent / "src/nominal_sets", root / "src/nominal_sets",
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            for marker in ("optional/__init__.py", "examples/__init__.py"):
+                (root / marker).unlink()
+                for entry in ("tests/test_aliases.py", "tools/run_suite.py"):
+                    with self.subTest(marker=marker, entry=entry):
+                        result = subprocess.run(
+                            [sys.executable, "-I", "-B", "-S", "-c", start, HERE.parent, root / entry,
+                             "-k", "test_aliases"], cwd=root, capture_output=True, encoding="utf-8", timeout=30)
+                        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                        self.assertIn("No tests ran", result.stderr)
+                        self.assertIn(str((root / marker).resolve()), result.stderr)
+                        self.assertNotIn("Traceback", result.stderr)
+                shutil.copyfile(HERE.parent / marker, root / marker)
+
     def test_incomplete_source_cannot_silently_select_another_installation(self):
         # Put a complete library later on the path. Without the local
         # __init__.py it wins Python's search even when src/ comes first.
@@ -101,10 +173,16 @@ class DirectTests(unittest.TestCase):
                  "runpy.run_path(sys.argv.pop(1), run_name='__main__')\n")
         commands = (
             "tests/test_core.py", "tools/run_suite.py", "examples/route.py", "examples/__main__.py",
-            "src/nominal_sets/properties/names.py", "src/nominal_sets/properties/__main__.py",
+            "examples/aliases.py", "src/nominal_sets/properties/names.py", "src/nominal_sets/properties/__main__.py",
             "optional/onnx_loop/with_onnx.py",
         )
         with tempfile.TemporaryDirectory() as folder:
+            # An unpacked sdist can put matching .egg-info beside the code.
+            # Direct scripts deliberately accept a matching installation.
+            # Exercise the fallback case with code alone in every build.
+            fallback = Path(folder) / "other-source"
+            shutil.copytree(HERE.parent / "src/nominal_sets", fallback / "nominal_sets",
+                            ignore=shutil.ignore_patterns("__pycache__"))
             for name in (*commands, "tests/_direct.py", "examples/__init__.py", "VERSION",
                          "src/nominal_sets/properties/__init__.py"):
                 path = Path(folder) / name
@@ -113,7 +191,7 @@ class DirectTests(unittest.TestCase):
             for entry in commands:
                 with self.subTest(entry=entry):
                     run = subprocess.run(
-                        [sys.executable, "-I", "-B", "-S", "-c", start, HERE.parent / "src", entry],
+                        [sys.executable, "-I", "-B", "-S", "-c", start, fallback, entry],
                         cwd=folder, capture_output=True, encoding="utf-8", timeout=30,
                     )
                     self.assertNotEqual(run.returncode, 0)

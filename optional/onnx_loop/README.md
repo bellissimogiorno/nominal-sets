@@ -40,7 +40,9 @@ python optional/onnx_loop/with_onnx.py
 
 [The model builder](loop_check.py) puts a `Constant` and a `Loop` in the true branch of an `If`, then runs shape inference. The three inputs to `Loop` are `["", "C", "X"]`. The empty string leaves the trip count unset. Keep it in place so that `C` supplies the starting condition and `X` supplies the number to double. With `C` true, the body doubles `X` and tests whether its zero-based iteration number is less than the constant. Starting at 2, it produces 4, 8 and 16. The last test is false and we keep 16.
 
-The script calls `compose.add_prefix` with `rename_edges=True`. The graph input `N` becomes `p_N`. The constant `p_N` and the operand that reads it both become `p_p_N`. **The script deliberately changes one operand in a copy** to create the third model. This makes the example repeatable on a working ONNX release. In a separate check, the [historical revision](../../docs/LOOP.md#where-the-example-came-from) with `rename_edges=False` produced the same serialized model as the edited copy, byte for byte. Stock ONNX 1.24.0 preserved the connection on this fixture with either setting.
+The script calls `compose.add_prefix` with `rename_edges=True`. The graph input `N` becomes `p_N`. The constant `p_N` and the operand that reads it both become `p_p_N`. **The script deliberately changes one operand in a copy** to create the third model. This makes the example repeatable on a working ONNX release. The edited copy recreates the change of source reported for [the historical revision](../../docs/LOOP.md#where-the-example-came-from) with `rename_edges=False` after shape inference. In both cases `p_N` came to refer to the model input. Stock ONNX 1.24.0 preserved the connection on this fixture with either setting.
+
+The contributor’s correction to the proposal has a different outcome for this example with `rename_edges=False`. The input and the constant then share the name `p_N`, so validation rejects the collision. That case is outside the table below.
 
 ## Read the result
 
@@ -54,6 +56,8 @@ main/If[0].then_branch/Loop[1].body/Less[0].input[1]
 The indices start at zero. Follow the second operand of `Less` inside the loop body. Its spelling is identical in the original and edited models. Its producer has moved from the local constant to the third graph input. What would you expect when `N` is 3?
 
 ONNX's `ReferenceEvaluator` gives these results with `C` true and `X = 2`.
+
+The original is `before`. The correctly prefixed model is `renamed`. The deliberately faulty copy is `captured`.
 
 | N | Original | Renamed | Captured |
 |---:|---:|---:|---:|

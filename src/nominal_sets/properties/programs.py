@@ -95,6 +95,8 @@ class AssemblyLaws(TestCase):
             _, normal = normal.continuation.open()
         self.assertIsInstance(normal, asm.Ret)
 
+    # Keep the full swap sequence even when a runner pauses mid-example.
+    @settings(deadline=None)
     @given(st.lists(st.tuples(_atom, _atom), max_size=6), st.integers(501, 600))
     def test_long_swaps_avoid_capture(self, extra, repeats):
         """Overlapping exchanges preserve a free register across a shadowing add."""

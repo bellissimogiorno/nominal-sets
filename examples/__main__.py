@@ -8,9 +8,8 @@ Choose a lesson in README.md
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md
 """
 import argparse
-from functools import partial
+from importlib import import_module
 from pathlib import Path
-import runpy
 import sys
 
 
@@ -35,8 +34,21 @@ DEMOS = {
     "untyped_lambda": "Give a function two inputs and see how it keeps the first.",
     "system_f": "Check what a function can accept, then calculate 2 + 3.",
     "no_lf": "Count back to a variable with de Bruijn indices. Use a ticket once.",
-    "loop": "Which 2 stops the loop? Why does one edit turn 16 into 32?",
+    "loop": "Which 2 stops the loop? Why can one edit give 8, 16 or 32?",
+    "aliases": "Who manages whom? Swap two SQL aliases and try all 16 ways to reconnect four reads.",
 }
+
+
+def lesson_name(value):
+    """Use the same name lookup in the source catalogue and handover."""
+    if value is None:
+        return "route"
+    name = value.removesuffix(".py").replace("-", "_")
+    if name.lower() in {"aliases", "sql", "20", "lesson 20", "who manages whom", "who manages whom?"}:
+        return "aliases"
+    if name.lower() in {"loop", "19", "lesson 19", "which 2 stops the loop", "which 2 stops the loop?"}:
+        return "loop"
+    return name
 
 
 def shell(lesson, objects):
@@ -93,6 +105,19 @@ def _run_lesson(lesson, *, interactive, directory, program=None):
         print(f"Walkthrough in {(Path(directory).parent / guide).as_posix()}.")
         if section := lesson.get("SECTION"):
             print(f'Look for the heading "{section}".')
+    if follow_up := lesson.get("FOLLOW_UP"):
+        key, invitation = follow_up
+        print(f"\n{invitation}")
+        if interactive:
+            print("When you finish this lesson, type exit() at the Python prompt.")
+        if program is None:
+            print(f"Open a terminal beside pyproject.toml in {HERE.parent}")
+        elif directory == "repository/examples":
+            print("Use a terminal beside START-HERE.txt.")
+        else:
+            print("Use a terminal beside pyproject.toml.")
+        command = program or f"{PYTHON} -m examples"
+        print(f"Run in your terminal    {command} {key} --shell")
     if interactive:
         print(f"More things to try in {directory}/README.md under {name}.")
         shell(lesson, objects)
@@ -105,21 +130,36 @@ def _run_lesson(lesson, *, interactive, directory, program=None):
         print(f"\nTry it yourself with {command} --shell")
 
 
-def _check_loaded_package(expected, filename):
+def _check_loaded_package(expected, filename, package="nominal_sets"):
     """Changing sys.path cannot replace modules imported during Python startup."""
-    if "nominal_sets" not in sys.modules:
+    if package not in sys.modules:
         return
-    loaded = getattr(sys.modules["nominal_sets"], "__file__", None)
+    loaded = getattr(sys.modules[package], "__file__", None)
     if loaded and Path(loaded).resolve() == expected.resolve():
         return
     # Keep one consistent set of Name classes. Never unload a package that
     # other objects in the original process may still depend on.
     import subprocess
 
-    print("Python already loaded another copy of Nominal Sets. "
+    label = "Nominal Sets" if package == "nominal_sets" else package
+    print(f"Python already loaded another copy of {label}. "
           "Restarting the lesson with the local src/ folder.", file=sys.stderr, flush=True)
     raise SystemExit(subprocess.call([sys.executable, "-I", "-S", "-B", "-X", "utf8",
                                       str(filename), *sys.argv[1:]]))
+
+
+def _check_sql_imports(filename):
+    """Keep the SQL exercise and its source-only checker in the same checkout."""
+    for package, relative in (
+        ("optional", "optional/__init__.py"),
+        ("optional.bindingcheck", "optional/bindingcheck/__init__.py"),
+        ("optional.bindingcheck.core", "optional/bindingcheck/core.py"),
+        ("optional.bindingcheck.sql", "optional/bindingcheck/sql.py"),
+    ):
+        expected = HERE.parent / relative
+        if not expected.is_file():
+            raise SystemExit(f"Incomplete source tree. Restore {expected}.")
+        _check_loaded_package(expected, filename, package)
 
 
 def _use_source(filename):
@@ -132,13 +172,28 @@ def _use_source(filename):
     sys.path.insert(0, str(source))
 
 
-def prepare_script(filename):
-    """Handle a direct script's options before it imports the library.
+def _check_examples(filename, names):
+    """A startup import can override even a checkout at the front of sys.path."""
+    expected = HERE / "__init__.py"
+    if not expected.is_file():
+        raise SystemExit(f"Incomplete source tree. Restore {expected}.")
+    _check_loaded_package(expected, filename, "examples")
+    for name in names:
+        path = HERE / f"{name}.py"
+        if not path.is_file():
+            raise SystemExit(f"Incomplete source tree. Restore {path}.")
+        _check_loaded_package(path, filename, f"examples.{name}")
 
-    Return a runner for the second guard, when main and TRY are defined.
-    Ordinary imports execute neither guard and leave sys.path alone.
-    """
-    name = Path(filename).stem
+
+def load_lesson(name):
+    """Keep the prompt and a later import of the same lesson on one module."""
+    return vars(import_module(f"examples.{name}"))
+
+
+def run_script(filename):
+    """Start a lesson by its path, using the adjacent runner before any imports."""
+    # A shortcut may have the name of a different lesson.
+    name = Path(filename).resolve().stem
     parser, _ = _parser(
         description=DEMOS.get(name),
         epilog=f"Open examples/{name}.py at main() and follow the steps. "
@@ -153,6 +208,8 @@ def prepare_script(filename):
     from importlib.util import find_spec
 
     root = HERE.parent
+    sys.path.insert(0, str(root))
+    _check_examples(filename, (name,))
     expected = (root / "VERSION").read_text(encoding="ascii").strip()
     try:
         package = distribution("nominal-sets")
@@ -174,7 +231,9 @@ def prepare_script(filename):
         _use_source(filename)
         if reason:
             print(reason, "Using the local src/ folder.", file=sys.stderr)
-    return partial(_run_lesson, interactive=args.shell, directory=HERE.as_posix())
+    if name == "aliases":
+        _check_sql_imports(filename)
+    _run_lesson(load_lesson(name), interactive=args.shell, directory=HERE.as_posix())
 
 
 def main():
@@ -192,6 +251,7 @@ def main():
   {program} --list             See what each lesson teaches.
   {program} functions --shell  Experiment with a real Python closure.
   {program} loop --shell       Which 2 stops the loop? No ONNX needed.
+  {program} aliases --shell    Did a SQL edit swap two people?
 
 Choose a lesson with {program} NAME --shell
 {catalogue}""",
@@ -209,7 +269,7 @@ Choose a lesson with {program} NAME --shell
         print(catalogue)
         return
 
-    name = "route" if args.example is None else args.example.removesuffix(".py").replace("-", "_")
+    name = lesson_name(args.example)
     if name not in DEMOS:
         from difflib import get_close_matches
 
@@ -220,8 +280,12 @@ Choose a lesson with {program} NAME --shell
     # A launch by path also needs the project root for imports from examples.
     sys.path.insert(0, str(HERE.parent))
     _use_source(__file__)
-    for example in (DEMOS if args.all else (name,)):
-        lesson = runpy.run_path(str(HERE / f"{example}.py"))
+    if args.all or name == "aliases":
+        _check_sql_imports(__file__)
+    names = DEMOS if args.all else (name,)
+    _check_examples(__file__, names)
+    for example in names:
+        lesson = load_lesson(example)
         _run_lesson(lesson, interactive=args.shell, directory=directory, program=program)
     if not args.shell:
         print(f"Choose another lesson with {program} --list. Walkthroughs in {directory}/README.md.")

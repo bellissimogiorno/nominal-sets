@@ -48,7 +48,9 @@ After each doubling the loop asks **“Should I go round again?”** In Python w
 
 ## Try it
 
-If you already see `>>>` after running the loop lesson, you are ready. Otherwise open a terminal in the project folder, one level above `docs/`, beside `pyproject.toml`. Use Python 3.10 or later. On Windows, replace `python3` with `py -3`. No installation or ONNX is needed.
+If you already see `>>>` after running the loop lesson, you are ready. To switch from another lesson, first leave Python with `exit()`. Use Python 3.10 or later. On Windows, replace `python3` with `py -3`. No installation or ONNX is needed.
+
+In the handover, run `python3 try_it.py loop --shell` beside `START-HERE.txt`. In a source checkout, run this beside `pyproject.toml`, one level above `docs/`.
 
 ```sh
 python3 -m examples loop --shell
@@ -64,13 +66,17 @@ The [lesson](../examples/loop.py) also gives you three versions of the loop’s 
 | `renamed` | Correct edit, including `return p_p_N` | Fixed 2 |
 | `captured` | Missed edit, like `new_limit` | Your input |
 
-At `>>>`, type this line to run the correctly renamed loop and the faulty one, giving each the input 3.
+If you came from [Who manages whom?](ALIASES.md#where-did-this-example-come-from), these are the inputs from the ONNX report. Type each line at the loop prompt.
 
 ```python
-run(renamed, 3), run(captured, 3)
+run(before, 1), run(captured, 1)
+run(before, 2), run(captured, 2)
+run(renamed, 1)
 ```
 
-Expect `(16, 32)`. The second loop goes round once more. Keep this prompt open. In the examples below, type the lines marked `>>>`, leaving out the prompt itself. Other lines show the answers. Type `exit()` when you are finished.
+Expect `(16, 8)`, then `(16, 16)`, then `16`. With input 1, the faulty version stops on pass 1 at 8. Input 2 hides the mistake. The correct edit still gets its limit from the constant. To try an extra pass instead, type `run(renamed, 3), run(captured, 3)`. Expect `(16, 32)`.
+
+Keep this prompt open. In the examples below, type the lines marked `>>>`, leaving out the prompt itself. Other lines show the answers. Type `exit()` when you are finished.
 
 ### How to build the three tests
 
@@ -83,6 +89,8 @@ The lesson has already built these tests. You can recreate them in the shell. In
 >>> captured = condition("p_N", "p_p_N", "p_N")
 >>> run(before, 2), run(renamed, 2), run(captured, 2)
 (16, 16, 16)
+>>> run(before, 1), run(renamed, 1), run(captured, 1)
+(16, 16, 8)
 
 ```
 
@@ -234,7 +242,14 @@ Try giving all four names the same label. Each call of `Name` creates a separate
 
 Why would a program have an input this loop ignores? A model can have many inputs. Each part uses only the ones it needs. In the [ONNX example](../optional/onnx_loop/README.md), an input called `N` is visible inside a loop. The loop should read a constant defined in the surrounding branch. The short functions at the top isolate that one choice.
 
-[ONNX pull request 9241](https://github.com/onnx/onnx/pull/9241) concerned renaming values inside nested graphs. In the [specific revision examined](https://github.com/onnx/onnx/blob/8236805a79d8d751cb7a16282a8ae74e5bf41b1a/onnx/compose.py), a test with shape inference and `rename_edges=False` exposed this change of binding. Shape inference had recorded a type and shape for `p_N`. The code visited the loop body before it used that information to rename the constant. The loop kept the old spelling, which now referred to the input. Stock ONNX 1.24.0 preserved the binding on this test.
+The report on [ONNX pull request 9241](https://github.com/onnx/onnx/pull/9241) tested [revision `8236805`](https://github.com/onnx/onnx/blob/8236805a79d8d751cb7a16282a8ae74e5bf41b1a/onnx/compose.py) after shape inference, with `rename_edges=False`. Shape inference had recorded a type and shape for the constant’s output in `value_info`. The code visited the loop body before using that annotation to rename the output. The constant’s name changed from `p_N` to `p_p_N`. The loop still read `p_N`, which now named the input. Stock ONNX 1.24.0 preserved the connection on this test.
+
+The setting determines what happens next.
+
+* **A correct rename.** With `rename_edges=True`, the constant and the loop’s read both became `p_p_N`. This is the case called `renamed` in the lesson.
+* **The contributor’s correction.** The contributor confirmed the error and pushed `789f00b66` to the proposal. With `rename_edges=False`, the annotation could no longer rename the constant. Both the constant and the prefixed input were now called `p_N`. ONNX validation rejected that collision before execution. There was no numerical result for this case.
+
+[Who manages whom?](ALIASES.md#where-did-this-example-come-from) turns the same changed reference into a SQL puzzle.
 
 The [optional demonstration](../optional/onnx_loop/with_onnx.py) **deliberately** changes one operand in a copy so you can try the example on a working release. All three models pass ONNX checking. Both potential sources of the limit exist and have the right type. The checker has no record of which one the original loop used.
 

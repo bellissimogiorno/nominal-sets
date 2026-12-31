@@ -19,11 +19,10 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/FUNCTIONS.md#can
 
 # Direct launches by path or module can fall back to the adjacent source.
 if __name__ == "__main__":
-    import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from examples.__main__ import prepare_script
-    _run = prepare_script(__file__)
+    from runpy import run_path
+    runner = run_path(str(Path(__file__).resolve().with_name("__main__.py")))
+    raise SystemExit(runner["run_script"](__file__))
 
 from nominal_sets import Abs, Name, closure, support, supported, swap
 
@@ -127,7 +126,3 @@ def main() -> dict[str, object]:
                 renamed=renamed, explicit=explicit, with_number=with_number,
                 field=field, form=form, filled_pair=filled_pair, ticket=ticket,
                 marker=marker, incoming=incoming, number=number, handler=handler)
-
-
-if __name__ == "__main__":
-    _run(globals())

@@ -5,9 +5,11 @@ See ../examples/loop.py and ../docs/LOOP.md
 
 if __name__ == "__main__":
     from pathlib import Path
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from _direct import run
+    from runpy import run_path
+    helper = Path(__file__).resolve().with_name("_direct.py")
+    if not helper.is_file():
+        raise SystemExit(f"No tests ran. Incomplete source tree. Restore {helper}.")
+    run = run_path(str(helper))["run"]
     raise SystemExit(run(__file__, __doc__))
 
 from contextlib import redirect_stdout
@@ -61,8 +63,26 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(rows, [
             ["N", "before", "renamed", "captured"],
             ["2", "16", "16", "16"],
+            ["1", "16", "16", "8"],
+            ["0", "16", "16", "4"],
             ["3", "16", "16", "32"],
         ])
+
+    def test_loop_results_match_the_onnx_table_without_optional_imports(self):
+        root = Path(__file__).resolve().parents[1]
+        guide = (root / "optional/onnx_loop/README.md").read_text(encoding="utf-8")
+        table = guide.split("| N | Original | Renamed | Captured |\n", 1)[1].split("\n\n", 1)[0]
+        rows = [tuple(map(int, line.strip("|").split("|"))) for line in table.splitlines()[1:]]
+        self.assertEqual(len(rows), 4)
+        self.assertEqual({row[0] for row in rows}, {0, 1, 2, 3})
+        with redirect_stdout(StringIO()):
+            versions = main()
+        for n, original, correct, faulty in rows:
+            with self.subTest(n=n):
+                self.assertEqual((original, correct, faulty), (16, 16, 2 ** (n + 2)))
+                self.assertEqual(run(versions["before"], n), original)
+                self.assertEqual(run(versions["renamed"], n), correct)
+                self.assertEqual(run(versions["captured"], n), faulty)
 
     def test_a_correct_binding_alone_cannot_establish_a_prefix_change(self):
         # Even "renamed = before" passes alpha_eq and every numerical check.

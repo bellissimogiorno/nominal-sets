@@ -253,6 +253,8 @@ class ClosureScopes(TestCase):
             self.assertNotIn(local, _pool)
             self.assertEqual(call(image[x])(tag=other), (local, expected, image[x], other))
 
+    # Scheduling delays can exceed the time to check a closure by orders of magnitude.
+    @settings(deadline=None)
     @given(_order, st.integers(1, 3), _word)
     @example([_a, _b, _c, _d], 1, [_a, _b])
     @example([_a, _b, _c, _d], 1, [_a, _c])

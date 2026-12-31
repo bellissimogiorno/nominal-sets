@@ -1,10 +1,10 @@
-# Nineteen experiments with names
+# Twenty experiments with names
 
 A journey starts at home, goes to the park and ends at home. Your app also has a button marked `"start"`. If you change the starting point to work, the return trip should end at work too. How do you tell Python which two entries go together and which text to leave alone?
 
 ## Run your first example
 
-Open a terminal in the folder containing `pyproject.toml`. It is one level above this file’s `examples/` folder. With Python 3.10 or later you can run all nineteen lessons offline without installing anything.
+Open a terminal in the folder containing `pyproject.toml`. It is one level above this file’s `examples/` folder. With Python 3.10 or later you can run all twenty lessons offline without installing anything.
 
 1. Run `python3 -m examples route --shell` on macOS or Linux, or `py -3 -m examples route --shell` on Windows.
 2. The lesson runs, then Python waits at `>>>`. Type `route.instantiate("work")` and press Enter.
@@ -18,8 +18,9 @@ Open a terminal in the folder containing `pyproject.toml`. It is one level above
 | Change the stops yourself | `python3 -m examples --shell` | `py -3 -m examples --shell` |
 | Explore a Python function | `python3 -m examples functions --shell` | `py -3 -m examples functions --shell` |
 | Try the loop puzzle | `python3 -m examples loop --shell` | `py -3 -m examples loop --shell` |
+| Try the SQL puzzle | `python3 -m examples aliases --shell` | `py -3 -m examples aliases --shell` |
 | See the choices | `python3 -m examples --list` | `py -3 -m examples --list` |
-| Watch all nineteen | `python3 -m examples --all` | `py -3 -m examples --all` |
+| Watch all twenty | `python3 -m examples --all` | `py -3 -m examples --all` |
 
 **Already installed Nominal Sets?** The wheel gives you the library. Try `python -m nominal_sets` and the [library recipes](../README.md#try-it-in-python). For these lessons use the repository or matching source archive, which includes the [examples package](__init__.py) and [lesson runner](__main__.py).
 
@@ -48,6 +49,7 @@ Click a question to try a lesson. Each has its own starting data, so you can jum
 | [system_f.py](system_f.py) | [How do you calculate 2 + 3 using only functions?](#system_f) | `Decoded as 5` |
 | [no_lf.py](no_lf.py) | [How can two offers share a ticket that you may use only once?](#no_lf) | `Ticket uses on this path = 1` |
 | [loop.py](loop.py) | [Which 2 stops the loop?](#loop) | `alpha_eq(before, captured)  gives False` |
+| [aliases.py](aliases.py) | [Who manages whom?](#aliases) | `Binding Check accepts ['baba']` |
 
 ## Try the experiments
 
@@ -564,6 +566,8 @@ Try stopping just before the line beginning `fixed =`. The faulty version is `co
 Run `python -m examples loop --shell` in your terminal. You need only Python.
 
 ```python
+run(before, 1), run(captured, 1)  # (16, 8)
+run(renamed, 1)  # 16
 run(renamed, 3), run(captured, 3)  # (16, 32)
 old_limit(3), new_limit(3)  # (2, 3)
 old_limit(2), new_limit(2)  # (2, 2)
@@ -576,11 +580,31 @@ run(fixed, 3), run(captured, 3)  # (16, 32)
 run(fixed, 0), run(captured, 0)  # (16, 4)
 ```
 
-Passes 0, 1 and 2 produce 4, 8 and 16. At input 3 the faulty loop also runs pass 3 and reaches 32. At input 0 it still doubles once, on pass 0.
+Passes 0, 1 and 2 produce 4, 8 and 16. At input 1 the faulty loop stops on pass 1 at 8. At input 3 the faulty loop also runs pass 3 and reaches 32. At input 0 it still doubles once, on pass 0.
 
 The two checks after `fixed =` answer different questions. Did we keep the new names? `spellings` reads back the labels of the input, the constant and the use. Did we keep the original connection? `alpha_eq` checks which definition the loop uses. Try `fixed = before` and repeat the two checks. The connection will be right, but the names will be the old ones. [Follow the binding](../docs/LOOP.md#compare-the-bindings) or [try the same change on an ONNX model](../optional/onnx_loop/README.md).
 
 [Script](loop.py) · [Names and binders](../src/nominal_sets/_core.py) · [Comparison](../src/nominal_sets/_tree.py) · [Guide](../docs/LOOP.md) · [ONNX discussion](https://github.com/onnx/onnx/pull/9241) · [All lessons](#choose-a-script)
+
+### aliases
+
+**Who manages whom?** The same staff table plays two roles, employee and manager. One person can play both. Exchange their aliases. A missed edit swaps the two output columns even though the labels still say employee and manager.
+
+Run `python -m examples aliases --shell` in your terminal. The two declarations are now `b`, then `a`. Read the four letters before the dots, first the two in `SELECT`, then the two in `ON`. Try changing just one letter of `abba` before repairing both mistaken reads.
+
+```python
+alpha_eq(original_term, missed_term), alpha_eq(original_term, fixed_term)  # (False, True)
+candidate("abba") == missed  # True
+"Read 2 " in explain("bbba")  # True
+alpha_eq(original_term, term(candidate("bbba")))  # False
+candidate("baba") == renamed  # True
+survivors()  # ['baba']
+check_rewrite(swap) == renamed  # True
+```
+
+Try `print(explain("bbba"))` to locate the remaining error. The assertion in `check_rewrite` checks both the new names and the sources of the four reads. It needs no database. When SQLite is available, the lesson also compares the rows on three small datasets. The guide offers two more without management cycles. [How did an ONNX loop inspire this SQL puzzle?](../docs/ALIASES.md#where-did-this-example-come-from)
+
+[Script](aliases.py) · [Alpha-equivalence](../src/nominal_sets/_tree.py) · [Guide](../docs/ALIASES.md) · [Gabbay, abstraction (§3)](https://doi.org/10.2178/bsl/1305810911) · [All lessons](#choose-a-script)
 
 ## Build two examples from scratch
 

@@ -21,11 +21,10 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/EUTXO.md
 
 # Direct launches by path or module can fall back to the adjacent source.
 if __name__ == "__main__":
-    import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from examples.__main__ import prepare_script
-    _run = prepare_script(__file__)
+    from runpy import run_path
+    runner = run_path(str(Path(__file__).resolve().with_name("__main__.py")))
+    raise SystemExit(runner["run_script"](__file__))
 
 from nominal_sets import Nom, eutxo as e, support, swap
 
@@ -201,7 +200,3 @@ def main() -> dict[str, object]:
         "update": update, "later": later, "history": history,
         "link": link, "issue": issue, "spend": spend,
     }
-
-
-if __name__ == "__main__":
-    _run(globals())

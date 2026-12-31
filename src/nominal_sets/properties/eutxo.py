@@ -298,6 +298,8 @@ class ScopeAndComposition(unittest.TestCase):
         """prop_chunkTail_is_prefix"""
         self.assertTrue(e.is_prefix_chunk(e.chunk_tail(chunk), chunk))
 
+    # Time spent waiting for the runner says nothing about shared names.
+    @settings(deadline=None)
     @given(chunks(min_size=1))
     def test_shared_scope_recombines(self, chunk):
         """prop_chunkHdTl_recombine"""
@@ -571,6 +573,8 @@ class VisiblePositions(unittest.TestCase):
             self.assertEqual(e.input_positions(history), tuple(p for p in ins if p not in outs))
             self.assertEqual(e.output_positions(history), tuple(p for p in outs if p not in ins))
 
+    # Check every spending context even on a busy runner.
+    @settings(deadline=None)
     @given(st.integers(1, 5), st.integers(0, 3), st.booleans())
     def test_spending_contexts(self, count, payments, finite):
         """Every rule sees its own focused input, all siblings in order and every output."""

@@ -1,6 +1,6 @@
 # External links and their sources
 
-Find a [paper](#papers-by-doi), a [reading copy](#reading-copies-and-page-numbers), the [Haskell sources](#haskell-files), a [Rust file](#no-source-snapshot) or [help with a tool](#tool-and-release-help). To see what the references explain, start with [the nineteen experiments](../examples/README.md).
+Find a [paper](#papers-by-doi), a [reading copy](#reading-copies-and-page-numbers), the [Haskell sources](#haskell-files), a [Rust file](#no-source-snapshot) or [help with a tool](#tool-and-release-help). To see what the references explain, start with [the twenty experiments](../examples/README.md).
 
 The tables record the audit of **29 December 2026**. GitHub Actions checks the same addresses again and puts current results in the workflow run. The saved list stays unchanged so that you can compare runs.
 

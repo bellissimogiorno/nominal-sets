@@ -16,7 +16,7 @@ def run(filename=None, doc=None):
     """Run one file or, for tools/run_suite.py, discover the entire source suite."""
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    name = Path(filename).stem if filename else None
+    name = Path(filename).resolve().stem if filename else None
     purpose = doc.splitlines()[0] if doc else "Check the library, examples, guides and release tools."
     parser = argparse.ArgumentParser(description=f"{purpose} {SAFETY}", allow_abbrev=False)
     parser.add_argument("--list", action="store_true", help="show test names without running them")
@@ -28,11 +28,20 @@ def run(filename=None, doc=None):
 
     # A startup hook can import another release before we see sys.path.
     # Never report results from that copy as evidence about this checkout.
-    packages = {"nominal_sets": ROOT / "src/nominal_sets", "tests": ROOT / "tests", "examples": ROOT / "examples"}
+    packages = {"nominal_sets": ROOT / "src/nominal_sets", "tests": ROOT / "tests",
+                "examples": ROOT / "examples", "optional": ROOT / "optional"}
     for folder in (packages["nominal_sets"], packages["tests"]):
         expected = folder / "__init__.py"
         if not expected.is_file():
             parser.error(f"No tests ran. Incomplete source tree. Restore {expected}.")
+    # Without the package markers, a second checkout later on sys.path
+    # can silently supply an entire lesson or checker during discovery.
+    if name == "test_aliases" or (name is None and (ROOT / "tools/run_suite.py").is_file()):
+        for relative in ("examples/__init__.py", "examples/aliases.py", "optional/__init__.py",
+                         "optional/bindingcheck/__init__.py", "optional/bindingcheck/core.py",
+                         "optional/bindingcheck/sql.py", "tests/test_aliases.py"):
+            if not (ROOT / relative).is_file():
+                parser.error(f"No tests ran. Incomplete source tree. Restore {ROOT / relative}.")
     # In particular, unittest resolves a direct file as tests.<module>.
     # An unrelated package named tests can supply a passing test instead.
     for key, module in tuple(sys.modules.items()):

@@ -24,11 +24,10 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINIT
 
 # Direct launches by path or module can fall back to the adjacent source.
 if __name__ == "__main__":
-    import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from examples.__main__ import prepare_script
-    _run = prepare_script(__file__)
+    from runpy import run_path
+    runner = run_path(str(Path(__file__).resolve().with_name("__main__.py")))
+    raise SystemExit(runner["run_script"](__file__))
 
 from collections.abc import Sequence
 
@@ -137,7 +136,3 @@ def main() -> dict[str, object]:
     print("The first signal uses only two colours. The original one uses three.")
     return {"a": a, "b": b, "c": c, "first": first, "state": state, "repeated": repeated,
             "reflected": reflected, "word": word}
-
-
-if __name__ == "__main__":
-    _run(globals())

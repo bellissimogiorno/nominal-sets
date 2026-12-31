@@ -41,6 +41,7 @@ Add --shell to explore a lesson at the Python prompt without extra packages.
   {python} -m examples route --shell
   {python} -m examples functions --shell
   {python} -m examples loop --shell
+  {python} -m examples aliases --shell
 For a short loop experiment using just the installed library, see
 https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/LOOP.md#try-it-with-just-the-library"""
     parser = argparse.ArgumentParser(

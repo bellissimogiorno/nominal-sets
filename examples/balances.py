@@ -18,11 +18,10 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINIT
 """
 
 if __name__ == "__main__":
-    import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from examples.__main__ import prepare_script
-    _run = prepare_script(__file__)
+    from runpy import run_path
+    runner = run_path(str(Path(__file__).resolve().with_name("__main__.py")))
+    raise SystemExit(runner["run_script"](__file__))
 
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Set
@@ -161,7 +160,3 @@ def main() -> dict[str, object]:
           plan_transfers(renamed) == swap(plan, a, d))
     print("The amounts and order stay the same. Only the sender changes.")
     return dict(a=a, b=b, c=c, d=d, changes=changes, plan=plan, via=via, renamed=renamed)
-
-
-if __name__ == "__main__":
-    _run(globals())

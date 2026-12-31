@@ -16,20 +16,19 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/LOOP.md
 
 # Direct launches by path or module can fall back to the adjacent source.
 if __name__ == "__main__":
-    import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from examples.__main__ import prepare_script
-    _run = prepare_script(__file__)
+    from runpy import run_path
+    runner = run_path(str(Path(__file__).resolve().with_name("__main__.py")))
+    raise SystemExit(runner["run_script"](__file__))
 
 from nominal_sets import Abs, Name, alpha_eq
 
 WALKTHROUGH = "docs/LOOP.md"
 
 TRY = (
-    "run(renamed, 3), run(captured, 3)",
-    "(16, 32)",
-    "Which last argument would repair captured? Try the exercise in the guide.",
+    "run(before, 1), run(captured, 1)",
+    "(16, 8)",
+    "Now try run(renamed, 1). Which two versions read the constant?",
 )
 
 
@@ -109,11 +108,14 @@ def main() -> dict[str, object]:
     print()
     print("The original (before) and the correct rename (renamed) use the fixed 2.")
     print("The faulty rename (captured) uses your input.")
-    print("For these inputs the limit is the last pass number. Start at 2 and double each time.")
-    print("Passes 0, 1, 2 give 4, 8, 16. Pass 3 doubles once more to 32.")
+    print("Start at 2. Each pass doubles the value. Passes 0, 1 and 2 give 4, 8 and 16.")
+    print("The limit is the last pass number for the inputs below.")
     print(" N    before    renamed    captured")
-    for n in (2, 3):
+    for n in (2, 1, 0, 3):
         print(f"{n:2}  {run(before, n):8}  {run(renamed, n):9}  {run(captured, n):10}")
+
+    print("At N = 2 the fault is hidden. At N = 1, captured stops on pass 1 at 8.")
+    print("At N = 0 it still doubles once. At N = 3 it runs an extra pass, reaching 32.")
 
     print("\nCan we spot the change without trying any inputs?")
     print("alpha_eq checks whether the loop still reads the same definition.")
@@ -124,7 +126,3 @@ def main() -> dict[str, object]:
     print("spellings(renamed)  gives", spellings(renamed))
     print("spellings(captured) gives", spellings(captured))
     return {"before": before, "renamed": renamed, "captured": captured}
-
-
-if __name__ == "__main__":
-    _run(globals())

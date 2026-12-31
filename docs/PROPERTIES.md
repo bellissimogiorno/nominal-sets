@@ -29,7 +29,7 @@ Run the tests with ordinary Python settings. The runners reject `-O` and `-OO` b
 Use the same Python interpreter throughout. Choose one installation method if you have not already installed the `test` extra.
 
 * **From source**, run `python -m pip install -e ".[test]"` in the directory containing `pyproject.toml`. See [how to set up an environment](../CONTRIBUTING.md#test-a-change).
-* **From a wheel**, run `python -m pip install "nominal_sets-0.38.19-py3-none-any.whl[test]"` in the download directory. All sixteen groups run without the source tree or standalone examples.
+* **From a wheel**, run `python -m pip install "nominal_sets-0.38.24-py3-none-any.whl[test]"` in the download directory. All sixteen groups run without the source tree or standalone examples.
 
 ```sh
 python -m nominal_sets.properties prop_doubleswap -v
@@ -233,6 +233,21 @@ Use `types()` or `terms()` to generate raw System F syntax, or `judgements()` fo
 >>> check_normal_form()
 
 ```
+
+### Timing and correctness
+
+Four tests exceeded a 200 ms per-example deadline in a run of 0.38.23. Hypothesis repeated the same examples in less than 14 ms each. The assertions passed both times. The log does not establish why the first runs took longer.
+
+In 0.38.24 these four properties use `@settings(deadline=None)`. They still check the same histories, programs and closures.
+
+| Test | What must still hold |
+|---|---|
+| [`test_shared_scope_recombines`](../src/nominal_sets/properties/eutxo.py) | Rejoining the two parts inside their shared scope recovers the history. |
+| [`test_spending_contexts`](../src/nominal_sets/properties/eutxo.py) | Each input sees the right spending context. An incorrect datum must fail. |
+| [`test_long_swaps_avoid_capture`](../src/nominal_sets/properties/programs.py) | A long series of exchanges preserves the identity of the free register. |
+| [`test_additional_locals_need_support`](../src/nominal_sets/properties/functions.py) | Discarding an extra local requires evidence that the function does not depend on it. |
+
+This change affects only the per-example time limit on these four tests. It leaves the generators, example counts, shrinking and health checks unchanged. The [test workflow](../.github/workflows/tests.yml) still limits each test job to 30 minutes.
 
 Some EUTxO properties deliberately do substantial work per input. One splits and rejoins a history at every possible cut. Another compares both orders of composition under different observers. These tests have no per-example time limit. The four properties drawing complete blockchains also turn off Hypothesis’s slow-generation check and per-example deadline. Constructing each blockchain already validates an entire funded history. Busy runners can cross either timing threshold on identical data. All size bounds, example counts, assertions and other health checks remain in place.
 

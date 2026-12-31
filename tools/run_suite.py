@@ -19,8 +19,11 @@ def main():
     # A direct run uses local sources. A release check must keep the
     # installed package on its search path, even in a populated checkout.
     if not sys.argv[1:] or sys.argv[1].startswith("-"):
-        sys.path.insert(0, str(root / "tests"))
-        from _direct import run
+        from runpy import run_path
+        helper = root / "tests" / "_direct.py"
+        if not helper.is_file():
+            raise SystemExit(f"No tests ran. Incomplete source tree. Restore {helper}.")
+        run = run_path(str(helper))["run"]
         raise SystemExit(run())
     if len(sys.argv) != 4 or sys.argv[2] not in {"base", "full"}:
         raise SystemExit("Run python tools/run_suite.py --help for the local test commands.")

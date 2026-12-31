@@ -32,11 +32,10 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINIT
 """
 
 if __name__ == "__main__":
-    import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from examples.__main__ import prepare_script
-    _run = prepare_script(__file__)
+    from runpy import run_path
+    runner = run_path(str(Path(__file__).resolve().with_name("__main__.py")))
+    raise SystemExit(runner["run_script"](__file__))
 
 from collections import deque
 from collections.abc import Sequence
@@ -216,7 +215,3 @@ def main() -> dict[str, object]:
     print("Ben breaks the run of Adas, but Ada still appears twice in three shifts.")
     return dict(a=a, b=b, c=c, start=start, end=end, plan=plan, x=x, y=y,
                 checker=checker, adjacent=adjacent)
-
-
-if __name__ == "__main__":
-    _run(globals())

@@ -20,11 +20,10 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PI.md
 
 # Direct launches by path or module can fall back to the adjacent source.
 if __name__ == "__main__":
-    import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from examples.__main__ import prepare_script
-    _run = prepare_script(__file__)
+    from runpy import run_path
+    runner = run_path(str(Path(__file__).resolve().with_name("__main__.py")))
+    raise SystemExit(runner["run_script"](__file__))
 
 from nominal_sets import Name, support
 from nominal_sets.pi import Parallel, Send, Stop, new, outcomes, receive, steps
@@ -119,7 +118,3 @@ def main() -> dict[str, object]:
         "waiting": waiting, "private": private, "parties": parties, "final": final,
         "a": a, "b": b, "offers": offers, "reader": reader, "race": race,
     }
-
-
-if __name__ == "__main__":
-    _run(globals())
