@@ -26,10 +26,12 @@ Run the tests with ordinary Python settings. The runners reject `-O` and `-OO` b
 
 ## Try one property
 
-Use the same Python interpreter throughout. Choose one installation method if you have not already installed the `test` extra.
+Use the same Python interpreter throughout. If you have already installed Nominal Sets, add just Hypothesis with `python -m pip install "hypothesis>=6.100,<7"`. This keeps the installed library in place. With Hypothesis already installed, go straight to the test.
+
+For a new environment, choose one installation method.
 
 * **From source**, run `python -m pip install -e ".[test]"` in the directory containing `pyproject.toml`. See [how to set up an environment](../CONTRIBUTING.md#test-a-change).
-* **From a wheel**, run `python -m pip install "nominal_sets-0.40.14-py3-none-any.whl[test]"` in the download directory. All sixteen groups run without the source tree or standalone examples.
+* **From a wheel**, run `python -m pip install "nominal_sets-0.40.18-py3-none-any.whl[test]"` in the download directory. For another version, use its actual filename and keep `[test]` inside the quotes. All sixteen groups run without the source tree or standalone examples.
 
 ```sh
 python -m nominal_sets.properties prop_doubleswap -v

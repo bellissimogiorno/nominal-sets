@@ -9,19 +9,29 @@ import shlex
 import sys
 
 
-def python_command() -> str:
-    """Quote the current interpreter for PowerShell on Windows or a POSIX shell."""
+def _quote(path: str) -> str:
     if sys.platform == "win32":
-        return "& '" + sys.executable.replace("'", "''") + "'"
-    return shlex.quote(sys.executable)
+        return "'" + path.replace("'", "''") + "'"
+    return shlex.quote(path)
+
+
+def python_command(*, local=False) -> str:
+    """Quote this Python for the terminal and keep the import settings it used."""
+    executable = ("& " if sys.platform == "win32" else "") + _quote(sys.executable)
+    if local:
+        return executable
+    if sys.flags.isolated:
+        return executable + " -I"
+    flags = (("ignore_environment", "-E"), ("no_user_site", "-s"), ("safe_path", "-P"))
+    return " ".join([executable] + [flag for attr, flag in flags if getattr(sys.flags, attr, False)])
 
 
 def _cli_output() -> None:
-    """Keep interpreter paths copyable even on legacy output pipes."""
+    """Keep interpreter and script paths copyable even on legacy output pipes."""
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure") and stream.encoding:
             try:
-                sys.executable.encode(stream.encoding)
+                (sys.executable + str(Path(__file__).resolve())).encode(stream.encoding)
             except UnicodeEncodeError:
                 stream.reconfigure(encoding="utf-8", errors="backslashreplace")
 
@@ -51,52 +61,71 @@ def _version() -> str:
 def main(argv: list[str] | None = None) -> None:
     python = python_command()
     title = "Nominal Sets " + _version()
-    lessons = f"""The example scripts come with the source archive or repository.
+    # In isolated or safe-path mode, -m cannot find the checkout in the
+    # working directory. Launch the catalogue by file without dropping flags.
+    by_path = sys.flags.isolated or getattr(sys.flags, "safe_path", False)
+    source = python + (" examples/__main__.py" if by_path else " -m examples")
+    command = f"{python} -m nominal_sets"
+    prompt = f"To build your own, start the same interpreter in your terminal.\n  {python}"
+    properties = f"{python} -m nominal_sets.properties --help"
+    if not __package__:
+        # A reader can open this file from the README and press Run in an editor.
+        script = Path(__file__).resolve()
+        command = f"{python} {_quote(str(script))}"
+        prompt = ("To experiment, open a terminal beside the source pyproject.toml and run\n"
+                  f"  {source} route --shell")
+        properties = f"{python} {_quote(str(script.with_name('properties') / '__main__.py'))} --help"
+    lessons = f"""The 20 interactive lessons come with the Nominal Sets source.
+Download the source archive (.tar.gz) on PyPI and extract it, or use a checkout.
 https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/README.md
-From the folder containing pyproject.toml, run
-  {python} -m examples --list
-Add --shell to explore a lesson at the Python prompt without extra packages.
-  {python} -m examples route --shell
-  {python} -m examples functions --shell
-  {python} -m examples loop --shell
-  {python} -m examples aliases --shell
+In the source folder containing both pyproject.toml and examples/, run
+  {source} --list
+For a lesson that waits at the Python prompt, choose one command below.
+  {source} route --shell
+  {source} functions --shell
+  {source} loop --shell
+  {source} aliases --shell
 For a short loop experiment using just the installed library, see
 https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/LOOP.md#try-it-with-just-the-library"""
     parser = argparse.ArgumentParser(
-        prog="python -m nominal_sets", allow_abbrev=False,
+        prog="python -m nominal_sets" if __package__ else command, allow_abbrev=False,
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=lessons,
         description=f"""{title}
 
-Try a round trip in this installation.
-  {python} -m nominal_sets --demo
+Print two journeys and exit.
+  {command} --demo
 
-To build your own, start the same interpreter in your terminal.
-  {python}
+{prompt}
 
 At the >>> prompt, enter these three lines, one at a time.
 from nominal_sets import Abs, Name
-start = Name("start")
-print(Abs(start, [start, "park", start]).instantiate("home"))
+stop = Name("start")
+print(Abs(stop, [stop, "park", stop]).instantiate("home"))
 
-Expect ['home', 'park', 'home']. Both uses of start change together.
+Expect ['home', 'park', 'home']. Both uses of stop change together.
 Try help(Abs) for more details. Type exit() to return to the terminal.
 
 The wheel contains the library and optional property tests.
 To see how to run the tests, use
-  {python} -m nominal_sets.properties --help""",
+  {properties}""",
     )
-    parser.add_argument("--version", action="version", version=title)
-    parser.add_argument("--demo", action="store_true", help="fill two stops and leave a button label alone")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--version", action="store_true", help="show the library version and exit")
+    mode.add_argument("--demo", action="store_true", help="fill two stops and leave a button label alone")
     args, remaining = parser.parse_known_args(argv)
     if remaining:
-        parser.error(f"""For a lesson in this installation, run {python} -m nominal_sets --demo.
+        unknown = " ".join(repr(arg) for arg in remaining)
+        parser.error(f"""The installed command did not recognise {unknown}.
+To print the demo and exit, run
+  {command} --demo
+For a recipe you can try with just the installed library, run
+  {command} --help
 
-{lessons}
-
-If you have only the wheel, use the example in
-  {python} -m nominal_sets --help""")
-    if args.demo:
+{lessons}""")
+    if args.version:
+        print(title)
+    elif args.demo:
         from nominal_sets import Abs, Name
 
         start = Name("start")
@@ -104,11 +133,19 @@ If you have only the wheel, use the example in
         print("Both stops use one name. The button just says 'start'.")
         for place in ("home", "work"):
             print(route.instantiate(place))
-        print(f"Try a smaller example with {python} -m nominal_sets --help")
+        print(f"For a smaller example, run\n  {command} --help")
     else:
         parser.print_help()
 
 
 if __name__ == "__main__":
+    if not __package__:
+        package = Path(__file__).resolve().parent
+        if not (package / "__init__.py").is_file():
+            raise SystemExit("To run this file, keep the complete nominal_sets package together.")
+        loaded = sys.modules.get("nominal_sets")
+        if loaded and Path(getattr(loaded, "__file__", "") or "").resolve() != package / "__init__.py":
+            raise SystemExit("Another copy of nominal_sets is loaded. Restart with a clean interpreter.")
+        sys.path.insert(0, str(package.parent))
     _cli_output()
     main()

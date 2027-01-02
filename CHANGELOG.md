@@ -1,5 +1,26 @@
 # Change log
 
+## 0.40.18
+
+* The [help command](README.md#try-it-in-python) checks the whole command before printing a version. The demo also runs when you open its Python file directly from the source tree.
+* [Lesson commands](examples/README.md#if-a-command-fails) keep the selected Python and its import settings. In isolated mode they use the catalogue by file path. Copied lessons explain which source files need to stay together.
+* The mathematical library, lesson calculations and dependencies are unchanged.
+
+## 0.40.17
+
+* [Installing and running the first program](README.md#install-for-your-own-code) now covers new and existing environments, upgrades and the exact command for each setup. The [PyPI description](PYPI.md) explains how to install the version on the page.
+* The installed command keeps `-I` for isolated installations. Lesson suggestions use the selected Python interpreter. Recovery instructions put commands on separate lines. [Copied lessons](examples/README.md#reuse-a-lesson-in-your-own-project) explain when the full source is needed.
+* The [π-calculus guide](docs/PI_FM.md) displays the residual as a pair under a binder. The mathematical library, dependencies and lesson calculations are unchanged.
+
+## 0.40.16
+
+* The [README](README.md) starts with a complete program and separates the installed demo, the source lessons and the handover. The [PyPI examples](PYPI.md) can be copied into separate files. Tests run the programs and compare their output with the printed answers.
+* [Testing an installation](README.md#test-the-package) now keeps the installed wheel in place when adding Hypothesis. The library, dependencies and lesson code are unchanged from 0.40.15.
+
+## 0.40.15
+
+* The [README](README.md) introduces names, binding and scope through a round trip. The [PyPI description](PYPI.md) explains how to get the source for all 20 interactive case studies. The library, examples and dependencies are unchanged from 0.40.14.
+
 ## 0.40.14
 
 * The installation examples now use the 0.40.14 wheel. This release identifies the updated maintainer tools. Library code, dependencies, tests, workflows and examples are unchanged from 0.40.13.

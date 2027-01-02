@@ -14,6 +14,7 @@ from io import StringIO
 import os
 from pathlib import Path
 import shlex
+import shutil
 import tempfile
 import subprocess
 import sys
@@ -24,11 +25,49 @@ from nominal_sets.properties.__main__ import main as properties
 from tests._checks import CommandCase, ROOT, capture
 
 
+CATALOGUE = ("examples/__main__.py" if sys.flags.isolated or getattr(sys.flags, "safe_path", False)
+             else "-m examples")
+
+
 class InstalledHelp(CommandCase):
+    def test_version_checks_all_arguments_before_exiting(self):
+        for extra in ("--demo", "route", "--unexpected"):
+            for flags in (["--version", extra], [extra, "--version"]):
+                with self.subTest(flags=flags):
+                    self.assert_usage_error(main, flags, extra)
+        _, output = capture(main, ["--version"])
+        self.assertEqual(output.strip(), "Nominal Sets " + _version())
+
+    def test_source_file_and_directory_launch_without_an_install(self):
+        folder = ROOT / "src/nominal_sets"
+        for entry in (folder, folder / "__main__.py"):
+            with self.subTest(entry=entry), tempfile.TemporaryDirectory() as elsewhere:
+                example = subprocess.run(
+                    [sys.executable, "-IBS", entry, "--demo"], cwd=elsewhere,
+                    capture_output=True, encoding="utf-8", timeout=30,
+                )
+                self.assertEqual(example.returncode, 0, example.stderr)
+                self.assert_contains(example.stdout, "['work', 'park', 'work']", "__main__.py", "--help")
+
+    def test_direct_commands_survive_a_non_ascii_source_path(self):
+        with tempfile.TemporaryDirectory() as folder:
+            project = Path(folder) / "β project"
+            shutil.copytree(ROOT / "src/nominal_sets", project / "src/nominal_sets",
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copyfile(ROOT / "VERSION", project / "VERSION")
+            for flag in ("--demo", "--help"):
+                with self.subTest(flag=flag):
+                    result = subprocess.run(
+                        [sys.executable, "-BS", "src/nominal_sets/__main__.py", flag], cwd=project,
+                        env={**os.environ, "PYTHONIOENCODING": "ascii", "PYTHONPATH": ""},
+                        capture_output=True, encoding="utf-8", timeout=30,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("β project", result.stdout)
+
     def test_an_earlier_startup_import_cannot_override_the_lesson(self):
         # A path check alone cannot replace an object already in sys.modules.
         # Reuse the source with its own path so a stale run still looks correct.
-        import shutil
 
         with tempfile.TemporaryDirectory() as folder:
             shutil.copytree(ROOT / "src/nominal_sets", Path(folder) / "nominal_sets",
@@ -54,12 +93,16 @@ class InstalledHelp(CommandCase):
         self.assert_contains(
             text, "Nominal Sets " + (ROOT / "VERSION").read_text("ascii").strip(),
             "-m nominal_sets --demo", "-m nominal_sets.properties --help", "pyproject.toml",
-            "-m examples --list", "-m examples route --shell", "-m examples functions --shell",
-            "-m examples loop --shell", "-m examples aliases --shell", "/blob/main/docs/README.md",
+            f"{CATALOGUE} --list", f"{CATALOGUE} route --shell", f"{CATALOGUE} functions --shell",
+            f"{CATALOGUE} loop --shell", f"{CATALOGUE} aliases --shell", "/blob/main/docs/README.md",
             "docs/LOOP.md#try-it-with-just-the-library",
         )
         code = text.split("one at a time.\n", 1)[1].split("\n\n", 1)[0]
-        _, result = capture(exec, code, {})
+        # This recipe also runs in the route lesson's populated shell.
+        marker = object()
+        namespace = {"start": marker}
+        _, result = capture(exec, code, namespace)
+        self.assertIs(namespace["start"], marker)
         self.assertEqual(result.strip(), "['home', 'park', 'home']")
 
     def test_non_ascii_interpreter_path_stays_copyable_on_a_legacy_pipe(self):
@@ -81,17 +124,43 @@ class InstalledHelp(CommandCase):
 
         _, text = capture(main, ["--demo"])
         lines = text.splitlines()
-        self.assertEqual([ast.literal_eval(value) for value in lines[1:-1]], [
+        self.assertEqual([ast.literal_eval(value) for value in lines[1:3]], [
             {"hops": ["home", "park", "home"], "button": "start"},
             {"hops": ["work", "park", "work"], "button": "start"},
         ])
-        self.assertIn(python_command() + " -m nominal_sets --help", lines[-1])
+        self.assertEqual(lines[-1].strip(), python_command() + " -m nominal_sets --help")
 
     def test_misplaced_catalogue_options_explain_both_entry_points(self):
         for args in (["--list"], ["examples", "--shell"], ["route"], ["--demo", "missing"]):
             with self.subTest(args=args):
-                self.assert_usage_error(main, args, "-m examples --list", "-m examples route --shell",
+                self.assert_usage_error(main, args, f"{CATALOGUE} --list", f"{CATALOGUE} route --shell",
                                         "-m nominal_sets --help", "pyproject.toml")
+
+    def test_recovery_commands_are_complete_lines_and_keep_isolation(self):
+        # An old checkout on PYTHONPATH must not displace an isolated installation.
+        # Current-directory imports are unavailable under -I and -P.
+        from types import SimpleNamespace
+
+        for flag in ("", "-I", "-E", "-s", "-P"):
+            with self.subTest(flag=flag), patch("nominal_sets.__main__.sys", wraps=sys) as runtime:
+                runtime.flags = SimpleNamespace(isolated=flag == "-I", safe_path=flag == "-P",
+                                                no_user_site=flag == "-s", ignore_environment=flag == "-E")
+                runtime.platform = sys.platform
+                runtime.executable = sys.executable
+                runtime.stdout, runtime.stderr = sys.stdout, sys.stderr
+                installed = (python_command(local=True) + " " + flag).rstrip()
+                catalogue = "examples/__main__.py" if flag in ("-I", "-P") else "-m examples"
+                err = StringIO()
+                with redirect_stderr(err), self.assertRaises(SystemExit):
+                    main(["--list"])
+                self.assertIn("'--list'", err.getvalue())
+                lines = [line.strip() for line in err.getvalue().splitlines()]
+                for flag in ("--demo", "--help"):
+                    self.assertIn(f"{installed} -m nominal_sets {flag}", lines)
+                self.assertIn(f"{installed} {catalogue} route --shell", lines)
+                self.assertIn("examples/", err.getvalue())
+                _, demo = capture(main, ["--demo"])
+                self.assertEqual(demo.splitlines()[-1].strip(), f"{installed} -m nominal_sets --help")
 
     def test_source_version_is_available_without_an_install(self):
         output = subprocess.check_output(
@@ -130,7 +199,7 @@ class InstalledHelp(CommandCase):
                                      ("win32", r"C:\a user's test\env\Scripts\python.exe")):
             with self.subTest(platform=platform), patch.object(sys, "executable", executable), \
                     patch.object(sys, "platform", platform):
-                command = python_command()
+                command = python_command(local=True)
                 if platform == "win32":
                     self.assertEqual(command, r"& 'C:\a user''s test\env\Scripts\python.exe'")
                 else:
@@ -142,4 +211,4 @@ class InstalledHelp(CommandCase):
                         redirect_stderr(err), self.assertRaises(SystemExit):
                     properties([])
                 for text in (out.getvalue(), err.getvalue()):
-                    self.assertIn(command + ' -m pip install "hypothesis>=6.100,<7"', text)
+                    self.assertIn(python_command() + ' -m pip install "hypothesis>=6.100,<7"', text)

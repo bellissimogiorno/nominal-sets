@@ -40,8 +40,9 @@ def guide_sessions(guide):
     sections = [text]
     # Readers can jump straight to these guides' major sections from a
     # link. Don't let an earlier import or a reused name mask missing setup.
-    if guide.name in {"CORE.md", "FUNCTIONS.md", "NO_LF.md", "PROGRAMS.md",
-                      "SYSTEM_F.md", "SLIGHTLY_INFINITE.md"}:
+    if guide == ROOT / "README.md" or guide.name in {
+        "CORE.md", "FUNCTIONS.md", "NO_LF.md", "PROGRAMS.md", "SYSTEM_F.md", "SLIGHTLY_INFINITE.md",
+    }:
         sections = re.split(r"(?m)(?=^## )", text)
     line = 0
     for section in sections:
@@ -76,6 +77,9 @@ class ReleaseVersion(unittest.TestCase):
             prose = (ROOT / guide).read_text(encoding="utf-8")
             wheels = re.findall(r"nominal_sets-([^-]+)-py3-none-any[.]whl", prose)
             self.assertEqual(set(wheels), {expected}, guide)
+        for page in ("README.md", "PYPI.md"):
+            prose = (ROOT / page).read_text(encoding="utf-8")
+            self.assertEqual(re.findall(r"nominal-sets==([0-9.]+)", prose), [expected], page)
 
 
 class ReaderExercises(unittest.TestCase):
@@ -94,31 +98,51 @@ class ReaderExercises(unittest.TestCase):
                 self.assertIsNotNone(codeop.compile_command(source),
                                      f"{guide.name} line {i + 1} needs a closing ... prompt")
 
-    def test_delivery_program_can_be_copied_verbatim(self):
-        import json
+    @staticmethod
+    def run_program(source, filename):
         import subprocess
         import sys
         import tempfile
 
-        guide = (ROOT / "README.md").read_text(encoding="utf-8")
-        source = guide.split("### Prepare a delivery for export", 1)[1].split("```python\n", 1)[1].split("```", 1)[0]
         with tempfile.TemporaryDirectory() as tmp:
-            script = Path(tmp) / "delivery.py"
+            script = Path(tmp) / filename
             script.write_text(source, encoding="utf-8")
-            # Use the very same package under test, independent of the cwd.
+            # Use the package under test, even in a checkout with no installed wheel.
             py = [sys.executable, "-I", "-c",
                   "import runpy,sys; sys.path.insert(0, sys.argv[1]); runpy.run_path(sys.argv[2])",
                   str(Path(nominal_sets.__file__).resolve().parents[1]), str(script)]
-            result = subprocess.run(py, cwd=tmp, capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            check, payload = result.stdout.splitlines()
-            self.assertEqual(check, "True")
-            self.assertEqual(json.loads(payload), {"from": "York", "to": "Leeds", "returns": "York"})
-            script.write_text(source.replace('{customer: "Leeds"}', '{}'), encoding="utf-8")
-            failed = subprocess.run(py, cwd=tmp, capture_output=True, text=True)
-            self.assertNotEqual(failed.returncode, 0)
-            self.assertIn("A delivery address is missing", failed.stderr)
-            self.assertNotIn("{", failed.stdout)
+            return subprocess.run(py, cwd=tmp, capture_output=True, text=True, timeout=30)
+
+    def test_landing_page_programs_copy_into_fresh_files(self):
+        # A preceding example must never supply a missing import or name.
+        for page, filenames in (("README.md", ("trip.py", "delivery.py")),
+                                ("PYPI.md", ("trip.py", "keep.py"))):
+            guide = (ROOT / page).read_text(encoding="utf-8")
+            programs = guide.split("```python\n")[1:]
+            self.assertEqual(len(programs), len(filenames), page)
+            for block, filename in zip(programs, filenames):
+                with self.subTest(page=page, filename=filename):
+                    source, prose = block.split("```", 1)
+                    expected = prose.split("```text\n", 1)[1].split("```", 1)[0]
+                    result = self.run_program(source, filename)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout, expected)
+                    self.assertTrue(expected.strip())
+
+    def test_delivery_program_can_be_copied_verbatim(self):
+        import json
+
+        guide = (ROOT / "README.md").read_text(encoding="utf-8")
+        source = guide.split("### Prepare a delivery for export", 1)[1].split("```python\n", 1)[1].split("```", 1)[0]
+        result = self.run_program(source, "delivery.py")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        check, payload = result.stdout.splitlines()
+        self.assertEqual(check, "True")
+        self.assertEqual(json.loads(payload), {"from": "York", "to": "Leeds", "returns": "York"})
+        failed = self.run_program(source.replace('{customer: "Leeds"}', '{}'), "delivery.py")
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("A delivery address is missing", failed.stderr)
+        self.assertNotIn("{", failed.stdout)
 
 
 SOURCE_URL = "https://github.com/bellissimogiorno/nominal-sets/blob/main/"
@@ -148,7 +172,7 @@ class GuideLinks(unittest.TestCase):
         # Check inline links, including links in the PyPI description that
         # need an absolute URL because they appear outside the repository.
         for guide in GUIDES:
-            prose = re.sub(r"```.*?```|`[^`]*`|\$[^$]*\$", "",
+            prose = re.sub(r"```.*?```|`[^`]*`", "",
                            guide.read_text(encoding="utf-8"), flags=re.S)
             for url in re.findall(r"\]\(([^)]+)\)", prose):
                 if url.startswith(SOURCE_URL):

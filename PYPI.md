@@ -1,77 +1,144 @@
-# Nominal Sets
+# Nominal Sets for Python
 
-Nominal Sets is a Python port of Murdoch J. Gabbay’s [Nominal Haskell](https://github.com/bellissimogiorno/nominal) package.
+Nominal Sets is a library for working with **names, binding, substitution and scope**. This Python port of Murdoch J. Gabbay’s [Nominal Haskell](https://github.com/bellissimogiorno/nominal) package extends nominal techniques to Python data structures, syntax trees and [functions with explicit captures](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/FUNCTIONS.md).
 
-Two variables spelled `x` can refer to different things. Nominal Sets gives each one its own identity. Use it to bind parameters and substitute values in ordinary lists, tuples, string-keyed dictionaries and frozen dataclasses. Python closures can participate too, with explicit captures.
+A journey starts and ends at the same stop. A button says `"start"`. **How do you change both stops and leave the button alone?** Give the stops one shared marker. Two people can use the label `"start"` in independently built templates without accidentally connecting them.
 
-Nominal Sets was vibe-coded with OpenAI Codex following prompts by Murdoch J. Gabbay.
+## Install and run the demo
 
-## Install
+Use Python 3.10 or later with `pip`. The library has no third-party runtime dependencies. Run **one** of the following blocks in a terminal. If you see `>>>`, type `exit()` first.
 
-Use Python 3.10 or newer. The library has no third-party runtime dependencies.
+**Already using an activated virtual environment?** Use its Python. If you already have Nominal Sets, pip may keep that version. To update it, add `--upgrade` after `install` in the first command.
 
 ```sh
 python -m pip install nominal-sets
 python -m nominal_sets --demo
 ```
 
-The demo prints two journeys. Both stops change from `home` to `work`. The button keeps its label, `start`.
+**Starting from scratch?** Open a terminal in a new, empty folder. Choose the block for your system. These commands create and use a virtual environment called `.venv` without needing to activate it.
 
-Use the same Python for installation and for the examples. The distribution name has a hyphen. The Python import has an underscore. If your Python command is `python3` or `py -3`, use it in place of `python` throughout.
+**macOS or Linux**
 
-Check your version with `python -m nominal_sets --version` or run `python -m nominal_sets` for help. The demo runs with the installed library alone. The 20 interactive lessons come with the source archive or repository.
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install nominal-sets
+.venv/bin/python -m nominal_sets --demo
+```
 
-Start the same interpreter by typing `python`. At its `>>>` prompt type the code after each prompt below. The other lines show the answers. Type `exit()` when you want the terminal again.
+**Windows PowerShell**
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install nominal-sets
+.\.venv\Scripts\python.exe -m nominal_sets --demo
+```
+
+Look for these two results. The demo then exits.
+
+```text
+{'hops': ['home', 'park', 'home'], 'button': 'start'}
+{'hops': ['work', 'park', 'work'], 'button': 'start'}
+```
+
+The distribution is `nominal-sets`. Python imports `nominal_sets`. Replace `--demo` with `--version` to see which version you installed. Omit `--demo` for help.
+
+**Following an archived release?** To install the version described on this page, use `"nominal-sets==0.40.18"` in place of `nominal-sets` in the install command in a new environment. A plain install in a new environment selects the latest compatible release.
 
 ## Fill in a template
 
-Build a route that starts and ends at the same place. `Name` marks a place to fill in. `Abs` binds that name throughout the route. Supply an argument with `instantiate`.
+Save the code below as `trip.py` in the folder where you ran the demo, outside `.venv`. Both programs on this page use only the installed library. Run each file with the same Python that ran the demo.
 
-```pycon
->>> from nominal_sets import Abs, Name, support
->>> start = Name("start")
->>> route = Abs(start, {"hops": [start, "park", start], "button": "start"})
->>> route.instantiate("home")
-{'hops': ['home', 'park', 'home'], 'button': 'start'}
->>> start == Name("start")
-False
+| Your setup | First program | Second program |
+|---|---|---|
+| Activated environment | `python trip.py` | `python keep.py` |
+| macOS or Linux with `.venv` | `.venv/bin/python trip.py` | `.venv/bin/python keep.py` |
+| Windows PowerShell with `.venv` | `.\.venv\Scripts\python.exe trip.py` | `.\.venv\Scripts\python.exe keep.py` |
 
+```python
+from nominal_sets import Abs, Name
+
+start = Name("start")
+route = Abs(start, {"hops": [start, "park", start], "button": "start"})
+print(route.instantiate("home"))
+print(route.instantiate("school"))
+print(start == Name("start"))
 ```
 
-Each call to `Name` creates a fresh identity. Reuse `start` wherever you mean the same parameter. Try changing `"home"` to `"school"` in the call. Both ends of the route change. The button label stays the same because `"start"` is plain text. For two independent addresses with the same label, try [the delivery example](https://github.com/bellissimogiorno/nominal-sets/blob/main/README.md#prepare-a-delivery-for-export).
+Expected output
+
+```text
+{'hops': ['home', 'park', 'home'], 'button': 'start'}
+{'hops': ['school', 'park', 'school'], 'button': 'start'}
+False
+```
+
+`Abs` binds both uses of `start` to one parameter. Each call to `instantiate` supplies a value and leaves the template ready for another trip. The button label stays the same because it is ordinary text. The final comparison gives `False` because each call to `Name` creates a fresh identity. See how to use two markers with the same label for [independent delivery addresses](https://github.com/bellissimogiorno/nominal-sets/blob/main/README.md#prepare-a-delivery-for-export).
 
 ## Keep a variable free
 
-A two-parameter template takes inputs in turn and always returns the first. What if we give it `y` first, when the inner parameter is also `y`?
+Read `Abs(x, Abs(y, x))` from the outside in. The outer `Abs` takes the first input, `x`. The inner `Abs` takes the second, `y`. The final `x` says to return the first input. What happens when that input is the very same `y` that the inner template binds?
 
-```pycon
->>> from nominal_sets import Abs, Name, support
->>> x, y, z = Name("x"), Name("y"), Name("z")
->>> keep_first = Abs(x, Abs(y, x))
->>> result = keep_first.instantiate(y)
->>> result.instantiate("second") is y
-True
->>> result == Abs(z, y)
-True
->>> support(result) == {y}
-True
+Save this as `keep.py` next to `trip.py` and run the second command in your row above.
 
+```python
+from nominal_sets import Abs, Name, support
+
+x, y, z = Name("x"), Name("y"), Name("z")
+keep_first = Abs(x, Abs(y, x))
+result = keep_first.instantiate(y)
+print(result.instantiate("second") is y)
+print(result == Abs(z, y))
+print(support(result) == {y})
+print(Abs(y, y).instantiate("second"))
 ```
 
-The second parameter can safely be called `z`. The original `y` stays **free**, so the result still depends on that outside name. In lambda calculus this step is written `(λx.λy.x) y → λz.y`.
+Expected output
 
-## Explore the package
+```text
+True
+True
+True
+second
+```
 
-* `Abs` binds a single name. A Python callback can fill one parameter while a later call to `instantiate` fills another. `Nom` keeps a group of names private.
-* `support` finds free names and `free_counts` counts their occurrences. Use `closure` to make the captures of a function explicit before substituting into them.
-* `alpha_eq` checks equality up to bound renaming. `unify` searches for a consistent renaming of free names.
-* [Which 2 stops the loop?](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/LOOP.md) A function used to return 2 whatever you gave it. How can a change of variable names make a loop double once more? Run `python -m examples loop --shell` in the unpacked source folder to catch the mistake, then repair it. ONNX is optional.
-* [Who manages whom?](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/ALIASES.md) On a two-person test table, a SQL rewrite can swap the output values and still give the expected rows. Try all sixteen ways of reconnecting four references with `python -m examples aliases --shell` in the unpacked source folder.
-* The source distribution includes twenty runnable scripts and step-by-step guides for System F, [No’s dependent types and linear proofs](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/NO_LF.md), Idealised EUTxO, [six applications from *Slightly Infinite Sets*](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINITE.md), nominal automata, the π-calculus, logic and more. From the unpacked source folder, `python -m examples --list` shows the choices. Try `python -m examples functions --shell` to change the value a Python closure remembers. Each lesson leaves its objects ready for you in Python when you add `--shell`. See the [examples guide](https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md).
+The first check shows that we got the original `Name` object back. The next two explain why. For `Abs`, `==` allows a consistent change of bound name. We can call the remaining parameter `z`. The check with `support` confirms that `y` stays **free**, meaning it still refers outside the template. This is the lambda calculus step `(λx.λy.x) y → λz.y`.
 
-See the [core tutorial](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md) for bindings and the [function guide](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/FUNCTIONS.md) for Python lambdas.
+Simply replacing `x` in the inner template `Abs(y, x)` with `y` would give `Abs(y, y)`. The inner parameter would take over that occurrence of `y`. This mistake is called **capture**. The last line shows its consequence. We get the second input back.
 
-For a quick reference at the Python prompt, try `help(Abs.instantiate)`. To test properties of Python closures with generated inputs, return to the terminal and run the following commands. The last command should finish with `OK`.
+## Try the 20 interactive lessons
+
+The wheel includes the demo and optional property tests. The lessons and guides come with the **source**. On PyPI, choose **Download files** for the version you want and download the source distribution (`.tar.gz`). Extract it, or use a [GitHub checkout](https://github.com/bellissimogiorno/nominal-sets).
+
+Open a terminal in the extracted folder containing **both** `pyproject.toml` and `examples/`. These commands use the source in that folder. No installation is needed. On Windows, use `py -3` in place of `python3`.
+
+```sh
+python3 -m examples --list
+python3 -m examples route --shell
+```
+
+If Python cannot find `examples` in that folder, run `python3 -I examples/__main__.py route --shell` (Windows PowerShell uses `py -3 -I examples/__main__.py route --shell`). This runs the source directly, even in isolated mode.
+
+At `>>>` type `route.instantiate("work")`. Look for `['work', 'park', 'work']`. Type `exit()` before running another terminal command. For another lesson, replace `route` in the second command with its name.
+
+1. **`aliases`** — [Who manages whom?](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/ALIASES.md) A SQL rewrite can swap the employee and manager columns yet return the same rows when two people manage each other. Which of sixteen rewrites preserves all four references?
+2. **`loop`** — [Which 2 stops the loop?](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/LOOP.md) How can a rename make a loop double a value once more? Try it with Python alone. ONNX is optional.
+3. **`functions`** — [Change a value remembered by a function](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/FUNCTIONS.md). With `closure(code, *captures)` you supply the captured values as leading arguments to `code`. Python functions can hide dependencies that the library cannot infer.
+
+[Browse all twenty exercises](https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#choose-a-script), including automata, communicating processes, System F, [dependent types and linear proofs](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/NO_LF.md), Idealised EUTxO and [six applications from *Slightly Infinite Sets*](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINITE.md). Compare [the route script](https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/route.py) with [the implementation of Abs](https://github.com/bellissimogiorno/nominal-sets/blob/main/src/nominal_sets/_core.py).
+
+## Explore the library
+
+The [core tutorial](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md) covers lists, tuples, string-keyed dictionaries and [plain frozen dataclasses](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md#data-model-and-limits).
+
+1. `Abs` binds one name. `Nom` keeps a group of names private. A [Python callback](https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/FUNCTIONS.md#can-a-function-itself-fill-a-slot) can itself fill a slot.
+2. For these data structures, `support` finds free names and `free_counts` counts their occurrences.
+3. `alpha_eq` compares structures up to consistent renaming of bound names. `unify` also allows free names to change and looks for a single permutation that makes the structures alpha-equivalent.
+
+For help, return to the demo folder. Run just the interpreter from your row of the table. At `>>>` type `from nominal_sets import Abs`, then `help(Abs.instantiate)`. If the help opens in a pager, press `q` to get back to `>>>`. Type `exit()` to return to the terminal.
+
+## Optional property tests
+
+Return to the folder where you ran the installed demo. Use that same interpreter for all four commands. If you created `.venv` above, replace `python` with `.venv/bin/python` or `.\.venv\Scripts\python.exe`. The test extra installs Hypothesis to generate inputs. If you are testing a specific wheel, use `python -m pip install "hypothesis>=6.100,<7"` for the first command to keep that wheel in place. The two test runs should each end with `OK`.
 
 ```sh
 python -m pip install "nominal-sets[test]"
@@ -80,6 +147,6 @@ python -m nominal_sets.properties functions.ClosureScopes -v
 python -m nominal_sets.properties functions.FunctionArguments -v
 ```
 
-Find all twenty [guided experiments](https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md#choose-a-script) in the source repository. Each experiment links to its implementation and original sources. To see how this works, compare [the route script](https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/route.py) with [the code for `Abs`](https://github.com/bellissimogiorno/nominal-sets/blob/main/src/nominal_sets/_core.py).
-
 For the mathematics of support and abstraction see Gabbay’s [*Foundations of nominal techniques*](https://doi.org/10.2178/bsl/1305810911) ([author’s PDF](https://gabbay.org.uk/papers/fountl.pdf)), §§2.4 and 3.
+
+Nominal Sets was vibe-coded with OpenAI Codex following prompts by Murdoch J. Gabbay.

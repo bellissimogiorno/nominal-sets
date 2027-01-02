@@ -706,7 +706,7 @@ Type `exit()` to return to the terminal. Try `python -m examples functions --she
 
 **Using a handover ZIP?** Copy `repository/` outside the extracted handover and open a terminal in the copy before continuing. Keep your programs there. Adding a script such as `delivery.py` to the original folder will prevent the handover from passing its file checks.
 
-This step lets you import `nominal_sets` from your own code. Run the commands beside `pyproject.toml`. These commands create a virtual environment and install the library from this source tree. The install may download build tools. Keep the final dot, which tells pip to use the current folder.
+This step lets you import `nominal_sets` from your own code. Run the commands beside `pyproject.toml`. These commands create a virtual environment and install the library from this source tree. Use a fresh folder for the environment. If `.venv` already exists, choose a different name and use it throughout. The install may download build tools. Keep the final dot, which tells pip to use the current folder.
 
 **macOS or Linux**
 
@@ -763,7 +763,9 @@ Type `exit()` to return to the terminal. Try `pi.py` and then `pi_fm.py` for two
 
 ## Reuse a lesson in your own project
 
-With [the library installed](#install-for-your-own-programs), copy [route.py](route.py) into your project folder. Open the Python interpreter that has Nominal Sets installed, starting in that folder. If you used the handover’s installation commands, leave off `-I` for this step so that Python can find the local `route.py`. Import the function that builds the journey.
+**Want a program to run as a file?** Use [`trip.py` and its run command](../README.md#run-the-first-program). To run a lesson, keep the entire source tree. Beside `pyproject.toml` run `python examples/route.py` or `python -m examples route --shell`. Copying only `examples/` leaves out the version file, library and SQL checker.
+
+**Want to import the builder into your own code?** With [the library installed](#install-for-your-own-programs), copy [route.py](route.py) into your project folder outside the handover. Open the Python interpreter that has Nominal Sets installed, starting in that folder. If you used the handover’s installation commands, leave off `-I` for this step so that Python can find the local `route.py`. Import the function that builds the journey.
 
 ```python
 from route import make_route
@@ -773,13 +775,15 @@ print(journey.instantiate("library"))
 
 You should see `{'hops': ['library', 'park', 'library'], 'button': 'start'}`. The import itself prints nothing. To watch the whole demonstration in the same session, type `import route` and then `objects = route.main()`.
 
-You can import 16 lessons this way. Keep the checkout for `shifts.py`, `rotation.py` and `checkpoints.py`, which share a name checker, and for `aliases.py`, which uses Binding Check. To launch any lesson as a script or use `--shell`, keep the [runner](__main__.py) and the rest of the checkout together.
+You can import 16 lessons this way. Keep the checkout for `shifts.py`, `rotation.py` and `checkpoints.py`, which share a name checker, and for `aliases.py`, which uses Binding Check.
 
 ## If a command fails
 
 * **NameError** at the Python prompt — double-check which lesson ran. If you see `route.py` and wanted `pi.py`, type `exit()` and run `python -m examples pi --shell`. A new run also restores any variables you reassigned.
 * **The same label gave a different result** — reuse the existing variable. Every call to `Name("x")` creates a distinct identity.
-* **Cannot open file** or **No module named examples** — check that you are one level above `examples/`. Use `ls` on macOS or Linux, or `Get-ChildItem` in PowerShell.
+* **Cannot open file** or **No module named examples** — the wheel provides `python -m nominal_sets --demo`. For the lessons, [get the source](../README.md#get-started) and run `python -m examples --list` in the folder containing both `pyproject.toml` and `examples/`. Check with `ls` on macOS or Linux, or `Get-ChildItem` in PowerShell. For isolated Python, `-P` or `PYTHONSAFEPATH`, run `python -I examples/__main__.py --list` and then `python -I examples/__main__.py route --shell` from the same folder. In the handover, use `python3 try_it.py --list` beside `START-HERE.txt` instead.
+* **A copied lesson asks for the full source tree** — [import its builder](#reuse-a-lesson-in-your-own-project) or run the original lesson in the full source tree.
+* **Partially initialised module**, **partially initialized module** or **cannot import name** — make sure your own script or project folder does not replace the package. Rename any local `nominal_sets.py` you wrote, restart Python and check `import nominal_sets; print(nominal_sets.__file__)`.
 * **No module named nominal_sets** — use the `--shell` command above to experiment without installing. For your own scripts, [install into the interpreter you are using](#install-for-your-own-programs).
 * **SyntaxError** at `python -m` or `pip install` — if you see `>>>`, you are inside Python. Type `exit()` and run the command in your terminal.
 * **UnicodeEncodeError** — keep `-X utf8` before the script path. If you set `PYTHONIOENCODING`, use `utf-8` for that setting too.

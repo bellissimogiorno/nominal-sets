@@ -26,7 +26,11 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SLIGHTLY_INFINIT
 if __name__ == "__main__":
     from pathlib import Path
     from runpy import run_path
-    runner = run_path(str(Path(__file__).resolve().with_name("__main__.py")))
+    launcher = Path(__file__).resolve().with_name("__main__.py")
+    if launcher.parent.name != "examples" or not launcher.is_file():
+        raise SystemExit("Run this lesson in the full Nominal Sets source tree. "
+                         "Keep the complete examples/ folder beside pyproject.toml, VERSION, src/ and optional/.")
+    runner = run_path(str(launcher))
     raise SystemExit(runner["run_script"](__file__))
 
 from collections.abc import Iterable, KeysView, Set

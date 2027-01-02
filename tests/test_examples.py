@@ -20,7 +20,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from unittest.mock import patch
 
 import nominal_sets
 from tests._checks import CommandCase, EXAMPLES, ROOT, capture, lesson_section
@@ -100,16 +99,37 @@ class ExampleScripts(CommandCase):
     def test_import_a_copied_lesson_with_only_the_library(self):
         # A learner may want one builder in a notebook without our launcher.
         shared = {"shifts", "rotation", "checkpoints", "aliases"}
-        with patch.dict(sys.modules, examples=None, optional=None):
+        # Restoring sys.modules after importing a lesson leaves stale classes
+        # on its parent package. Give each copied module its own interpreter.
+        library = str(Path(nominal_sets.__file__).resolve().parents[1])
+        program = (
+            "import importlib, sys\n"
+            "sys.path[:0] = sys.argv[1:3]\n"
+            "lesson = importlib.import_module(sys.argv[3])\n"
+            "print('Imported')\n"
+            "lesson.main()\n"
+        )
+        for script in SCRIPTS:
+            if script.stem in shared:
+                continue
+            with self.subTest(lesson=script.stem), tempfile.TemporaryDirectory() as folder:
+                shutil.copy(script, folder)
+                result = subprocess.run(
+                    [sys.executable, "-ISB", "-X", "utf8", "-c", program, folder, library, script.stem],
+                    cwd=folder, capture_output=True, encoding="utf-8", timeout=30,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                first, _, demonstration = result.stdout.partition("\n")
+                self.assertEqual(first, "Imported")
+                self.assertTrue(demonstration.strip())
+
+    def test_copied_files_explain_how_to_run_a_lesson(self):
+        with tempfile.TemporaryDirectory() as folder:
             for script in SCRIPTS:
-                if script.stem in shared:
-                    continue
-                with self.subTest(lesson=script.stem), tempfile.TemporaryDirectory() as folder:
+                with self.subTest(lesson=script.name):
                     copy = shutil.copy(script, folder)
-                    lesson, output = capture(runpy.run_path, copy)
-                    self.assertEqual(output, "")
-                    _, demonstration = capture(lesson["main"])
-                    self.assertTrue(demonstration.strip())
+                    with self.assertRaisesRegex(SystemExit, "full Nominal Sets source tree.*examples/ folder.*VERSION.*src/.*optional/"):
+                        runpy.run_path(copy, run_name="__main__")
 
     def test_private_reply_forwards_the_actual_message(self):
         from examples import pi
@@ -243,7 +263,7 @@ class SourceRunner(CommandCase):
         result = subprocess.run(
             [sys.executable, "-S", *args], cwd=cwd, capture_output=True, input=commands,
             encoding="utf-8", env={**os.environ, "PYTHONPATH": pythonpath, "PYTHONSAFEPATH": "",
-                                    "PYTHONIOENCODING": "ascii"},
+                                    "PYTHONNOUSERSITE": "", "PYTHONIOENCODING": "ascii"},
         )
         self.assertEqual(result.returncode, status, result.stderr)
         self.assertEqual(result.stderr.count("Traceback"), len(errors), result.stderr)
@@ -273,7 +293,11 @@ class SourceRunner(CommandCase):
         self.assertIn("-m examples functions", listing.stdout)
         from examples.__main__ import lesson_name
 
-        rows = [line.split(maxsplit=2) for line in listing.stdout.splitlines()[1:]]
+        header, command, *lines = listing.stdout.splitlines()
+        self.assertIn("Choose by name or number", header)
+        self.assertTrue(command.startswith("  "))
+        self.assertTrue(command.endswith(" functions --shell"))
+        rows = [line.split(maxsplit=2) for line in lines]
         names = [row[0] for row in rows]
         for i, (name, number, description) in enumerate(rows, 1):
             self.assertEqual(number, str(i))
@@ -484,6 +508,35 @@ class SourceRunner(CommandCase):
                 self.assert_contains(result.stdout, f"/{path.name}", "main() to follow along",
                                      f"examples/{path.name} --shell")
 
+    def test_follow_up_uses_the_interpreter_that_ran_the_lesson(self):
+        from nominal_sets.__main__ import python_command
+
+        python = python_command(local=True)
+        for command, suffix in ((("examples/route.py",), "examples/route.py --shell"),
+                                (("-m", "examples"), "-m examples --shell")):
+            with self.subTest(command=command):
+                output = self.launch(*command).stdout
+                self.assertIn(f"{python} {suffix}", [line.strip() for line in output.splitlines()])
+        typo = self.run_source("systemf", "--shell", status=2)
+        choices = [line.strip() for line in typo.stderr.splitlines()]
+        self.assertIn(f"{python} -m examples system_f --shell", choices)
+        self.assertIn(f"{python} -m examples --list", choices)
+
+    def test_direct_help_and_isolated_catalogue_offer_copyable_commands(self):
+        from nominal_sets.__main__ import python_command
+
+        python = python_command(local=True)
+        for flags, command in (([], " -m examples"), (["-s"], " -s -m examples"),
+                               (["-I"], " -I examples/__main__.py")):
+            with self.subTest(flags=flags):
+                catalogue = python + command
+                help_text = self.launch(*flags, "examples/route.py", "--help").stdout
+                self.assertEqual(help_text.splitlines()[-1].strip(), catalogue + " --list")
+                listing = self.launch(*flags, "examples/__main__.py", "--list").stdout
+                self.assertEqual(listing.splitlines()[1].strip(), catalogue + " functions --shell")
+                sql = self.launch(*flags, "examples/aliases.py").stdout
+                self.assertIn(catalogue + " loop --shell", [line.strip() for line in sql.splitlines()])
+
     def test_shared_lesson_code_is_available_from_outside_the_checkout(self):
         with tempfile.TemporaryDirectory() as folder:
             for entry in ((EXAMPLES / "shifts.py",), (EXAMPLES / "__main__.py", "shifts")):
@@ -500,7 +553,7 @@ class SourceRunner(CommandCase):
                 with self.subTest(args=args):
                     run = self.launch("-I", EXAMPLES / "__main__.py", *args, cwd=folder)
                     self.assertIn("beside pyproject.toml", run.stdout)
-                    self.assertLess(run.stdout.index(str(ROOT)), run.stdout.index("-m examples"))
+                    self.assertLess(run.stdout.index(str(ROOT)), run.stdout.index("-I examples/__main__.py"))
 
     def test_loop_number_and_title_open_the_lesson_named_in_the_sql_ending(self):
         for label in ("19", "lesson 19", "Which 2 stops the loop?", "loop.py"):

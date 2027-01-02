@@ -10,11 +10,24 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md
 import argparse
 from importlib import import_module
 from pathlib import Path
+import shlex
 import sys
 
 
 HERE = Path(__file__).resolve().parent
-PYTHON = "py -3" if sys.platform == "win32" else "python3"
+# A reader can use an unactivated virtual environment. Keep its interpreter
+# in follow-up commands, even before a library has been selected.
+PYTHON = ("& '" + sys.executable.replace("'", "''") + "'" if sys.platform == "win32"
+          else shlex.quote(sys.executable))
+if sys.flags.isolated:
+    PYTHON += " -I"
+else:
+    for attribute, flag in (("ignore_environment", "-E"), ("no_user_site", "-s"), ("safe_path", "-P")):
+        if getattr(sys.flags, attribute, False):
+            PYTHON += " " + flag
+# An isolated interpreter cannot import examples from the current directory.
+BY_PATH = sys.flags.isolated or getattr(sys.flags, "safe_path", False)
+CATALOGUE = PYTHON + (" examples/__main__.py" if BY_PATH else " -m examples")
 DEMOS = {
     "route": "Start here. Change two stops. Keep the button label.",
     "functions": "Change a value remembered by a Python function.",
@@ -92,8 +105,9 @@ def _parser(**options):
     if sys.version_info < (3, 10):
         raise SystemExit("Use Python 3.10 or newer.")
     # Redirected output may otherwise lose the arrows and Greek letters.
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(allow_abbrev=False, **options)
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--shell", action="store_true", help="stay in Python with this lesson's values")
@@ -123,8 +137,8 @@ def _run_lesson(name, *, interactive, directory, program=None):
             print("Use a terminal beside START-HERE.txt.")
         else:
             print("Use a terminal beside pyproject.toml.")
-        command = program or f"{PYTHON} -m examples"
-        print(f"Run in your terminal    {command} {key} --shell")
+        command = program or CATALOGUE
+        print(f"Run in your terminal\n  {command} {key} --shell")
     if interactive:
         print(f"More things to try in {directory}/README.md under {name}.")
         shell(lesson, objects)
@@ -134,7 +148,7 @@ def _run_lesson(name, *, interactive, directory, program=None):
         print(f"{PYTHON} examples/{name}.py --shell")
     else:
         command = program if name == "route" else f"{program} {name}"
-        print(f"\nTry it yourself with {command} --shell")
+        print(f"\nTry it yourself\n  {command} --shell")
 
 
 def _check_loaded_package(expected, filename, package="nominal_sets"):
@@ -188,10 +202,10 @@ def run_script(filename):
     # A shortcut may have the name of a different lesson.
     name = Path(filename).resolve().stem
     parser, _ = _parser(
-        description=DEMOS.get(name),
-        epilog=f"Open examples/{name}.py at main() and follow the steps. "
-               "From the folder containing pyproject.toml, "
-               "run python -m examples --list for the full catalogue.",
+        description=DEMOS.get(name), formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=f"Open examples/{name}.py at main() and follow the steps.\n"
+               f"For the full catalogue, open a terminal beside pyproject.toml in\n  {HERE.parent}\n"
+               f"Then run\n  {CATALOGUE} --list",
     )
     args = parser.parse_args()
     # A direct launch can test a matching installation. An older wheel may
@@ -233,20 +247,22 @@ def run_script(filename):
 
 def main():
     """Run the catalogue using the checkout beside these examples."""
-    program = f"{PYTHON} -m examples"
+    program = CATALOGUE
     parser, action = _parser(
         prog=program, formatter_class=argparse.RawDescriptionHelpFormatter,
         description="Run a lesson offline, without installing anything.\n"
                     "Start with examples/route.py. Open it at main() as you read.",
-        epilog=f"""Try these commands, one at a time.
-  {program}                    Fill in two stops in a dictionary.
-  {program} --shell            Try your own stops at a Python prompt.
-  {program} --list             See what each lesson teaches.
-  {program} functions --shell  Experiment with a real Python closure.
-  {program} loop --shell       Which 2 stops the loop? No ONNX needed.
-  {program} aliases --shell    Did a SQL edit swap two people?
+        epilog=f"""Watch the round trip, try your own stops or list the lessons.
+  {program}
+  {program} --shell
+  {program} --list
 
-Choose a lesson by name or number with {program} NAME --shell
+Choose one lesson. Type exit() at the Python prompt before starting another.
+  {program} functions --shell
+  {program} loop --shell
+  {program} aliases --shell
+
+Replace the lesson name with a name or number below.
 {catalogue()}""",
     )
     parser.add_argument("lesson", nargs="?", help="name or number from --list (default: route)")
@@ -256,7 +272,7 @@ Choose a lesson by name or number with {program} NAME --shell
         print(f"For the paths and commands below, open a terminal beside pyproject.toml in\n  {HERE.parent}")
     args = parser.parse_args()
     if args.lesson is not None and (args.list or args.all):
-        parser.error(f"Choose a single lesson with {program} functions or {program} functions --shell.")
+        parser.error(f"Use --list or --all on its own. For a single lesson, try\n  {program} functions --shell")
     names = choose_lessons(parser, args)
     if names:
         _check_examples(__file__, names)
@@ -268,7 +284,7 @@ def choose_lessons(parser, args):
     """Handle listings and typos before either launcher needs a library or cache."""
     program = parser.prog
     if args.list:
-        print(f"Choose by name or number. Try {program} functions --shell (lesson 2).")
+        print(f"Choose by name or number. To try lesson 2, run\n  {program} functions --shell")
         print(catalogue())
         return ()
 
@@ -278,8 +294,8 @@ def choose_lessons(parser, args):
 
         match = get_close_matches(name, DEMOS, n=1, cutoff=0.5)
         option = " --shell" if args.shell else ""
-        hint = f" Try {program} {match[0]}{option}." if match else ""
-        parser.error(f"Unknown lesson {args.lesson!r}.{hint} Run {program} --list to see the choices.")
+        hint = f" Did you mean {match[0]}?\n  {program} {match[0]}{option}\n" if match else "\n"
+        parser.error(f"Unknown lesson {args.lesson!r}.{hint}To see the choices, run\n  {program} --list")
     return tuple(DEMOS) if args.all else (name,)
 
 
@@ -288,7 +304,7 @@ def run_lessons(names, *, interactive, directory, program):
     for name in names:
         _run_lesson(name, interactive=interactive, directory=directory, program=program)
     if not interactive:
-        print(f"Choose another lesson with {program} --list. Walkthroughs in {directory}/README.md.")
+        print(f"Walkthroughs in {directory}/README.md. To choose another lesson, run\n  {program} --list")
 
 
 if __name__ == "__main__":

@@ -91,7 +91,7 @@ Start with [the listener example](#what-can-a-listener-observe). Keep its channe
 
 FM stands for Fraenkel–Mostowski. This case study turns §3.2 of Murdoch J. Gabbay’s [*The π-Calculus in FM*](https://doi.org/10.1007/978-94-017-0253-9_10) into an executable model. The key idea is to bind one name across **both** an action and the plan that follows it.
 
-In [§3.2, Definitions 26 and 27](https://gabbay.org.uk/papers/picfm.html#:~:text=Definition%2026), a step from a process $P$ has a **residual** $[z](μ,Q)$. Here $μ$ describes what happens and $Q$ is the continuation. Python represents the residual by `Abs(z, (action, target))`. The same type covers every row below.
+In [§3.2, Definitions 26 and 27](https://gabbay.org.uk/papers/picfm.html#:~:text=Definition%2026), a step from a process $P$ has a **residual** `[z](μ, Q)`. Here $μ$ describes what happens and $Q$ is the continuation. Python represents the residual by `Abs(z, (action, target))`. The same type covers every row below.
 
 | Action after opening | Role of the parameter `z` |
 |---|---|
