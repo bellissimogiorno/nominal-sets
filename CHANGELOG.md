@@ -1,5 +1,13 @@
 # Change log
 
+## 0.40.14
+
+* The installation examples now use the 0.40.14 wheel. This release identifies the updated maintainer tools. Library code, dependencies, tests, workflows and examples are unchanged from 0.40.13.
+
+## 0.40.13
+
+* This version makes the release easier to track. The wheel installation examples identify 0.40.13. The library code, dependencies, tests and examples are unchanged from 0.40.12.
+
 ## 0.40.12
 
 * Repeated calls to [inverse()](docs/DEPTH.md#consecutive-binders-and-callbacks) can follow the cached pair directly. Keeping either direction preserves both tables. Releasing the pair still frees both wrappers without a reference cycle.

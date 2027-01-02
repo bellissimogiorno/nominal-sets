@@ -125,7 +125,7 @@ The library has no third-party runtime dependencies. Choose the instructions tha
 
 * **Handover ZIP**. For an offline installation, run `python3 actions.py install` beside `START-HERE.txt`. This explains how to use the bundled wheel. To edit the library itself, copy `repository/` outside the extracted handover and follow the source instructions in the copy.
 * **Source checkout or unpacked source archive**. Follow the [virtual environment commands](examples/README.md#install-for-your-own-programs) or run `python -m pip install .` in an existing environment in the folder containing `pyproject.toml`.
-* **Downloaded wheel**. In its folder, run `python -m pip install --no-index ./nominal_sets-0.40.12-py3-none-any.whl`.
+* **Downloaded wheel**. In its folder, run `python -m pip install --no-index ./nominal_sets-0.40.14-py3-none-any.whl`.
 * **From PyPI**. For a published version, use `python -m pip install nominal-sets`. To work with the code in this checkout, install from source as above.
 
 Run `python -m nominal_sets --version` with that same interpreter. If you see an older version after a successful installation, try `python -I -m nominal_sets --version` in your virtual environment. This ignores `PYTHONPATH`, the current directory and user site packages. To see which file an ordinary program imports, run `python -c "import nominal_sets; print(nominal_sets.__file__)"`. The distribution uses a hyphen and the import uses an underscore. Use `python3`, `py -3` or the path to your environment’s Python in place of `python` as appropriate.
