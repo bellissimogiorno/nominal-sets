@@ -8,13 +8,14 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Set
+from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, field, fields
-from functools import cached_property
-from itertools import chain, count
+from itertools import chain, count, islice
+from operator import indexOf
 from reprlib import Repr
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Generic, TypeVar, final
+from weakref import ref
 
 T = TypeVar("T")
 U = TypeVar("U")
@@ -137,28 +138,28 @@ def _syntax_hash(value):
     since hashing the integer again can truncate it. _Prehashed preserves
     all the bits without asking Python to traverse the child again.
     """
-    def record(node, cls):
-        # The built-in records have a fixed field list. Subclasses can
-        # add fields or use an unhashable metaclass.
-        if type(cls) is type and (names := _SYNTAX_FIELDS.get(cls)) is not None:
-            return node, iter(names), [cls], False
-        tag = cls if type(cls) is type else id(cls)
-        return node, iter(_record_fields(cls)), [tag], False
-
+    # Only suspend a parent when we actually descend. Root and leaf
+    # records can finish without putting a frame on the stack.
     memo = {}
-    stack = [record(value, type(value))]
+    stack = []
+    node, is_tuple = value, False
+    cls = type(node)
+    entries = iter(_record_fields(cls))
+    parts = [cls if type(cls) is type else id(cls)]
+    # Siblings often share a subtree. Keep its completed hash at hand
+    # so the next occurrence needs neither a type check nor a memo lookup.
+    previous = result = None
     while True:
-        node, entries, parts, is_tuple = stack[-1]
-        # A resumed iterator already contains a completed subtree.
-        flat = is_tuple and not parts
         for entry in entries:
             child = entry if is_tuple else getattr(node, entry)
+            if child is previous:
+                parts.append(result)
+                continue
             cls = type(child)
             # Names and text labels can skip the scalar table lookup.
             if cls is Name or cls is str or (type(cls) is type and cls in _tree._SCALARS):
                 parts.append(child)
                 continue
-            flat = False
             # Reuse a completed subtree before deciding how to visit it.
             cached = memo.get(id(child))
             if cached is not None:
@@ -166,25 +167,97 @@ def _syntax_hash(value):
                     # This flat tuple is shared. Cache its hash from now on.
                     cached = memo[id(child)] = _Prehashed(hash(child))
                 parts.append(cached)
+            elif cls is tuple and child and type(child[0]) is tuple and len(child) <= 4:
+                # Descend immediately through short branches. Wide tuples
+                # may be tables of scalar rows, checked below.
+                stack.append((node, entries, parts, is_tuple))
+                # In (t, t) there is no second branch to explore. A
+                # missing iterator marks a pending pair of equal hashes.
+                while len(child) == 2 and child[0] is child[1]:
+                    left = child[0]
+                    if type(left) is not tuple or len(left) > 4 or id(left) in memo:
+                        break
+                    stack.append((child, None, None, True))
+                    child = left
+                node, entries, parts, is_tuple = child, iter(child), [], True
+                break
             elif cls.__hash__ is _syntax_hash:
-                stack.append(record(child, cls))
-                break  # Resume this iterator when the child finishes.
-            elif cls.__hash__ is tuple.__hash__:
-                stack.append((child, tuple.__iter__(child), [], True))
+                stack.append((node, entries, parts, is_tuple))
+                # The same shortcut works for a repeated binary record,
+                # such as Arrow(t, t). Only inspect the built-in layouts.
+                # Subclasses may add fields or override attribute access.
+                if type(cls) is type and (names := _SYNTAX_FIELDS.get(cls)) is not None:
+                    if len(names) == 2:
+                        a, b = names
+                        while type(left := getattr(child, a)) is cls:
+                            if left is not getattr(child, b, None) or id(left) in memo:
+                                break
+                            stack.append((child, None, None, False))
+                            child = left
+                    entries, parts = iter(names), [cls]
+                else:
+                    entries = iter(_record_fields(cls))
+                    parts = [cls if type(cls) is type else id(cls)]
+                node, is_tuple = child, False
+                break
+            elif cls is tuple or cls.__hash__ is tuple.__hash__:
+                # Inspect the stored fields even when a tuple subclass
+                # overrides iteration or indexing. Flat tuples and tables
+                # of short rows need no copies or child frames.
+                items = tuple.__iter__(child)
+                row = None
+                for item in items:
+                    kind = type(item)
+                    if kind is str or kind is Name or kind is int:
+                        continue
+                    # Bound the work per row when a table repeats rows.
+                    # Nested or user-defined fields still use the memo.
+                    if kind is tuple and len(item) <= 4:
+                        if item is row:
+                            continue
+                        for field in item:
+                            leaf = type(field)
+                            if leaf is not Name and leaf is not int and leaf is not str:
+                                break
+                        else:
+                            row = item
+                            continue
+                    if type(kind) is not type or kind not in _tree._SCALARS:
+                        break
+                else:
+                    memo[id(child)] = child
+                    parts.append(child)
+                    continue
+
+                # Only mixed tuples need a list of parts. Copy the flat
+                # prefix without comparing or hashing user objects. Its
+                # first non-flat item cannot occur earlier by identity.
+                prefix = []
+                for part in tuple.__iter__(child):
+                    if part is item:
+                        break
+                    prefix.append(part)
+                stack.append((node, entries, parts, is_tuple))
+                node, entries, parts, is_tuple = child, chain((item,), items), prefix, True
                 break
             else:
                 # Fail on an unhashable field before reading the next one.
                 parts.append(_Prehashed(hash(child)))
         else:
-            stack.pop()
             if not stack:
                 return hash(tuple(parts))
-            # A tuple of scalar leaves can go straight into its parent.
-            # Only a second use warrants a separate hash object.
-            result = node if flat else _Prehashed(hash(tuple(parts)))
+            previous = node
+            result = _Prehashed(hash(tuple(parts)))
             memo[id(node)] = result
-            _, _, parent_parts, _ = stack[-1]
-            parent_parts.append(result)
+            node, entries, parts, is_tuple = stack.pop()
+            # Memoise each skipped level too. Another branch of the
+            # outer tree may still point to the middle of this chain.
+            while entries is None:
+                previous = node
+                data = (result, result) if is_tuple else (type(node), result, result)
+                result = memo[id(node)] = _Prehashed(hash(data))
+                node, entries, parts, is_tuple = stack.pop()
+            parts.append(result)
 
 
 if TYPE_CHECKING:
@@ -294,9 +367,14 @@ class Labelled(Generic[T]):
 
 def _check_move(a: Name, b: Name) -> bool:
     """Check that a can move to b and return whether it actually changes."""
-    if _require_name(a).sort != _require_name(b).sort:
+    # Keep the detailed diagnostics off the fast path through large maps.
+    if type(a) is not Name:
+        _require_name(a)
+    if type(b) is not Name:
+        _require_name(b)
+    if a.sort != b.sort:
         raise ValueError(f"different name sorts {a.sort!r} and {b.sort!r}")
-    return a != b
+    return a is not b
 
 
 def _mapping(mapping: Mapping[Name, T]) -> Mapping[Name, T]:
@@ -306,29 +384,68 @@ def _mapping(mapping: Mapping[Name, T]) -> Mapping[Name, T]:
     return mapping
 
 
+def _exchange(origins: dict[Name, Name], a: Name, b: Name) -> None:
+    """Exchange two current images, forgetting names that return home."""
+    left, right = origins.get(a, a), origins.get(b, b)
+    # If b maps to a, bijectivity guarantees an entry for b as well.
+    if left is b:
+        del origins[b]
+    else:
+        origins[b] = left
+    if right is a:
+        del origins[a]
+    else:
+        origins[a] = right
+
+
+def _validated_action(action: Permutation) -> Permutation:
+    """Check subclass data before using the fast paths for known bijections."""
+    if type(action) is Permutation:
+        return action
+    if not issubclass(type(action), Permutation):
+        raise TypeError("expected a Permutation")
+    return Permutation(_mapping(action.mapping))
+
+
 @dataclass(frozen=True, init=False)
 class Permutation:
     """A finite, sort-preserving bijection. Unmentioned names stay fixed.
 
     Distinct names stay distinct, so this renaming can always be undone.
     To exchange just x and y, use Permutation.swap(x, y).
+    To apply a series of swaps in one traversal, use from_swaps.
+    For a series of existing permutations, use compose.
     The mapping must have the same set of keys and values. Use from_partial
     to extend a one-to-one correspondence that leaves some cycles open.
     Permutation() is the identity.
     """
 
-    mapping: Mapping[Name, Name]
+    __slots__ = ("mapping", "__owner", "_inverse", "__weakref__")
+    mapping: MappingProxyType[Name, Name]
+
+    def __init_subclass__(cls, **kwargs):
+        # A subclass may replace its mapping, even after construction.
+        # Give it a validating method in place of the private cache link.
+        super().__init_subclass__(**kwargs)
+        cls.__owner = _checked_inverse
 
     def __init__(self, mapping: Mapping[Name, Name] | None = None) -> None:
-        # The comprehension already creates a private copy. Discard
-        # fixed points before comparing the sets of moved names.
-        moved = {} if mapping is None else {
-            a: b for a, b in _mapping(mapping).items() if _check_move(a, b)
-        }
+        # Check every supplied edge, including fixed points, but keep
+        # only the ones that move. Use the common diagnostic on failure.
+        moved = {}
+        if mapping is not None:
+            for a, b in _mapping(mapping).items():
+                if type(a) is not Name or type(b) is not Name or a.sort != b.sort:
+                    _check_move(a, b)
+                if a is not b:
+                    moved[a] = b
         if moved and moved.keys() != set(moved.values()):
             raise ValueError("permutation keys and values must be the same set of names. "
                              "Use Permutation.from_partial to complete a one-to-one mapping")
-        object.__setattr__(self, "mapping", MappingProxyType(moved))
+        if type(self) is Permutation:
+            _from_moves(moved, self)
+        else:
+            object.__setattr__(self, "mapping", MappingProxyType(moved))
 
     def __hash__(self) -> int:
         return hash(frozenset(self.mapping.items()))
@@ -339,31 +456,102 @@ class Permutation:
         return type(self), (dict(self.mapping),)
 
     @classmethod
+    def _from_cycles(cls, moved: dict[Name, Name]) -> Permutation:
+        """Take ownership of a private, already validated dictionary of cycles."""
+        if cls is not Permutation:
+            return cls(moved)
+        return _from_moves(moved)
+
+    @classmethod
     def from_partial(cls, pairs: Mapping[Name, Name]) -> Permutation:
         """Extend a one-to-one mapping by closing each open path into a cycle.
 
         Given a → b and b → c, the result also sends c → a. Leaving c fixed
         would make b and c collide. Existing cycles need no extra edges.
         """
-        edges = dict(_mapping(pairs))
-        # The constructor checks both ends and their sorts. Check the
-        # targets here too, before hashing them to establish injectivity.
-        targets = set(map(_require_name, edges.values()))
-        if len(targets) != len(edges):
-            raise ValueError("two inputs cannot map to one name")
+        # Count fixed points towards injectivity, even when no edge
+        # needs storing. Subclass constructors still get the full map.
+        edges = {}
+        targets = set()
+        for a, b in dict(_mapping(pairs)).items():
+            if _check_move(a, b) or cls is not Permutation:
+                edges[a] = b
+            if b in targets:
+                raise ValueError("two inputs cannot map to one name")
+            targets.add(b)
         # Only the first name in an open path has no incoming edge.
         for start in edges.keys() - targets:
             end = start
             while end in edges:
                 end = edges[end]
             edges[end] = start
-        return cls(edges)
+        return cls._from_cycles(edges)
 
     @classmethod
     def swap(cls, a: Name, b: Name) -> Permutation:
         """Exchange two names of the same sort, fixing every other name."""
-        # Validate before hashing either key. The constructor checks the sorts.
-        return cls({_require_name(a): b, _require_name(b): a})
+        moves = _check_move(a, b)
+        if cls is not Permutation:
+            return cls._from_cycles({a: b, b: a})
+        result = _allocate(cls)
+        _put_mapping(result, MappingProxyType({a: b, b: a} if moves else {}))
+        _put_inverse(result, None)
+        _put_owner(result, None)
+        return result
+
+    @classmethod
+    def from_swaps(cls, swaps: Iterable[tuple[Name, Name]]) -> Permutation:
+        """Combine ordered swaps. In [(x, y), (y, z)] the name x ends up at z.
+
+        Read the pairs once. An empty stream gives the identity. Call apply
+        on the result to rename an entire value in a single traversal.
+        """
+        if type(swaps) is list or type(swaps) is tuple:
+            if len(swaps) == 1 and cls is Permutation:
+                pair = swaps[0]
+                if (type(pair) is tuple or type(pair) is list) and len(pair) == 2:
+                    return cls.swap(*pair)
+        elif isinstance(swaps, _AMBIGUOUS_INPUTS):
+            raise TypeError("pass ordered pairs of names, e.g. [(x, y), (y, z)]")
+        origins = {}
+        for pair in swaps:
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                raise TypeError("each swap must be a pair of names, e.g. (x, y)")
+            a, b = pair
+            if _check_move(a, b):
+                _exchange(origins, a, b)
+        return cls._from_cycles({start: end for end, start in origins.items()})
+
+    @classmethod
+    def compose(cls, permutations: Iterable[Permutation]) -> Permutation:
+        """Combine a stream in order. compose([p, q]) equals p.then(q).
+
+        An empty stream gives the identity. Each step visits just the names
+        it moves, even if many earlier steps moved other names.
+        """
+        if type(permutations) is list or type(permutations) is tuple:
+            if len(permutations) == 1 and cls is Permutation:
+                return _validated_action(permutations[0])
+        elif isinstance(permutations, _AMBIGUOUS_INPUTS):
+            raise TypeError("pass ordered permutations, e.g. [p, q]")
+        # Work backwards from each current image to its original name.
+        # When a step moves x to y, the origin at x must follow it to y.
+        origins = {}
+        for action in permutations:
+            moves = _validated_action(action).mapping
+            if len(moves) == 2:
+                a, b = moves
+                _exchange(origins, a, b)
+            elif moves:
+                # Read every origin before writing any part of a cycle.
+                changes = {}
+                for x, y in moves.items():
+                    start = origins.pop(x, x)
+                    if start is not y:
+                        changes[y] = start
+                origins.update(changes)
+                del changes
+        return cls._from_cycles({start: end for end, start in origins.items()})
 
     def without_block(self, names: Iterable[Name]) -> Permutation | None:
         """Forget cycles within a group of local names, if it is closed.
@@ -372,29 +560,154 @@ class Permutation:
         such a mapping would hide an attempted match of a local to a free
         name and could leave a non-bijection.
         """
+        if type(self) is not Permutation:
+            return _validated_action(self).without_block(names)
         block = set(map(_require_name, names))
         if any(self.mapping.get(n, n) not in block for n in block):
             return None
-        return Permutation({a: b for a, b in self.mapping.items() if a not in block})
+        return _from_moves({a: b for a, b in self.mapping.items() if a not in block})
+
+    def _preimage(self, name: Name) -> Name:
+        """Read one edge backwards in a validated block.
+
+        Reverse short cycles directly. For longer cycles remember
+        up to two requested edges. A third distinct request prepares
+        the reverse index, limiting linear searches to two per block.
+        """
+        table = self.mapping
+        pending = self.__owner
+        if pending is not _NO_SOURCES:
+            cached = self._inverse
+            if cached is None:
+                return table.get(name, name)
+            if cached is not _UNREVERSED:
+                if type(cached) is Permutation:
+                    return cached.mapping.get(name, name)
+                return cached.get(name, name)
+            if pending.target is name:
+                return pending.source
+            if pending.previous_target is name:
+                return pending.previous_source
+        image = table.get(name, name)
+        if image is name:
+            return image
+        other = table[image]
+        if other is name:
+            return image
+        if table[other] is name:
+            return other
+        if pending.previous_source is not None:
+            return self.inverse().mapping[name]
+        # A single open path in from_partial closes with the final entry.
+        source = next(reversed(table))
+        if table[source] is not name:
+            # Dictionary views have matching iteration orders. Find
+            # the destination first, then read the corresponding key
+            # from the nearer end without copying either sequence.
+            index = indexOf(table.values(), name)
+            distance = len(table) - 1 - index
+            if index <= distance:
+                source = next(islice(table, index, None))
+            else:
+                source = next(islice(reversed(table), distance, None))
+        # Keep these hints separate from the full answer, even when a
+        # nested request finishes that answer during a point lookup.
+        entry = _Sources(name, source, pending.target, pending.source)
+        if self.__owner is pending:
+            _put_owner(self, entry)
+        return source
 
     def inverse(self) -> Permutation:
         """Reverse every cycle to undo this permutation."""
-        return self._inverse if self.mapping else self
-
-    @cached_property
-    def _inverse(self) -> Permutation:
-        # Callbacks under the same binders share one immutable permutation.
-        # Share its inverse too, so each callback needn't copy the whole scope.
-        inverse = Permutation({b: a for a, b in self.mapping.items()})
-        # Alternating directions should retain just this pair of maps.
-        object.__setattr__(inverse, "_inverse", self)
+        # The owner keeps its inverse alive. The other direction has
+        # a weak link and the immutable forward table. This avoids a
+        # reference cycle and lets a surviving inverse reuse the table.
+        try:
+            link = self.__owner
+        except AttributeError:
+            # A mixin may have skipped __init_subclass__.
+            if type(self) is Permutation:
+                raise
+            return _checked_inverse(self)
+        if link is None:
+            # Two None values mean that every move undoes itself.
+            return self._inverse or self
+        inverse = link()
+        if inverse is not None:
+            return inverse
+        other = self._inverse
+        if other is _UNREVERSED:
+            other = self._reverse_table()
+            if other is None:
+                _put_inverse(self, None)
+                _put_owner(self, None)
+                return self
+        elif type(other) is not MappingProxyType:
+            # A nested lookup may still hold an earlier link. It can
+            # never overwrite the complete answer in the other slot.
+            return other or self
+        inverse = _allocate(Permutation)
+        _put_mapping(inverse, other)
+        _put_inverse(inverse, self.mapping)
+        _put_owner(inverse, ref(self))
+        # A reentrant request can finish while we prepare the index.
+        if self.__owner is not link:
+            return self.inverse()
+        _put_inverse(self, inverse)
+        _put_owner(self, None)
         return inverse
 
+    def _reverse_table(self):
+        """Return the reverse table, or None for a group of swaps."""
+        table = self.mapping
+        if len(table) == 3:
+            # Only two three-cycles are possible in this key order.
+            a, b, c = table
+            if table[a] is b:
+                return MappingProxyType({a: c, b: a, c: b})
+            return MappingProxyType({a: b, b: c, c: a})
+        # Edges in two-cycles already point the right way in both
+        # directions. Copy only when we reach a longer cycle.
+        pairs = iter(table.items())
+        for a, b in pairs:
+            if table[b] is not a:
+                break
+        else:
+            return None
+        moved = table.copy()
+        if len(table) > 128 and a is next(iter(table)):
+            # On long cycles a single bulk update avoids a Python
+            # assignment per move. Preserve any run of swaps
+            # already checked by continuing the iterator below.
+            moved.update(zip(table.values(), table))
+        else:
+            moved[b] = a
+            for a, b in pairs:
+                moved[b] = a
+        return MappingProxyType(moved)
+
     def then(self, other: Permutation) -> Permutation:
-        """Compose left to right. p.then(q).apply(x) equals q.apply(p.apply(x))."""
-        # Where self fixes a name, the composite agrees with other.
+        """Apply self first, then other. For long sequences, use compose."""
+        if type(self) is not Permutation or type(other) is not Permutation:
+            return _validated_action(self).then(_validated_action(other))
+        if not self.mapping:
+            return other
+        if not other.mapping:
+            return self
+        # Outside self's domain the composite agrees with other. If a
+        # returns to itself via b, other must also have an entry for a.
         following = other.mapping
-        return Permutation(following | {a: following.get(b, b) for a, b in self.mapping.items()})
+        moved = following.copy()
+        for a, b in self.mapping.items():
+            c = following.get(b, b)
+            if c is a:
+                del moved[a]
+            else:
+                moved[a] = c
+        # Release the space left by a large number of cancellations.
+        if len(moved) * 2 < len(following):
+            moved = moved.copy()
+        return _from_moves(moved)
 
     def apply(self, value: T) -> T:
         """Rename data uniformly, acting on functions by conjugation.
@@ -402,15 +715,101 @@ class Permutation:
         For a function the inverse acts on the supplied arguments and
         the forward permutation acts on its result. Calls remain lazy.
         """
+        if type(self) is not Permutation:
+            return _validated_action(self).apply(value)
         if type(value) is Name:
             return self.mapping.get(value, value)
+        if type(value) is functions._Action:
+            before = value.coordinates
+            return functions._rebase(value, before, before.move(self))
         if _tree._constant(value):
             return value
+        if callable(value):
+            # A single callback needs no table of shared coordinates.
+            if (before := _tree._opaque_facts(value)) is not None:
+                return functions._rebase(value, before, before.move(self))
         return _tree._map(value, self.mapping, functions._transport(self))
+
+
+def _from_moves(moved: dict[Name, Name], action: Permutation | None = None) -> Permutation:
+    """Take ownership of validated moves, allocating only outside __init__."""
+    if action is None:
+        action = _allocate(Permutation)
+    _put_mapping(action, MappingProxyType(moved))
+    if len(moved) <= 2:
+        _put_inverse(action, None)
+        _put_owner(action, None)
+    else:
+        _put_inverse(action, _UNREVERSED)
+        _put_owner(action, _NO_SOURCES)
+    return action
+
+
+def _checked_inverse(action):
+    return _validated_action(action).inverse()
+
+
+class _Sources:
+    """At most two preimages, in place of a weak link until inversion."""
+
+    __slots__ = ("target", "source", "previous_target", "previous_source")
+
+    def __init__(self, target=None, source=None, previous_target=None, previous_source=None):
+        self.target = target
+        self.source = source
+        self.previous_target = previous_target
+        self.previous_source = previous_source
+
+    def __call__(self):
+        # Use the same interface as the weak link on a completed pair.
+        # A partial index has no live inverse to return.
+        return None
+
+
+_NO_SOURCES = _Sources()
+_UNREVERSED = object()
+# Internal constructors initialise slots on frozen permutations.
+_allocate = object.__new__
+_put_mapping = Permutation.mapping.__set__
+_put_owner = Permutation._Permutation__owner.__set__
+_put_inverse = Permutation._inverse.__set__
 
 
 # Applying the identity copies containers while preserving name identities.
 _snapshot = Permutation().apply
+
+
+def _open_fresh(body: T, sources: Sequence[Name], targets: Sequence[Name]) -> T:
+    """Open one or more layers, ordered from outermost to innermost."""
+    # Only the old names can occur in the body. The last declaration of
+    # a repeated source shadows earlier ones.
+    if type(body) is Name:
+        for source, target in zip(reversed(sources), reversed(targets)):
+            if body is source:
+                return target
+        return body
+    if _tree._constant(body):
+        return body
+    moves = dict(zip(sources, targets))
+    transport = None
+
+    def move(fn):
+        nonlocal transport
+        if transport is None:
+            # A callback may be called on *any* name. Complete the cycles
+            # only when we actually need this inverse action.
+            if len(moves) == len(sources):
+                moves.update(zip(targets, sources))
+            else:
+                # A shadowed x gives x -> inner -> outer -> x.
+                moves.clear()
+                for source, target in zip(sources, targets):
+                    moves[target] = moves.get(source, source)
+                    moves[source] = target
+            transport = functions._transport(_from_moves(moves))
+        return transport(fn)
+
+    return _tree._map(body, moves, move)
 
 
 def swap(value: T, a: Name, b: Name) -> T:
@@ -464,7 +863,7 @@ class Abs(Generic[T], metaclass=_Primitive):
         parameter, so it won't identify the uses in the first body.
         """
         n = self._name.fresh()
-        return n, swap(self._body, self._name, n)
+        return n, _open_fresh(self._body, (self._name,), (n,))
 
     def open_at(self, name: Name) -> T:
         """Return the body using a chosen parameter of the original sort.
@@ -547,6 +946,14 @@ class Nom(Generic[T], metaclass=_Primitive):
         object.__setattr__(self, "_body", body)
 
     @classmethod
+    def _from_distinct(cls, names: tuple[Name, ...], body: U) -> Nom[U]:
+        """Wrap already validated, distinct names without building another set."""
+        result = object.__new__(cls)
+        object.__setattr__(result, "_names", names)
+        object.__setattr__(result, "_body", body)
+        return result
+
+    @classmethod
     def pure(cls, value: U) -> Nom[U]:
         """Put a value in an empty scope, leaving all its free names visible."""
         return Nom((), value)
@@ -565,7 +972,7 @@ class Nom(Generic[T], metaclass=_Primitive):
                             "for a one-item tuple. Use list(hint) for one name per character")
         _require_sort(sort)  # Check even if the batch is empty.
         names = tuple(Name(hint, sort) for hint in hints)
-        return cls(names, names)
+        return cls._from_distinct(names, names)
 
     @classmethod
     def collect(cls, scopes: list[Nom[U]] | tuple[Nom[U], ...] | dict[str, Nom[U]]) -> Nom:
@@ -592,15 +999,14 @@ class Nom(Generic[T], metaclass=_Primitive):
     def open(self) -> tuple[tuple[Name, ...], T]:
         """Return fresh locals in declaration order and the renamed body.
 
-        Shared occurrences stay shared within this opening. Each later call
-        allocates different locals, even when opening the very same scope.
+        Shared containers and records stay shared within this opening.
+        Wrappers for the same opaque function can be distinct. Each later
+        call allocates different locals, even for the very same scope.
         """
         if not self._names:
             return (), _snapshot(self._body)
         names = tuple(a.fresh() for a in self._names)
-        # Fresh targets are disjoint, so these are independent swaps.
-        swaps = dict(zip(self._names + names, names + self._names))
-        return names, Permutation(swaps).apply(self._body)
+        return names, _open_fresh(self._body, self._names, names)
 
     def open_at(self, names: Iterable[Name]) -> T:
         """Open with one distinct, correctly sorted name per declaration.
@@ -680,12 +1086,14 @@ class Nom(Generic[T], metaclass=_Primitive):
     def transpose(self: Nom[Nom[U]]) -> Nom[Nom[U]]:
         """Exchange two nested scopes without merging them.
 
-        Open both layers before reordering declarations so that an inner
-        declaration shadowing an outer name never changes its meaning.
+        Open both layers in one traversal. Each declaration gets a fresh
+        name, including unused declarations and shadowed outer names.
         """
-        outer, inner_scope = self.open()
-        inner, body = _require_nom(inner_scope, "transpose requires two nested Nom scopes").open()
-        return Nom(inner, Nom(outer, body))
+        nested = _require_nom(self._body, "transpose requires two nested Nom scopes")
+        outer = tuple(n.fresh() for n in self._names)
+        inner = tuple(n.fresh() for n in nested._names)
+        body = _open_fresh(nested._body, self._names + nested._names, outer + inner)
+        return Nom._from_distinct(inner, Nom._from_distinct(outer, body))
 
     def is_trivial(self) -> bool:
         """Whether the scope can be released without exposing any locals."""
@@ -700,6 +1108,52 @@ class Nom(Generic[T], metaclass=_Primitive):
         if not self.is_trivial():
             raise CaptureError("the result still contains local names")
         return self._body
+
+
+def open_prefix(
+    scope: Abs | Nom, layers: int | None = None,
+) -> tuple[tuple[Name | tuple[Name, ...], ...], Any]:
+    """Open adjacent binders from outside to inside and rename the body once.
+
+    Each Abs contributes a fresh Name. Each Nom contributes a tuple,
+    including () for an empty scope. Preserve declaration order, unused
+    parameters and shadowing. With layers omitted, stop at the first
+    non-binder. Otherwise layers must be a positive integer and the
+    prefix must contain at least that many binders.
+
+    Only the final body is materialised. Use separate calls to open if
+    intermediate data, constructor checks or edits matter.
+    """
+    if layers is not None:
+        _natural(layers, "layers")
+        if layers == 0:
+            raise ValueError("layers must be positive")
+    if type(scope) is not Abs and type(scope) is not Nom:
+        raise TypeError("open_prefix expects an Abs or Nom")
+
+    opened: list[Name | tuple[Name, ...]] = []
+    sources = []
+    targets = []
+    seen = set()
+    while type(scope) is Abs or type(scope) is Nom:
+        _tree._enter(seen, id(scope))
+        if type(scope) is Abs:
+            name = scope._name.fresh()
+            opened.append(name)
+            sources.append(scope._name)
+            targets.append(name)
+        else:
+            names = tuple(n.fresh() for n in scope._names)
+            opened.append(names)
+            sources.extend(scope._names)
+            targets.extend(names)
+        scope = scope._body
+        if len(opened) == layers:
+            break
+    if layers is not None and len(opened) != layers:
+        raise ValueError(f"expected {layers} nested binders, found {len(opened)}")
+    del seen  # Release the cycle check before rebuilding the body.
+    return tuple(opened), _open_fresh(scope, sources, targets)
 
 
 def _require_nom(value: Nom[T], message: str) -> Nom[T]:
@@ -744,6 +1198,8 @@ def _pair(value: object) -> tuple[Any, Any]:
 
 def unfuse(pair: Abs[tuple[T, U]]) -> tuple[Abs[T], Abs[U]]:
     """Split a pair under a binder into two independent abstractions."""
+    if type(pair) is not Abs:
+        raise TypeError("unfuse expects an Abs containing a pair")
     name, body = pair.open()
     left, right = _pair(body)
     return Abs(name, left), Abs(name, right)
@@ -751,6 +1207,8 @@ def unfuse(pair: Abs[tuple[T, U]]) -> tuple[Abs[T], Abs[U]]:
 
 def abs_to_nom(abstraction: Abs[T]) -> Nom[tuple[Name, T]]:
     """Keep the parameter and body together inside a private scope."""
+    if type(abstraction) is not Abs:
+        raise TypeError("abs_to_nom expects an Abs")
     name, body = abstraction.open()
     return Nom((name,), (name, body))
 
@@ -764,7 +1222,7 @@ def nom_to_abs(scope: Nom[tuple[Name, T]]) -> Abs[T]:
     private parameter can be recovered even when the body is a function
     of unknown support.
     """
-    names, pair = scope.open()
+    names, pair = _require_nom(scope, "nom_to_abs expects a Nom containing a pair").open()
     name, body = _pair(pair)
     if _require_name(name) not in names:
         raise CaptureError("the parameter must be private to the scope")

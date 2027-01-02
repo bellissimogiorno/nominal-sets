@@ -12,15 +12,15 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md
 from __future__ import annotations
 
 if __name__ == "__main__":
-    if __package__:
-        from .__main__ import run_file
-    else:
-        from pathlib import Path
-        from runpy import run_path
-        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
-    raise SystemExit(run_file(__file__, __doc__))
+    from pathlib import Path
+    from runpy import run_module, run_path
+
+    runner = (run_module(f"{__package__}.__main__") if __package__
+              else run_path(str(Path(__file__).resolve().with_name("__main__.py"))))
+    raise SystemExit(runner["run_file"](__file__, __doc__))
 
 from dataclasses import dataclass
+from itertools import cycle, islice
 from unittest import TestCase
 
 from hypothesis import example, given, settings, strategies as st
@@ -100,8 +100,7 @@ class Occurrences(TestCase):
             i = matches[0]
             self.assertEqual(point_at(needle, iter(items)), [items[i], *items[:i], *items[i + 1:]])
         else:
-            with self.assertRaises(LookupError):
-                point_at(needle, iter(items))
+            self.assertRaises(LookupError, point_at, needle, iter(items))
 
 
 class MultipleBinders(TestCase):
@@ -123,8 +122,7 @@ class MultipleBinders(TestCase):
         body = (private, public, Abs(targets[0], (targets[0], public)))
         scope = Nom(private, body)
         if public in selected:
-            with self.assertRaises(CaptureError):
-                scope.open_at(selected)
+            self.assertRaises(CaptureError, scope.open_at, selected)
         else:
             result = scope.open_at(iter(selected))
             self.assertEqual(result, (selected, public, body[2]))
@@ -141,8 +139,7 @@ class MultipleBinders(TestCase):
         if hidden.isdisjoint(visible):
             self.assertEqual(scope.release(), items)
         else:
-            with self.assertRaises(CaptureError):
-                scope.release()
+            self.assertRaises(CaptureError, scope.release)
 
     @given(st.lists(_name, max_size=6), st.sampled_from(("list", "tuple", "dict")))
     @example([_terms[0], _terms[0]], "list")
@@ -209,15 +206,13 @@ class ConditionalRules(TestCase):
         passes = max(depths, default=0)
         self.assertEqual(fixed_point(tree, step, max_steps=passes + 1), [0] * len(depths))
         if passes:
-            with self.assertRaises(RuntimeError):
-                fixed_point(tree, step, max_steps=passes)
+            self.assertRaises(RuntimeError, fixed_point, tree, step, max_steps=passes)
 
     @given(_name, st.integers(1, 10))
     def test_renaming_only_converges_for_bound_names(self, name, budget):
         identity = Abs(name, name)
         self.assertEqual(fixed_point(identity, lambda x: Abs(*x.open()), max_steps=1), identity)
-        with self.assertRaises(RuntimeError):
-            fixed_point(name, Name.fresh, max_steps=budget)
+        self.assertRaises(RuntimeError, fixed_point, name, Name.fresh, max_steps=budget)
 
 
 @dataclass(frozen=True)
@@ -235,6 +230,13 @@ class _TupleKey:
         return hash(self.items)
 
 
+def _tuple_layers(node, depth, width=2):
+    """Each parent contains width references to the very same child."""
+    for _ in range(depth):
+        node = (node,) * width
+    return node
+
+
 class SharedTrees(TestCase):
     """Compare shared data with independently built occurrences."""
 
@@ -244,16 +246,12 @@ class SharedTrees(TestCase):
         x, y, local = _types
         a, b = _terms[:2]
 
-        def branch(typ, term):
-            node = (typ, term, 0)
-            for _ in range(depth):
-                node = (node, node)
-            return node
-
-        shared = branch(x, a)
+        shared = _tuple_layers((x, a, 0), depth)
         source = (shared, Abs(x, shared))
         term = b if change_term else a
-        target = (branch(y if change_type else x, term), Abs(local, branch(local, term)))
+        outside = _tuple_layers((y if change_type else x, term, 0), depth)
+        inside = _tuple_layers((local, term, 0), depth)
+        target = (outside, Abs(local, inside))
         unchanged = not change_type and not change_term
         self.assertEqual(alpha_key(source) == alpha_key(target), unchanged)
         allowed = ((not change_type or sort in (None, "type"))
@@ -273,12 +271,10 @@ class SharedTrees(TestCase):
     @example(_terms[0], [0, 1], 2)
     def test_tuple_compatible_keys(self, name, items, depth):
         """Native equality must survive a dictionary lookup in either direction."""
+        # Exercise the first use, the first repeat and a cached repeat.
         plain = tuple(items)
-        wrapped = _TupleKey(plain)
-        for _ in range(depth):
-            # Exercise the first use, the first repeat and a cached repeat.
-            plain, wrapped = (plain,) * 3, (wrapped,) * 3
-        left, right = Labelled(name, plain), Labelled(name, wrapped)
+        left = Labelled(name, _tuple_layers(plain, depth, width=3))
+        right = Labelled(name, _tuple_layers(_TupleKey(plain), depth, width=3))
         self.assertEqual(left, right)
         self.assertEqual(hash(left), hash(right))
         self.assertEqual({left: 1}[right], 1)
@@ -300,9 +296,7 @@ class SharedTrees(TestCase):
     def test_shared_counts_are_independent_of_the_incoming_weight(self, x, y, sort, widths):
         """A cached branch can occur once here, five times there, or under a binder."""
         # Make a branch with enough structure to exercise the cache.
-        branch = [(x, y)] * 3
-        for _ in range(20):
-            branch = (branch,)
+        branch = _tuple_layers([(x, y)] * 3, depth=20, width=1)
         total = {}
         rows = []
         for i, width in enumerate(widths):
@@ -329,11 +323,9 @@ class SharedTrees(TestCase):
     @given(st.permutations(_terms), st.integers(0, 45))
     def test_binding_is_local_to_each_path(self, order, depth):
         x, y, z, _ = order
-        pair = (x, y)
-        outside, inside = (y, y), (y, z)
-        for _ in range(depth):
-            pair = (pair, pair)
-            outside, inside = (outside, outside), (inside, inside)
+        pair = _tuple_layers((x, y), depth)
+        outside = _tuple_layers((y, y), depth)
+        inside = _tuple_layers((y, z), depth)
         # In the middle occurrence y is local. It must move out of the
         # way before a free y can arrive as the replacement for x.
         source = (pair, Abs(y, pair), Abs(x, pair), pair)
@@ -366,15 +358,11 @@ class DeepBindings(TestCase):
 
         def tower(outer, free, wrong=False):
             inner = Name(sort=outer.sort)
-            leaf = [inner if wrong else outer, free, inner, free]
-            body = leaf
-            for i in range(depth):
+            body = [inner if wrong else outer, free, inner, free]
+            for abstract in islice(cycle(pattern), depth):
                 # Every layer shadows the previous inner name. The outer
                 # name must still refer all the way back to the root.
-                if pattern[i % len(pattern)]:
-                    body = Abs(inner, body)
-                else:
-                    body = Nom((inner,), body)
+                body = Abs(inner, body) if abstract else Nom((inner,), body)
             return Abs(outer, body)
 
         source, target = tower(x, a), tower(y, b)
@@ -397,8 +385,7 @@ class DeepBindings(TestCase):
         replacement = list(_terms[1:])
         original = target
         expected = replacement
-        for i in range(depth):
-            name = block[i % len(block)]
+        for name in islice(cycle(block), depth):
             fresh = name.fresh()
             # The use *after* the child belongs to this layer's binder.
             # Distinct reference binders make a missing restoration observable.
@@ -417,8 +404,7 @@ class DeepBindings(TestCase):
         x, y = _terms[:2]
 
         def wrap(body):
-            for i in range(depth):
-                kind = pattern[i % len(pattern)]
+            for kind in islice(cycle(pattern), depth):
                 if kind == 0:
                     body = [body]
                 elif kind == 1:

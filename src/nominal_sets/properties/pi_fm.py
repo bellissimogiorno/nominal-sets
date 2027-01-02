@@ -9,16 +9,14 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROPERTIES.md
 Follow the transition rules in ../../../docs/PI_FM.md
 https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PI_FM.md
 """
-from __future__ import annotations
 
 if __name__ == "__main__":
-    if __package__:
-        from .__main__ import run_file
-    else:
-        from pathlib import Path
-        from runpy import run_path
-        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
-    raise SystemExit(run_file(__file__, __doc__))
+    from pathlib import Path
+    from runpy import run_module, run_path
+
+    runner = (run_module(f"{__package__}.__main__") if __package__
+              else run_path(str(Path(__file__).resolve().with_name("__main__.py"))))
+    raise SystemExit(runner["run_file"](__file__, __doc__))
 
 from unittest import TestCase
 
@@ -30,14 +28,12 @@ from nominal_sets.pi_fm import (
     Input, Output, Silent, bisimilar, early_transitions, transitions,
 )
 
-from .pi import processes
+from .pi import _atom, _pool, _private_layers, processes
 from .strategies import atom_pool
 
 # Share names with the process generator so substitutions can hit free
 # occurrences and collide with binders in the generated continuations.
-_pool = atom_pool(4)
-_atom = st.sampled_from(_pool)
-_process = processes(_atom)
+_process = processes()
 _mode = st.sampled_from(("early", "late"))
 
 
@@ -117,9 +113,7 @@ class BisimulationLaws(TestCase):
     def test_shadowed_private_output(self, channel, local, depth, mode):
         """Redundant restrictions and stopped siblings preserve an offer or a block."""
         send = Send(channel, local, Send(local, local))
-        system = send
-        for _ in range(depth):
-            system = New(Nom((local,), Parallel(Stop(), system)))
+        system = _private_layers(send, local, depth)
         if channel == local:
             self.assertEqual(transitions(system), ())
             self.assertTrue(bisimilar(system, Stop(), mode=mode))

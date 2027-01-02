@@ -60,8 +60,7 @@ class BalanceTests(unittest.TestCase):
         for quantities in product(range(-2, 3), repeat=4):
             request = list(zip(depots, quantities))
             if sum(quantities):
-                with self.assertRaisesRegex(ValueError, "zero"):
-                    plan_transfers(request)
+                self.assertRaisesRegex(ValueError, "zero", plan_transfers, request)
                 continue
             plan = plan_transfers(request)
             self.assertLessEqual(len(plan), max(0, sum(q != 0 for q in quantities) - 1))
@@ -83,23 +82,15 @@ class BalanceTests(unittest.TestCase):
     def test_reject_invalid_amounts_ids_and_shapes(self):
         a, b = Name(), Name()
         for bad in (False, True, 0.0, 1.0, None, "1"):
-            with self.assertRaisesRegex(TypeError, "integer"):
-                plan_transfers([(a, bad)])
-            with self.assertRaisesRegex(TypeError, "integer"):
-                net_changes([(a, b, bad)])
+            self.assertRaisesRegex(TypeError, "integer", plan_transfers, [(a, bad)])
+            self.assertRaisesRegex(TypeError, "integer", net_changes, [(a, b, bad)])
         for bad in (0, -1):
-            with self.assertRaisesRegex(ValueError, "positive"):
-                net_changes([(a, b, bad)])
+            self.assertRaisesRegex(ValueError, "positive", net_changes, [(a, b, bad)])
         for function in (net_changes, plan_transfers):
             for bad in (set(), frozenset(), {}, "", [()], [a], None):
-                with self.assertRaises(TypeError):
-                    function(bad)
-        with self.assertRaisesRegex(TypeError, "Name"):
-            plan_transfers([("a", -2), (b, 2)])
-        with self.assertRaisesRegex(TypeError, "Name"):
-            net_changes([(a, "b", 2)])
+                self.assertRaises(TypeError, function, bad)
+        self.assertRaisesRegex(TypeError, "Name", plan_transfers, [("a", -2), (b, 2)])
+        self.assertRaisesRegex(TypeError, "Name", net_changes, [(a, "b", 2)])
         other = Name(sort="other")
-        with self.assertRaisesRegex(ValueError, "sort"):
-            plan_transfers([(a, -1), (other, 1)])
-        with self.assertRaisesRegex(ValueError, "sort"):
-            net_changes([(a, b, 1), (other, other, 1)])
+        self.assertRaisesRegex(ValueError, "sort", plan_transfers, [(a, -1), (other, 1)])
+        self.assertRaisesRegex(ValueError, "sort", net_changes, [(a, b, 1), (other, other, 1)])

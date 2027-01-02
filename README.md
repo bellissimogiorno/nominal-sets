@@ -2,34 +2,36 @@
 
 Nominal Sets is a Python port of Murdoch J. Gabbay’s [Nominal Haskell](https://github.com/bellissimogiorno/nominal) package.
 
-A travel app needs the same stop at both ends of a trip. The word `"start"` is also printed on a button. How do you change just the two stops?
+A travel app needs the same stop at both ends of a journey. The word `"start"` also appears on a button. **How do you change just the two stops?**
 
-Nominal Sets lets you mark which parts of a Python value belong together. A marker has its own identity, so two people can independently build templates using the same label without accidentally connecting them. This works in ordinary data, programs represented as trees and Python functions.
+Use one marker, called a `Name`, in both places. The button keeps its ordinary text. Each marker has its own identity, so two people can independently build templates using the same label without accidentally connecting them. The same idea works for Python data, programs represented as trees and the values captured by a function.
 
 [Browse all 20 case studies](docs/README.md) · [Choose an operation](#choose-an-operation) · [Installation](#install-for-your-own-code)
 
 ## Get started
 
-**New here?** On [GitHub](https://github.com/bellissimogiorno/nominal-sets), select **Code → Download ZIP** and extract it, or use a Git checkout. Open a terminal in the folder containing `pyproject.toml` and `examples/`. You need Python 3.10 or later. These commands work offline with no installation.
+Use Python 3.10 or later. Open a terminal in the folder shown below. If you installed the library in a virtual environment, use that environment’s Python for the demo. For example, in an activated environment run `python -m nominal_sets --demo`.
 
-| Try this | macOS or Linux | Windows PowerShell |
+| What you have | macOS or Linux | Windows PowerShell |
 |---|---|---|
-| Watch the route example | `python3 -m examples` | `py -3 -m examples` |
-| Change the route yourself | `python3 -m examples --shell` | `py -3 -m examples --shell` |
-| [Which 2 stops the loop?](docs/LOOP.md) | `python3 -m examples loop --shell` | `py -3 -m examples loop --shell` |
-| [Who manages whom?](docs/ALIASES.md) | `python3 -m examples aliases --shell` | `py -3 -m examples aliases --shell` |
-| Choose another lesson | `python3 -m examples --list` | `py -3 -m examples --list` |
+| A [GitHub](https://github.com/bellissimogiorno/nominal-sets) checkout or extracted source ZIP, beside `pyproject.toml` | `python3 -m examples --shell` | `py -3 -m examples --shell` |
+| A handover ZIP, beside `START-HERE.txt` after extraction | `python3 try_it.py --shell` | `py -3 try_it.py --shell` |
+| A library installed with the indicated Python, from any folder | `python3 -m nominal_sets --demo` | `py -3 -m nominal_sets --demo` |
 
-If you use `python`, run `python -m examples`. The [runner](examples/__main__.py) opens [examples/route.py](examples/route.py). Look for `['home', 'park', 'home']`. The button still says `start`. In the second command, wait for `>>>`, type `route.instantiate("work")` and press Enter. Type `exit()` when you want to return to the terminal.
+**Look for `['home', 'park', 'home']`.** With `--shell`, type `route.instantiate("work")` at `>>>`. Both ends change to `'work'` and the button still says `'start'`. Type `exit()` to leave Python.
 
-**Already installed?** Run `python -m nominal_sets` to see the installed version, a short example to type and commands for your interpreter. The wheel contains the library and optional property tests. The source also includes the lesson files and guides.
+**With `--demo`**, Python prints both results and exits. Run the same command without `--demo` for the version and a recipe to try yourself.
+
+**No installation needed for the lessons.** To get the source, choose **Code → Download ZIP** on GitHub, extract it, and open a terminal beside `pyproject.toml`. The [runner](examples/__main__.py) starts with [the route](examples/route.py). The wheel contains the library and its optional property tests. The lesson files and guides come with the source.
 
 | What would you like to do? | Where to begin |
 |---|---|
 | Understand why the button stays the same | [Build the route yourself](#a-round-trip-in-a-dictionary) |
 | Use the package in a project | [Install it](#install-for-your-own-code), then [fill several fields in a data export](#prepare-a-delivery-for-export) |
 | Understand names in functions | [Follow a real Python closure](docs/FUNCTIONS.md) or [inspect a function as data](#keep-the-first-input) |
-| Try a bigger example | [Choose a case study](#run-a-case-study) |
+| Explore another example | [Choose a case study](#run-a-case-study) or [reuse one lesson in your project](examples/README.md#reuse-a-lesson-in-your-own-project). |
+| Test a rewrite | Solve [Which 2 stops the loop?](docs/LOOP.md) or [Who manages whom?](docs/ALIASES.md). [See the commands](#run-a-case-study). |
+| Try the loop with real ONNX models | [Optional ONNX walkthrough](optional/onnx_loop/README.md) and [script](optional/onnx_loop/with_onnx.py). The library and all 20 lessons run without ONNX. |
 | Run the tests without installing the library | Run `python3 tests/test_core.py` or `python3 tools/run_suite.py` for the whole checkout. On Windows use `py -3`. See [test options](CONTRIBUTING.md#run-a-test-file-directly). |
 | Show us a difficult rename, substitution or merge | [Share a small example](CONTRIBUTING.md#report-a-problem) or [suggest a change](CONTRIBUTING.md#propose-a-change). |
 | Check the assumptions and evidence | [Supported data and limits](docs/CORE.md#data-model-and-limits), [Haskell comparison](docs/COMPARISON.md), [published models](docs/STUDIES.md) and [reproducible tests](CONTRIBUTING.md#reproduce-a-result) |
@@ -123,7 +125,7 @@ The library has no third-party runtime dependencies. Choose the instructions tha
 
 * **Handover ZIP**. For an offline installation, run `python3 actions.py install` beside `START-HERE.txt`. This explains how to use the bundled wheel. To edit the library itself, copy `repository/` outside the extracted handover and follow the source instructions in the copy.
 * **Source checkout or unpacked source archive**. Follow the [virtual environment commands](examples/README.md#install-for-your-own-programs) or run `python -m pip install .` in an existing environment in the folder containing `pyproject.toml`.
-* **Downloaded wheel**. In its folder, run `python -m pip install --no-index ./nominal_sets-0.38.24-py3-none-any.whl`.
+* **Downloaded wheel**. In its folder, run `python -m pip install --no-index ./nominal_sets-0.40.12-py3-none-any.whl`.
 * **From PyPI**. For a published version, use `python -m pip install nominal-sets`. To work with the code in this checkout, install from source as above.
 
 Run `python -m nominal_sets --version` with that same interpreter. If you see an older version after a successful installation, try `python -I -m nominal_sets --version` in your virtual environment. This ignores `PYTHONPATH`, the current directory and user site packages. To see which file an ordinary program imports, run `python -c "import nominal_sets; print(nominal_sets.__file__)"`. The distribution uses a hyphen and the import uses an underscore. Use `python3`, `py -3` or the path to your environment’s Python in place of `python` as appropriate.
@@ -209,6 +211,8 @@ The real function returns the first input, `y`. In `λy.y`, the local parameter 
 | Bind a parameter and later supply its value | [`Abs` and substitution](docs/CORE.md#names-in-python-data) |
 | Keep several identities private while transforming data | [`Nom` and scopes](docs/CORE.md#working-with-scopes) |
 | Substitute a whole expression for a variable node | [Define your syntax](docs/CORE.md#bring-your-own-syntax) |
+| Open a run of nested binders together | [Open several layers at once](docs/CORE.md#open-several-layers-at-once) |
+| Rename a large value once after a series of swaps | [Batch renamings](docs/CORE.md#batch-renamings) |
 | Find which names are free or match two trees up to renaming | [Support, equality and unification](docs/CORE.md#equality-permutations-and-unification) |
 | Check that a rename kept every use connected to the right definition | [Compare the two binding structures](docs/LOOP.md#compare-the-bindings) |
 | Exchange ordered binders with de Bruijn syntax | [Context changes and substitution](docs/NO_LF.md#change-the-context) |
@@ -217,6 +221,13 @@ The real function returns the first input, `y`. In `λy.y`, the local parameter 
 | Check which objects can be traversed | [Data model and limits](docs/CORE.md#data-model-and-limits) |
 
 ## Run a case study
+
+| Try this from the source folder | macOS or Linux | Windows PowerShell |
+|---|---|---|
+| Watch the route example | `python3 -m examples` | `py -3 -m examples` |
+| [Which 2 stops the loop?](docs/LOOP.md) | `python3 -m examples loop --shell` | `py -3 -m examples loop --shell` |
+| [Who manages whom?](docs/ALIASES.md) | `python3 -m examples aliases --shell` | `py -3 -m examples aliases --shell` |
+| Choose by name or number | `python3 -m examples --list` | `py -3 -m examples --list` |
 
 **Can a rename exchange an employee and their manager?** Run `python -m examples aliases --shell`. Swap two aliases in a SQL query and try all sixteen ways to reconnect its four reads. With one self-manager, all sixteen return identical rows. [See which references survived](docs/ALIASES.md) and try the assertion on a query of your own.
 

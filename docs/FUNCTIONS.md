@@ -126,6 +126,8 @@ True
 
 The inverse sends `v` back to `u`, so `arg == sender` is true. Using the forward direction by mistake would send `v` to `w` and give `False`. The wrapper defers evaluation until the call. It handles positional arguments, keyword values, callbacks, callable results and nested nominal data. Python keyword strings stay fixed. Applying another permutation composes the two actions. The original function, its defaults, globals and closure cells are left untouched.
 
+You can call a function between renamings. The library can follow just the names encountered in a small argument or result. If many names need moving, it prepares a table that subsequent calls can share. [How pending moves work](DEPTH.md#consecutive-binders-and-callbacks) explains when each strategy helps.
+
 Use ordinary synchronous functions whose arguments and results admit renaming. Equality and identity tests on names are appropriate. Depending on a hint, allocation order, a mutable global or the identity of a copied container can invalidate nominal reasoning. The wrapper leaves Python exceptions and side effects alone. It does not rename data in a traceback, captured mutable state, a generator stream or a coroutine.
 
 Converting an abstraction to a private pair and back also works for an ordinary function. Open the result to compare calls. Comparing opaque functions by behaviour would require knowing their answers on all possible inputs.

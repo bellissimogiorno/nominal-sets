@@ -22,8 +22,7 @@ class ValidatorScopes(TestCase):
         # and fail once a later check opens the link at a fresh position.
         for predicate in (closure(lambda key, d, c: key == c.position, p),
                           supported(lambda d, c: p == c.position, p)):
-            with self.assertRaisesRegex(ValueError, "datum or redeemer"):
-                e.Val(predicate)
+            self.assertRaisesRegex(ValueError, "datum or redeemer", e.Val, predicate)
 
     def test_datum_and_position_travel_together(self):
         p = e.position()
@@ -58,12 +57,9 @@ class GraphOperands(TestCase):
     def test_a_bare_label_is_not_a_graph(self):
         x = Name()
         for combine in (g.Overlay, g.Connect):
-            with self.assertRaisesRegex(TypeError, "Vertex"):
-                combine(x, g.Empty())
-            with self.assertRaisesRegex(TypeError, "Vertex"):
-                combine(g.Vertex(x), x)
-        with self.assertRaisesRegex(TypeError, "Vertex"):
-            g.Restrict(Nom((x,), x))
+            self.assertRaisesRegex(TypeError, "Vertex", combine, x, g.Empty())
+            self.assertRaisesRegex(TypeError, "Vertex", combine, g.Vertex(x), x)
+        self.assertRaisesRegex(TypeError, "Vertex", g.Restrict, Nom((x,), x))
         self.assertEqual(g.public_vertices(g.Restrict(Nom((x,), g.Vertex(x)))), ())
 
 
@@ -71,8 +67,7 @@ class SystemFInspection(TestCase):
     def test_immediate_redex_requires_a_binder(self):
         for term in (f.App(f.Lam(f.nat, None), f.zero),
                      f.TApp(f.TLam(None), f.nat)):
-            with self.assertRaisesRegex(f.TypingError, "abstraction"):
-                f.is_normal(term)
+            self.assertRaisesRegex(f.TypingError, "abstraction", f.is_normal, term)
 
     def test_check_shared_arrows_without_expanding_them(self):
         # The expanded tree would have 2**1200 leaves. The two roots
@@ -99,8 +94,7 @@ class SystemFInspection(TestCase):
         for typ, other in ((f.Arrow(common, closed), f.Arrow(common, open_type)),
                            (f.Arrow(closed, common), f.Arrow(open_type, common))):
             self.assertFalse(f.typeable(f.TLam(Abs(a.name, f.var("x", typ)))))
-            with self.assertRaises(f.TypingError):
-                f.check(f.var("x", typ), other)
+            self.assertRaises(f.TypingError, f.check, f.var("x", typ), other)
 
     def test_pretty_still_renders_the_full_expression(self):
         a = f.tvar("a")

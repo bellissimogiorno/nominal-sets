@@ -85,20 +85,29 @@ def main() -> dict[str, object]:
     print("Two hikers scan each checkpoint they visit. Did they retrace their steps?")
     print("What if the scanner on the way back used different IDs?")
 
-    print("\n1. Record each visit in a tuple.")
-    print("from nominal_sets import Name")
-    print('a, b, c = Name("gate"), Name("bridge"), Name("hill")')
-    print("trail = (a, b, a, b, a)")
+    print(
+        "\n1. Record each visit in a tuple.",
+        "from nominal_sets import Name",
+        'a, b, c = Name("gate"), Name("bridge"), Name("hill")',
+        "trail = (a, b, a, b, a)",
+        sep="\n",
+    )
     a, b, c = Name("gate"), Name("bridge"), Name("hill")
     trail = (a, b, a, b, a)
-    print("Each Name is an ID. Reuse a whenever the hikers reach the gate.")
-    print("A palindrome reads the same forwards and backwards.")
-    print("This file's is_palindrome checks that rule.")
+    print(
+        "Each Name is an ID. Reuse a whenever the hikers reach the gate.",
+        "A palindrome reads the same forwards and backwards.",
+        "This file's is_palindrome checks that rule.",
+        sep="\n",
+    )
     print("is_palindrome(trail) gives", is_palindrome(trail))
 
-    print("\n2. Which checkpoint should come first on the way back?")
-    print("Save the first two visits in a list. Leave out the middle scan.")
-    print("stack = list(trail[:2])")
+    print(
+        "\n2. Which checkpoint should come first on the way back?",
+        "Save the first two visits in a list. Leave out the middle scan.",
+        "stack = list(trail[:2])",
+        sep="\n",
+    )
     stack = list(trail[:2])
     print("We use the list as a stack. pop() takes off the last item.")
     print("stack.pop() == b gives", stack.pop() == b)
@@ -116,18 +125,24 @@ def main() -> dict[str, object]:
           is_palindrome((a, b, b, a), middle_is_first=True))
     print("The four-scan trail has no single middle scan.")
 
-    print("\n4. On a new trip, the scanners use different IDs.")
-    print('x, y = Name("X"), Name("Y")')
-    print("outward = (a, b, b)")
-    print("homeward = (x, x, y)")
+    print(
+        "\n4. On a new trip, the scanners use different IDs.",
+        'x, y = Name("X"), Name("Y")',
+        "outward = (a, b, b)",
+        "homeward = (x, x, y)",
+        sep="\n",
+    )
     x, y = Name("X"), Name("Y")
     outward, homeward = (a, b, b), (x, x, y)
     print("The bridge was scanned twice. [::-1] reverses the outward tuple.")
     print("outward[::-1] == homeward gives", outward[::-1] == homeward)
-    print("This file's return_map calls unify from nominal_sets. It looks for")
-    print("a one-to-one change of IDs, called a permutation. Each ID must")
-    print("always map to the same ID. Two different IDs must stay different.")
-    print("rename = return_map(outward, homeward)")
+    print(
+        "This file's return_map calls unify from nominal_sets. It looks for",
+        "a one-to-one change of IDs, called a permutation. Each ID must",
+        "always map to the same ID. Two different IDs must stay different.",
+        "rename = return_map(outward, homeward)",
+        sep="\n",
+    )
     rename = return_map(outward, homeward)
     assert rename is not None
     print("rename.apply((a, b)) == (y, x) gives", rename.apply((a, b)) == (y, x))

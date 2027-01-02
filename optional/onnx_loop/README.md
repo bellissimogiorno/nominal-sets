@@ -4,6 +4,8 @@ A loop reads `p_N` to decide whether to continue. It should always read a consta
 
 This is an optional extension to [the short lesson](../../docs/LOOP.md). You can start here if you know ONNX. The [short Python example](../../examples/loop.py) works without ONNX or NumPy. The [extension package](../__init__.py) and `nominal_onnx.py` come with the source archive. Installing the Nominal Sets wheel alone gives you the library.
 
+**What do I need?** For Nominal Sets and all 20 lessons, just Python. For the real models on this page, install ONNX and NumPy separately. Let pip install ONNX’s own dependencies, including protobuf and ml_dtypes. This example uses ONNX’s Python reference evaluator. It needs neither ONNX Runtime nor ONNX Script.
+
 ## Run the experiment
 
 Open a terminal beside `pyproject.toml`. Run `python3 optional/onnx_loop/with_onnx.py --help` to see the options before installing anything. On Windows, use `py -3` in place of `python3`.
@@ -97,6 +99,25 @@ The four 2s come from the false branch. No loop ran, so they tell us nothing abo
 
 After the repair the assertion returned quietly. That means the repaired model passed the binding check. By default `results(captured)` takes the true branch. The four 16s then confirm the repair on our test inputs.
 
+## Which inputs do the nodes use?
+
+Stay in the same session. Make new models so we can inspect the faulty copy again after the repair. The adapter gives each graph definition a binder. Open all the outer graph’s binders together and look for the resulting input names in the nodes, including their nested graphs.
+
+```pycon
+>>> from nominal_sets import open_prefix, support
+>>> def used_inputs(model):
+...     declarations, graph = open_prefix(bindings(model))
+...     inputs, dense, sparse, nodes, outputs, annotations = graph
+...     used = support(nodes)
+...     return [name.hint for name in inputs if name in used]
+...
+>>> [used_inputs(model) for model in make_models()]
+[['C', 'X'], ['p_C', 'p_X'], ['p_C', 'p_X', 'p_N']]
+
+```
+
+Only the edited copy reads the third input. The test uses name identity. The hint simply displays the answer. Using `support(graph)` would also count the input list itself and report every input. This inspection shows a change in the set of inputs mentioned by this fixture. A rewrite can still redirect one use while keeping that set unchanged. Use the full comparison to check each connection.
+
 ## What the comparison establishes
 
 [The example adapter](nominal_onnx.py) supplies the ONNX rules. It resolves each model independently, using a fresh `Name` for each definition. A child graph inherits the definitions visible at its enclosing node. An initializer that provides an input's default shares that input's binding. The adapter records references in node inputs, graph outputs, defaults and `value_info`. It wraps each graph in `Abs` objects in declaration order. Nominal Sets compares the resulting terms with `alpha_eq`. The paths in the diagnostic help explain a failed comparison.
@@ -172,7 +193,7 @@ One test also runs `rename_edges=False` on the installed ONNX, with no injected 
 
 How do we catch an implementation that ignores the flag altogether? A separate test inserts an `Identity` between the top-level `If` and the model output. The intermediate value `bridge` has no annotation. With `rename_edges=False` it should stay `bridge`. With `True` it should become `p_bridge`. Both names must still connect the same producer to the same reader. This checks the flag at the top level. Recursive calls need their own spelling checks.
 
-With ONNX 1.24.0 and NumPy available, expect 27 tests and `OK` with no skips. If you see `OK (skipped=24)`, only the three command-line checks ran. They cover help, unexpected arguments, missing packages and an earlier startup import. Use the same interpreter for installation and testing.
+With ONNX 1.24.0 and NumPy available, expect 28 tests and `OK` with no skips. If you see `OK (skipped=25)`, only the three command-line checks ran. They cover help, unexpected arguments, missing packages and an earlier startup import. Use the same interpreter for installation and testing.
 
 ```sh
 python -m unittest discover -s optional/onnx_loop

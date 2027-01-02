@@ -131,14 +131,20 @@ def main():
     before = ORIGINAL
     renamed = check_rewrite(swap)
     missed = candidate("abba")
-    print("Who manages whom?")
-    print("Each row in staff gives a person's id and their manager's id, if any.")
-    print("The first occurrence of staff represents the employee, the second their manager.")
+    print(
+        "Who manages whom?",
+        "Each row in staff gives a person's id and their manager's id, if any.",
+        "The first occurrence of staff represents the employee, the second their manager.",
+        sep="\n",
+    )
     print("\nOriginal query\n" + before)
     print("\nSwap the table aliases but forget to change the first line.\n" + missed)
-    print("\nIf 1 reports to 2, the output changes from (1, 2) to (2, 1).")
-    print("The column labels stayed put. The IDs underneath them changed places.")
-    print("Declaration 1 is the table after FROM. Declaration 2 is the table after JOIN.")
+    print(
+        "\nIf 1 reports to 2, the output changes from (1, 2) to (2, 1).",
+        "The column labels stayed put. The IDs underneath them changed places.",
+        "Declaration 1 is the table after FROM. Declaration 2 is the table after JOIN.",
+        sep="\n",
+    )
     print(explain("abba"))
     print("\nRepair the SELECT line.\n" + renamed)
     original_term, fixed_term, missed_term = map(term, (before, renamed, missed))
@@ -151,9 +157,12 @@ def main():
         print("Leaving the query alone preserves the links but fails the requested swap.")
     else:
         raise RuntimeError("A no-op passed the requested rename.")
-    print("\nKeep FROM staff AS b and JOIN staff AS a. Choose a or b before each dot.")
-    print("Read left to right, twice in SELECT and twice in ON. That gives 16 choices.")
-    print("The missed edit uses a.id, b.id, b.manager, a.id. Its code is abba.")
+    print(
+        "\nKeep FROM staff AS b and JOIN staff AS a. Choose a or b before each dot.",
+        "Read left to right, twice in SELECT and twice in ON. That gives 16 choices.",
+        "The missed edit uses a.id, b.id, b.manager, a.id. Its code is abba.",
+        sep="\n",
+    )
     try:
         import sqlite3
     except ImportError:
@@ -168,31 +177,40 @@ def main():
         print("The column labels are (employee, manager) in both queries.")
         print("Chain, original ", original)
         print("Chain, abba     ", changed)
-        print("In abba the values come from (manager ID, employee ID), in that order.")
-        print("Employee 3 has no manager. The LEFT JOIN keeps that employee.")
-        print("SQL NULL appears as None. The faulty query puts it in the employee column.")
+        print(
+            "In abba the values come from (manager ID, employee ID), in that order.",
+            "Employee 3 has no manager. The LEFT JOIN keeps that employee.",
+            "SQL NULL appears as None. The faulty query puts it in the employee column.",
+            sep="\n",
+        )
     accepted = survivors()
     print("\nThe reference check needs no sample rows.")
     print("Binding Check accepts", accepted)
     if accepted != ["baba"] or candidate(accepted[0]) != renamed:
         raise RuntimeError("The unique repair must be the simultaneous swap.")
-    print("baba reads from the employee, manager, employee and manager rows, in order.")
-    print("\nWhere did this example come from?")
-    print("In the original query, b.id AS manager reads the manager's ID.")
-    print("In the faulty query, the same text reads the employee's ID.")
-    print("A bug in a proposed ONNX change inspired this puzzle (PR #9241).")
-    print("ONNX is a format for exchanging machine learning models.")
-    print("A rename changed input N to p_N and constant p_N to p_p_N.")
-    print("The loop still read p_N. Its limit now came from the input.")
-    print("An adapter traced the reads. Nominal Sets could detect the change")
-    print("without running either model. Both models passed ONNX validation.")
-    print("Start at 2. Passes 0, 1 and 2 double it to 4, 8 and 16.")
-    print("After pass i, continue only if i < p_N. Pass 0 always runs here.")
-    print("With N = 2, both returned 16.")
-    print("With N = 1, the original returned 16 and the faulty version returned 8.")
-    print("The contributor confirmed the bug and revised the proposal.")
-    print("Validation then rejected this particular name collision.")
-    print("https://github.com/onnx/onnx/pull/9241")
-    print("In both examples the spelling stayed the same. The source changed.")
+    print(
+        "baba reads from the employee, manager, employee and manager rows, in order.",
+        "",
+        "Where did this example come from?",
+        "In the original query, b.id AS manager reads the manager's ID.",
+        "In the faulty query, the same text reads the employee's ID.",
+        "A bug in a proposed ONNX change inspired this puzzle (PR #9241).",
+        "ONNX is a format for exchanging machine learning models.",
+        "Originally, the loop read its limit from p_N, a constant equal to 2.",
+        "A rename changed input N to p_N and constant p_N to p_p_N.",
+        "The loop still read p_N. Its limit now came from the input.",
+        "An adapter traced the reads. Nominal Sets could detect the change",
+        "without running either model. Both models passed ONNX validation.",
+        "The value being doubled also starts at 2. It is separate from the limit.",
+        "Passes 0, 1 and 2 double it to 4, 8 and 16.",
+        "After pass i, continue only if i < p_N. Pass 0 always runs here.",
+        "With N = 2, both returned 16.",
+        "With N = 1, the original returned 16 and the faulty version returned 8.",
+        "The contributor confirmed the bug and revised the proposal.",
+        "Validation then rejected this particular name collision.",
+        "https://github.com/onnx/onnx/pull/9241",
+        "In both examples the spelling stayed the same. The source changed.",
+        sep="\n",
+    )
     return dict(before=before, missed=missed, renamed=renamed, accepted=accepted,
                 original_term=original_term, missed_term=missed_term, fixed_term=fixed_term)

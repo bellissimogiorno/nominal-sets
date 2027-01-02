@@ -12,21 +12,18 @@ if __name__ == "__main__":
     run = run_path(str(helper))["run"]
     raise SystemExit(run(__file__, __doc__))
 
-from contextlib import redirect_stdout
-from io import StringIO
-from pathlib import Path
 import re
-import unittest
 
 from examples.loop import condition, main, new_limit, old_limit, run, spellings
 from nominal_sets import Abs, Name, alpha_eq, support
+from tests._checks import CommandCase, ROOT, capture
 
 
-class LoopTests(unittest.TestCase):
+class LoopTests(CommandCase):
     def test_the_two_opening_functions_choose_the_limits_used_by_the_lesson(self):
         # Run the actual text, then check the miniature Python functions
         # against the independently built terms at each pass.
-        guide = Path(__file__).resolve().parents[1] / "docs/LOOP.md"
+        guide = ROOT / "docs/LOOP.md"
         text = guide.read_text(encoding="utf-8")
         blocks = re.findall(r"```python\n(.*?)```", text.split("## ", 1)[0], re.S)
         self.assertEqual(len(blocks), 2)
@@ -36,8 +33,7 @@ class LoopTests(unittest.TestCase):
         old, new = namespace["old_limit"], namespace["new_limit"]
         self.assertEqual((old(2), new(2)), (2, 2))
         self.assertEqual((old(3), new(3)), (2, 3))
-        with redirect_stdout(StringIO()):
-            versions = main()
+        versions, _ = capture(main)
         for n in (0, 1, 2, 3, 7):
             self.assertEqual((old_limit(n), new_limit(n)), (old(n), new(n)))
             for version, choose in (("before", old), ("renamed", old), ("captured", new)):
@@ -48,18 +44,16 @@ class LoopTests(unittest.TestCase):
                     self.assertEqual(run(versions[version], n), 2 * 2 ** (choose(n) + 1))
 
     def test_lesson_compares_the_conditions_it_leaves_at_the_prompt(self):
-        out = StringIO()
-        with redirect_stdout(out):
-            objects = main()
+        objects, report = capture(main)
         before, renamed, captured = (objects[key] for key in ("before", "renamed", "captured"))
         self.assertFalse(support((before, renamed, captured)))
         self.assertTrue(alpha_eq(before, renamed))
         self.assertFalse(alpha_eq(before, captured))
-        self.assertIn("old_limit(2), new_limit(2)  give (2, 2)", out.getvalue())
-        self.assertIn("old_limit(3), new_limit(3)  give (2, 3)", out.getvalue())
-        self.assertIn("alpha_eq(before, renamed)  gives True", out.getvalue())
-        self.assertIn("alpha_eq(before, captured)  gives False", out.getvalue())
-        rows = [line.split() for line in out.getvalue().splitlines() if line.startswith(" ")]
+        self.assert_contains(
+            report, "old_limit(2), new_limit(2)  give (2, 2)", "old_limit(3), new_limit(3)  give (2, 3)",
+            "alpha_eq(before, renamed)  gives True", "alpha_eq(before, captured)  gives False",
+        )
+        rows = [line.split() for line in report.splitlines() if line.startswith(" ")]
         self.assertEqual(rows, [
             ["N", "before", "renamed", "captured"],
             ["2", "16", "16", "16"],
@@ -69,14 +63,12 @@ class LoopTests(unittest.TestCase):
         ])
 
     def test_loop_results_match_the_onnx_table_without_optional_imports(self):
-        root = Path(__file__).resolve().parents[1]
-        guide = (root / "optional/onnx_loop/README.md").read_text(encoding="utf-8")
+        guide = (ROOT / "optional/onnx_loop/README.md").read_text(encoding="utf-8")
         table = guide.split("| N | Original | Renamed | Captured |\n", 1)[1].split("\n\n", 1)[0]
         rows = [tuple(map(int, line.strip("|").split("|"))) for line in table.splitlines()[1:]]
         self.assertEqual(len(rows), 4)
         self.assertEqual({row[0] for row in rows}, {0, 1, 2, 3})
-        with redirect_stdout(StringIO()):
-            versions = main()
+        versions, _ = capture(main)
         for n, original, correct, faulty in rows:
             with self.subTest(n=n):
                 self.assertEqual((original, correct, faulty), (16, 16, 2 ** (n + 2)))
@@ -87,8 +79,7 @@ class LoopTests(unittest.TestCase):
     def test_a_correct_binding_alone_cannot_establish_a_prefix_change(self):
         # Even "renamed = before" passes alpha_eq and every numerical check.
         # Inspect the actual names independently of the helper in the lesson.
-        with redirect_stdout(StringIO()):
-            versions = main()
+        versions, _ = capture(main)
         original = ("N", "p_N", "p_N")
         prefixed = tuple("p_" + name for name in original)
         for label, expected in (("before", original), ("renamed", prefixed),
@@ -142,10 +133,8 @@ class LoopTests(unittest.TestCase):
         for names in (("i", "x", "i"), ("x", "i", "i")):
             with self.subTest(names=names), self.assertRaisesRegex(ValueError, "reserved"):
                 condition(*names)
-        with self.assertRaisesRegex(ValueError, "Unknown operand 'z'"):
-            condition("x", "y", "z")
-        with self.assertRaisesRegex(TypeError, "strings"):
-            condition("x", "y", Name("x"))
+        self.assertRaisesRegex(ValueError, "Unknown operand 'z'", condition, "x", "y", "z")
+        self.assertRaisesRegex(TypeError, "strings", condition, "x", "y", Name("x"))
 
     def test_run_rejects_invalid_inputs_and_limits_the_number_of_passes(self):
         term = condition("x", "y", "x")
@@ -153,8 +142,7 @@ class LoopTests(unittest.TestCase):
             with self.subTest(n=n), self.assertRaisesRegex(TypeError, "integer"):
                 run(term, n)
         self.assertEqual(run(term, 999), 2 ** 1001)
-        with self.assertRaisesRegex(ValueError, "1,000 passes"):
-            run(term, 1000)
+        self.assertRaisesRegex(ValueError, "1,000 passes", run, term, 1000)
         self.assertEqual(run(condition("x", "y", "y"), 1000), 16)
 
     def test_bad_bindings_cannot_hide_behind_equal_values(self):

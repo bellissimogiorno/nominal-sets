@@ -111,10 +111,13 @@ def main() -> dict[str, object]:
     print("One depot can spare three crates. Two others need one and two.")
     print("How can we fill both requests? Which depot IDs matter at the end?")
 
-    print("\n1. Describe the change in stock at each depot.")
-    print("from nominal_sets import Name")
-    print('a, b, c = Name("North"), Name("East"), Name("West")')
-    print("changes = ((a, -3), (b, 1), (c, 2))")
+    print(
+        "\n1. Describe the change in stock at each depot.",
+        "from nominal_sets import Name",
+        'a, b, c = Name("North"), Name("East"), Name("West")',
+        "changes = ((a, -3), (b, 1), (c, 2))",
+        sep="\n",
+    )
     a, b, c = Name("North"), Name("East"), Name("West")
     changes = ((a, -3), (b, 1), (c, 2))
     print("A Name is one depot ID. Reuse it every time that depot appears.")
@@ -123,24 +126,36 @@ def main() -> dict[str, object]:
           sum(amount for depot, amount in changes))
     print("Zero means we can balance the stock using just these depots.")
 
-    print("\n2. Where should the crates go?")
-    print("This file's plan_transfers pairs senders with receivers in input order.")
-    print("Each move is a tuple of sender, receiver and number of crates.")
-    print("plan = plan_transfers(changes)")
+    print(
+        "\n2. Where should the crates go?",
+        "This file's plan_transfers pairs senders with receivers in input order.",
+        "Each move is a tuple of sender, receiver and number of crates.",
+        "plan = plan_transfers(changes)",
+        sep="\n",
+    )
     plan = plan_transfers(changes)
     print("plan == ((a, b, 1), (a, c, 2)) gives", plan == ((a, b, 1), (a, c, 2)))
-    print("North sends one crate east and two west.")
-    print("What if West needs three crates? Now -3 + 1 + 3 leaves one missing.")
-    print("The planner raises ValueError whenever the changes fail to sum to zero.")
+    print(
+        "North sends one crate east and two west.",
+        "What if West needs three crates? Now -3 + 1 + 3 leaves one missing.",
+        "The planner raises ValueError whenever the changes fail to sum to zero.",
+        sep="\n",
+    )
 
-    print("\n3. Could we send all three crates through another depot?")
-    print('d = Name("Hub")')
-    print("via = ((a, d, 3), (d, b, 1), (d, c, 2))")
+    print(
+        "\n3. Could we send all three crates through another depot?",
+        'd = Name("Hub")',
+        "via = ((a, d, 3), (d, b, 1), (d, c, 2))",
+        sep="\n",
+    )
     d = Name("Hub")
     via = ((a, d, 3), (d, b, 1), (d, c, 2))
-    print("net_changes adds the gains and losses and drops zero entries.")
-    print("Each depot appears once in changes. Convert both sets of totals")
-    print("to dictionaries so we can compare them regardless of row order.")
+    print(
+        "net_changes adds the gains and losses and drops zero entries.",
+        "Each depot appears once in changes. Convert both sets of totals",
+        "to dictionaries so we can compare them regardless of row order.",
+        sep="\n",
+    )
     print("dict(net_changes(via)) == dict(changes) gives",
           dict(net_changes(via)) == dict(changes))
     print("from nominal_sets import support")
@@ -150,9 +165,12 @@ def main() -> dict[str, object]:
           support(net_changes(via)) == {a, b, c})
     print("The hub receives three and sends three. Its stock ends unchanged.")
 
-    print("\n4. What if the hub supplies the crates instead of North?")
-    print("from nominal_sets import swap")
-    print("renamed = swap(changes, a, d)")
+    print(
+        "\n4. What if the hub supplies the crates instead of North?",
+        "from nominal_sets import swap",
+        "renamed = swap(changes, a, d)",
+        sep="\n",
+    )
     renamed = swap(changes, a, d)
     print("swap exchanges two IDs everywhere in a value. Try swapping them")
     print("before planning and compare with swapping them in the finished plan.")

@@ -39,30 +39,45 @@ def main() -> dict[str, object]:
     """Compare Python calls with a program we can inspect one piece at a time."""
     print("1. Take two inputs, one at a time. Can you keep the first?")
     pick = lambda x: lambda y: x
-    print("pick = lambda x: lambda y: x")
-    print('pick("y") returns a function that remembers "y". Now call it with "z".')
-    print("The final x tells Python which input to return. The arrow shows the answer.")
+    print(
+        "pick = lambda x: lambda y: x",
+        'pick("y") returns a function that remembers "y". Now call it with "z".',
+        "The final x tells Python which input to return. The arrow shows the answer.",
+        sep="\n",
+    )
     print(f'pick("y")("z") → {pick("y")("z")!r}')
 
-    print("\n2. Build the same function as data so we can inspect its parameters.")
-    print("This tiny language has variables, functions and calls. We can build")
-    print("them without giving inputs types. That is what ‘untyped’ means here.")
+    print(
+        "\n2. Build the same function as data so we can inspect its parameters.",
+        "This tiny language has variables, functions and calls. We can build",
+        "them without giving inputs types. That is what ‘untyped’ means here.",
+        sep="\n",
+    )
     x, y, z = Name("x"), Name("y"), Name("z")
-    print("from nominal_sets import Name, alpha_eq, support")
-    print("from nominal_sets.untyped_lambda import App, Var, lam, whnf")
-    print('x, y, z = Name("x"), Name("y"), Name("z")')
-    print("Each Name is a distinct marker. Var(x) represents a use of x.")
-    print("lam(y, body) builds Lam(Abs(y, body)). Abs links the parameter y")
-    print("to its uses in the body. The inner function below only uses x.")
+    print(
+        "from nominal_sets import Name, alpha_eq, support",
+        "from nominal_sets.untyped_lambda import App, Var, lam, whnf",
+        'x, y, z = Name("x"), Name("y"), Name("z")',
+        "Each Name is a distinct marker. Var(x) represents a use of x.",
+        "lam(y, body) builds Lam(Abs(y, body)). Abs links the parameter y",
+        "to its uses in the body. The inner function below only uses x.",
+        sep="\n",
+    )
     keep_first = lam(x, lam(y, Var(x)))
-    print("keep_first = lam(x, lam(y, Var(x)))")
-    print("Read λx. as Python's lambda x followed by a colon. The body comes next.")
-    print("In this notation keep_first is λx.λy.x. A space means a call, so f y means f(y).")
+    print(
+        "keep_first = lam(x, lam(y, Var(x)))",
+        "Read λx. as Python's lambda x followed by a colon. The body comes next.",
+        "In this notation keep_first is λx.λy.x. A space means a call, so f y means f(y).",
+        sep="\n",
+    )
 
     # Deliberately pass the very same y that the inner function binds.
-    print("\n3. Supply y first. How will we tell it apart from the inner parameter y?")
-    print("App builds a call. Here whnf evaluates until it reaches a function")
-    print("waiting for input two.")
+    print(
+        "\n3. Supply y first. How will we tell it apart from the inner parameter y?",
+        "App builds a call. Here whnf evaluates until it reaches a function",
+        "waiting for input two.",
+        sep="\n",
+    )
     result = whnf(App(keep_first, Var(y)))
     print("result = whnf(App(keep_first, Var(y)))")
     # Choose a convenient name to display the parameter. The stored function

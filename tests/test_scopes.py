@@ -93,8 +93,7 @@ class ScopeTests(unittest.TestCase):
     def test_open_at_avoids_capture(self):
         x, y, z = Name("x"), Name("y"), Name("z")
         term = Abs(x, (x, y, Abs(z, (x, z))))
-        with self.assertRaises(ValueError):
-            term.open_at(y)
+        self.assertRaises(ValueError, term.open_at, y)
         # z is bound inside the body. Opening at z must keep the two
         # occurrences in the innermost pair distinct.
         w = Name("w")
@@ -153,14 +152,11 @@ class ScopeTests(unittest.TestCase):
 
     def test_support_validates_every_branch(self):
         x = Name()
-        with self.assertRaises(ValueError):
-            support(Abs(x, (x, x, {"bad": float("nan")})))
-        with self.assertRaises(TypeError):
-            support(Nom((x,), {"ok": x, 1: None}))
+        self.assertRaises(ValueError, support, Abs(x, (x, x, {"bad": float("nan")})))
+        self.assertRaises(TypeError, support, Nom((x,), {"ok": x, 1: None}))
         cycle = {}
         cycle["loop"] = Abs(x, cycle)
-        with self.assertRaises(ValueError):
-            support(cycle)
+        self.assertRaises(ValueError, support, cycle)
 
     def test_nested_scope_depth_matters(self):
         a, b, x, y = (Name() for _ in range(4))

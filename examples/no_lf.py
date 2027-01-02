@@ -130,22 +130,31 @@ def redeem():
 
 def main() -> dict[str, object]:
     """Follow references in a calculation, its proof and a choice of services."""
-    print("1. Which input does the function use?")
-    print("No is a language for describing programs and proofs. This Python")
-    print("example models a tiny part of it. Start with a familiar calculation.")
+    print(
+        "1. Which input does the function use?",
+        "No is a language for describing programs and proofs. This Python",
+        "example models a tiny part of it. Start with a familiar calculation.",
+        sep="\n",
+    )
     print("(lambda f: f(0))(lambda x: x) gives", (lambda f: f(0))(lambda x: x))
-    print("The first function calls its input on zero. The second returns its input.")
-    print("term = program()    # build the calculation as a tree of Python objects")
-    print("Lit(0) represents zero. App(f, Lit(0)) represents a call to f. Lam builds")
-    print("a function. Abs links a parameter, a Name object, to its uses.")
+    print(
+        "The first function calls its input on zero. The second returns its input.",
+        "term = program()    # build the calculation as a tree of Python objects",
+        "Lit(0) represents zero. App(f, Lit(0)) represents a call to f. Lam builds",
+        "a function. Abs links a parameter, a Name object, to its uses.",
+        sep="\n",
+    )
     term = program()
-    print("No uses numbers called de Bruijn indices to record how far back to look.")
-    print("Read (λ. body) as a function, (f x) as f(x), and #0 as the nearest")
-    print("parameter. So (λ. #0) returns its input. Plain 0 is still the number zero.")
-    print("The display leaves out parameter types and binder sorts. The tree keeps them.")
-    print("Can we change names to distances and back without changing the program?")
-    print("to_indices replaces variable references with distances. from_indices")
-    print("gives each parameter a new name and links its uses back to it.")
+    print(
+        "No uses numbers called de Bruijn indices to record how far back to look.",
+        "Read (λ. body) as a function, (f x) as f(x), and #0 as the nearest",
+        "parameter. So (λ. #0) returns its input. Plain 0 is still the number zero.",
+        "The display leaves out parameter types and binder sorts. The tree keeps them.",
+        "Can we change names to distances and back without changing the program?",
+        "to_indices replaces variable references with distances. from_indices",
+        "gives each parameter a new name and links its uses back to it.",
+        sep="\n",
+    )
     print("from_indices(to_indices(term)) == term gives", from_indices(to_indices(term)) == term)
 
     print("\n2. Will the result still have the type BASE, meaning a number, at each step?")
@@ -170,13 +179,16 @@ def main() -> dict[str, object]:
     f, x = Name("f"), Name("x")
     body = Abs(f, Lam(BASE, Abs(x, App(f, x))))
     applied = body.instantiate(x)
-    print("from nominal_sets import Name, Abs, support")
-    print("from nominal_sets.no_lf import BASE, Lam, App, to_indices")
-    print('f, x = Name("f"), Name("x")')
-    print("body = Abs(f, Lam(BASE, Abs(x, App(f, x))))")
-    print("applied = body.instantiate(x)")
-    print("The outer Abs makes f a slot to fill. The inner Abs marks the local input.")
-    print("Give to_indices the list of outside names, nearest first.")
+    print(
+        "from nominal_sets import Name, Abs, support",
+        "from nominal_sets.no_lf import BASE, Lam, App, to_indices",
+        'f, x = Name("f"), Name("x")',
+        "body = Abs(f, Lam(BASE, Abs(x, App(f, x))))",
+        "applied = body.instantiate(x)",
+        "The outer Abs makes f a slot to fill. The inner Abs marks the local input.",
+        "Give to_indices the list of outside names, nearest first.",
+        sep="\n",
+    )
     print("display(to_indices(applied, [x])) gives", display(to_indices(applied, [x])))
     print("#1 skips the local input to find the outside function. #0 reads that input.")
     print("Does support still find the outside name?")
@@ -185,32 +197,41 @@ def main() -> dict[str, object]:
     # The full indexed proof is available as display(proof_tree) in the shell.
     evidence = open_result()
     proof_tree = db.encode(evidence)
-    print("Try the same counting in a proof. In (lambda x: f(x))(y) the names")
-    print("f and y come from outside. The function adds a local name x.")
-    print("Each name has a matching assumption about its type.")
-    print("Call them hf, hx and hy. Where is hf inside the function? Count from zero.")
-    print("The helper open_result declares f, y, hf, hy and then x and hx.")
-    print("Counting backwards gives [hx, x, hy, hf, y, f]. Skip three to reach hf at #3.")
+    print(
+        "Try the same counting in a proof. In (lambda x: f(x))(y) the names",
+        "f and y come from outside. The function adds a local name x.",
+        "Each name has a matching assumption about its type.",
+        "Call them hf, hx and hy. Where is hf inside the function? Count from zero.",
+        "The helper open_result declares f, y, hf, hy and then x and hx.",
+        "Counting backwards gives [hx, x, hy, hf, y, f]. Skip three to reach hf at #3.",
+        sep="\n",
+    )
     print("Does the proof from open_result() survive conversion both ways?", db.decode(proof_tree) == evidence)
 
-    print("\n4. One ticket for trip 17 buys a seat or a refund. Can we offer both?")
-    print("We can also check how often a program uses each input. A ticket")
-    print("must be used exactly once on whichever path the passenger takes.")
-    print("from nominal_sets import no_core as lf, free_counts")
-    print("Here lf models choices. lf.Pair lists alternatives.")
-    print("lf.With describes their types. Each choice must use the ticket once.")
+    print(
+        "\n4. One ticket for trip 17 buys a seat or a refund. Can we offer both?",
+        "We can also check how often a program uses each input. A ticket",
+        "must be used exactly once on whichever path the passenger takes.",
+        "from nominal_sets import no_core as lf, free_counts",
+        "Here lf models choices. lf.Pair lists alternatives.",
+        "lf.With describes their types. Each choice must use the ticket once.",
+        sep="\n",
+    )
     service, goal = redeem()
     lf.check(service, goal)
     desk, ticket = Name("desk"), Name("ticket")
     offered = lf.App(lf.App(lf.App(service, 17), desk), ticket)
     choices = lf.whnf(offered)
-    print("service, goal = redeem()    # the program and its promised type")
-    print("lf.check(service, goal) passed. Now supply the trip, desk and ticket.")
-    print("Each lf.App supplies one argument. Read the innermost call first.")
-    print('desk, ticket = Name("desk"), Name("ticket")')
-    print("offered = lf.App(lf.App(lf.App(service, 17), desk), ticket)")
-    print("choices = lf.whnf(offered)    # evaluate just until the pair is visible")
-    print("Count mentions of the ticket across both alternatives.")
+    print(
+        "service, goal = redeem()    # the program and its promised type",
+        "lf.check(service, goal) passed. Now supply the trip, desk and ticket.",
+        "Each lf.App supplies one argument. Read the innermost call first.",
+        'desk, ticket = Name("desk"), Name("ticket")',
+        "offered = lf.App(lf.App(lf.App(service, 17), desk), ticket)",
+        "choices = lf.whnf(offered)    # evaluate just until the pair is visible",
+        "Count mentions of the ticket across both alternatives.",
+        sep="\n",
+    )
     print("free_counts(choices)[ticket] gives", free_counts(choices)[ticket])
     print("lf.Proj picks the first or second alternative. Try each separately.")
     for side, label in (("fst", "seat"), ("snd", "refund")):

@@ -579,12 +579,12 @@ def _render(node: Type | Term, diagnostic: dict[Name, str] | None = None) -> str
     skipped: dict[str, dict[str, int]] = {}
 
     def reserve(n: Name) -> tuple[str, str, int]:
-        """Return the spelling and the suffix cursor to restore on scope exit."""
+        """Return the spelling and actual suffix, so siblings skip occupied gaps."""
         base = n.hint if n.hint.isidentifier() else ("X" if n.sort == "type" else "x")
         # Many variables may share one hint. Resume the suffix search
         # instead of trying x, x1, x2, ... again from the beginning.
-        start = index = suffixes.get(base, 0)
-        choice = base if not start else f"{base}{index}"
+        index = suffixes.get(base, 0)
+        choice = base if not index else f"{base}{index}"
         while choice in suffixes:
             # Skip x1 once, even if thousands of variables want x.
             # Should x1 leave scope, x can try that suffix again.
@@ -595,7 +595,7 @@ def _render(node: Type | Term, diagnostic: dict[Name, str] | None = None) -> str
             suffixes[base] = index + 1
         suffixes[choice] = 1
         spellings[n] = choice
-        return choice, base, start
+        return choice, base, index
 
     def release(local: str, base: str, suffix: int) -> None:
         """Make a bound spelling available to every hint it blocked."""
@@ -612,14 +612,18 @@ def _render(node: Type | Term, diagnostic: dict[Name, str] | None = None) -> str
     # its own text. _run suspends the parent while visiting each child.
     pieces: list[str] = []
 
+    def variable(t: TVar | Var) -> None:
+        name = t.name
+        _require_sort(name, "type" if isinstance(t, TVar) else "term")
+        pieces.append(spellings.get(name) or reserve(name)[0])
+
     def visit(t: Type | Term, context: int = 0) -> Generator[tuple, None, None]:
         # A shared arrow type can have exponentially many printed
         # occurrences. Do not expand them all to explain a mismatch.
         if diagnostic is not None and len(pieces) >= 256:
             return
         if isinstance(t, (TVar, Var)):
-            _require_sort(t.name, "type" if isinstance(t, TVar) else "term")
-            pieces.append(spellings.get(t.name) or reserve(t.name)[0])
+            variable(t)
             return
 
         # context is the minimum precedence allowed without parentheses.
@@ -648,9 +652,23 @@ def _render(node: Type | Term, diagnostic: dict[Name, str] | None = None) -> str
             release(local, base, suffix)
             _restore(spellings, name, previous)
         elif isinstance(t, App):
-            yield t.function, 1
-            pieces.append(" ")
-            yield t.argument, 3
+            # In f x y z the entire left spine has the same precedence.
+            # Only the head and arguments need their own visitor frames.
+            applications = [t]
+            t = t.function
+            while type(t) is App:
+                applications.append(t)
+                t = t.function
+            yield t, 1
+            for application in reversed(applications):
+                pieces.append(" ")
+                argument = application.argument
+                # Variables need no parentheses or suspended visitor.
+                # Keep diagnostic rendering subject to its piece limit.
+                if type(argument) is Var and diagnostic is None:
+                    variable(argument)
+                else:
+                    yield argument, 3
         elif isinstance(t, TApp):
             # Group the applied term in (k x)[A], but keep g[A][B] compact.
             yield t.function, 2

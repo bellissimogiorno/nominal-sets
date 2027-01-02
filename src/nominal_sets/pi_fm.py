@@ -199,6 +199,18 @@ def early_transitions(process: Process, message: Name) -> tuple[Residual, ...]:
     return tuple(results)
 
 
+def _without_idle(p: Process) -> Process:
+    """Strip idle neighbours, even in a deeply nested row."""
+    while isinstance(p, Parallel):
+        if _idle(p.left):
+            p = p.right
+        elif _idle(p.right):
+            p = p.left
+        else:
+            break
+    return p
+
+
 def _trace(p: Process) -> list[tuple] | None:
     """Read one sequential interaction, or defer to the parallel rules.
 
@@ -233,14 +245,9 @@ def _trace(p: Process) -> list[tuple] | None:
                     symbols[x] = None
                 p = p.scope._body
             case Parallel():
-                # Strip idle neighbours, even in a deeply nested row.
-                while isinstance(p, Parallel):
-                    if _idle(p.left):
-                        p = p.right
-                    elif _idle(p.right):
-                        p = p.left
-                    else:
-                        return None  # Both sides may act. Use the full rules.
+                p = _without_idle(p)
+                if isinstance(p, Parallel):
+                    return None  # Both sides may act. Use the full rules.
             case Tau():
                 while isinstance(p, Tau):
                     events.append(_SILENT)
@@ -274,6 +281,12 @@ def bisimilar(left: Process, right: Process, *, mode: _Mode = "late") -> bool:
     memo: dict[tuple, bool] = {}
 
     def compare(p: Process, q: Process):
+        # The inactive process cannot move or communicate. Remove it before
+        # comparing, so a shared continuation remains identical on both sides.
+        if isinstance(p, Parallel):
+            p = _without_idle(p)
+        if isinstance(q, Parallel):
+            q = _without_idle(q)
         # A τ or output prefix offers exactly one step. Consume matching
         # runs without traversing or memoising every suffix.
         while p is not q and (kind := type(p)) is type(q) and (kind is Tau or kind is Send):

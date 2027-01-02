@@ -10,7 +10,9 @@
 
 ## How to use a guide
 
-Use Python 3.10 or later. Open a terminal **one level above this folder**, beside `pyproject.toml`. For the route lesson run
+Use Python 3.10 or later. With the installed library alone, run `python -m nominal_sets --demo` to see the route change. For the interactive lessons use the source archive or handover ZIP.
+
+Open a terminal **one level above this folder**, beside `pyproject.toml`. For the route lesson run
 
 ```sh
 python3 -m examples route --shell

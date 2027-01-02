@@ -1,5 +1,102 @@
 # Change log
 
+## 0.40.12
+
+* Repeated calls to [inverse()](docs/DEPTH.md#consecutive-binders-and-callbacks) can follow the cached pair directly. Keeping either direction preserves both tables. Releasing the pair still frees both wrappers without a reference cycle.
+* A point lookup on a renamed function now keeps its partial answers separate from the completed inverse. A nested request for the inverse can finish during the lookup without losing the completed table.
+
+## 0.40.11
+
+* [Undoing renamings](docs/DEPTH.md#consecutive-binders-and-callbacks) can remove complete cycles from one group of pending moves without combining two large independent groups. Earlier versions of the function keep their original behaviour.
+* When a callback needs just two entries from a long cycle, the [inverse lookup](docs/DEPTH.md#consecutive-binders-and-callbacks) can remember both. Repeated requests for those entries reuse the answers. A third distinct request in a long cycle or an explicit call to `inverse()` can build the full reverse table.
+
+## 0.40.10
+
+* [Calling a renamed function](docs/DEPTH.md#consecutive-binders-and-callbacks) can follow the names in a small argument or result through pending moves. A larger traversal or repeated use can pay for a single shared table. Containers and records still pass through one walk in each direction.
+* [Inverse permutations](docs/FUNCTIONS.md#start-with-an-ordinary-lambda) can remember one queried edge in a long cycle. Asking for a full inverse shares the two directions without a reference cycle. Swaps need no separate reverse table.
+
+## 0.40.9
+
+* [Renaming a callback](docs/DEPTH.md#consecutive-binders-and-callbacks) combines pending moves in one working table. Calling the function between swaps also releases obsolete inverse pairs without waiting for cyclic garbage collection on CPython.
+* Freshening a sequence of small scopes can scan their bodies directly. A more complex child resumes the ordinary walk in first-use order. Freshness checks on individual opaque callbacks use their recorded exclusions.
+* A malformed `Permutation` subclass now fails validation consistently for individual names, whole structures, inverses and `without_block`. An inverse may reuse the original permutation if it undoes itself. The iteration order of its read-only mapping can differ from earlier versions.
+
+## 0.40.8
+
+* [Open several layers at once](docs/CORE.md#open-several-layers-at-once) with `open_prefix(term)`. Use `layers=2` to stop after the first two binders. You can mix `Abs` with `Nom`, keep unused parameters and open the remaining body later.
+* [Repeated renamings](docs/DEPTH.md#consecutive-binders-and-callbacks) now combine pending moves on Python functions in stages. Uniform renaming also rebuilds long runs of binders with a smaller stack.
+* [Inspect a real ONNX loop](optional/onnx_loop/README.md#which-inputs-do-the-nodes-use) to see which version reads an extra input. The extension stays in the source distribution. Nominal Sets and all 20 lessons remain independent of ONNX.
+
+## 0.40.7
+
+* [Batch renamings](docs/CORE.md#batch-renamings) with `Permutation.from_swaps(pairs)` or `Permutation.compose(steps)`. Both read an ordered stream once. Call `apply` on the combined permutation to traverse your data once.
+* `p.then(q)` now combines validated permutations directly. It can reuse an immutable operand when the other is the identity. Pass a `Permutation` for each operand. An unrelated object with a `mapping` attribute now raises `TypeError`.
+* [Opening scopes](docs/DEPTH.md#repeated-renamings) prepares reverse moves only when a callback needs them. `Nom.transpose()` opens both layers in one traversal, including when an inner declaration shadows an outer one. Custom record constructors see the final renamed fields in this traversal.
+
+## 0.40.6
+
+* [Freshening and support](docs/DEPTH.md#sharing-a-body-between-different-scopes) can collect visible names directly from small scopes. If two branches share a body, the walker checks which names are still bound before it reuses work.
+* Shared graphs release traversal data as soon as the last path has been counted. Repeated declarations can share their set of relevant names, even across intervening containers.
+* During a filtered query on a shared graph, opaque callbacks share at most two rows of possible uses. Each callback keeps its own freshness guarantees. The query never calls the callback.
+
+## 0.40.5
+
+* [Counting free names](docs/DEPTH.md#sharing-a-body-between-different-scopes) now skips hidden uses as it goes. A repeated pair needs just its local multiplier on the stack. When different scopes share a large branch, the walker can count paths through it and recover the first visible use of each name.
+* [Automata](docs/AUTOMATA.md) build register patterns and enumerate the possible next letters with fewer temporary objects. A state now rejects an object that reports a different Python class to impersonate a name.
+* The [System F printer](docs/SYSTEM_F.md) remembers which suffix a binder actually released. Sibling binders can reuse that spelling without searching again through an occupied series of numbered names.
+
+## 0.40.4
+
+* [Counting free names](docs/DEPTH.md#sharing-a-body-between-different-scopes) on heavily shared data now limits the size of saved name tables. A branch shared under different binders can contribute through different paths. Counts still include every free use and freshening keeps first-use order.
+* Alpha and orbit keys now use a dedicated stack for numbering rows. A repeated field reuses the previous result. Lists of fields inside binders use the same walk at every width. A user-supplied rewrite still visits individual occurrences.
+* Freshening and support can skip the single local name of a small abstraction directly.
+
+## 0.40.3
+
+* [Freshening](docs/CORE.md#give-a-value-fresh-names) now reads small nested lists and tuples inside a binder in one short pass. If many scopes share a longer list, the traversal can reuse its free names. Every occurrence still counts, even when two fields refer to the same object.
+* [Deep and shared data](docs/DEPTH.md) need fewer intermediate results. Counting a growing branch under two scopes no longer saves a separate copy of every prefix. Hashing a repeated pair combines its two child hashes directly.
+* When two separate binders declare the same names over the same body in one scope, alpha and orbit keys can reuse the completed branch. Repeating this pattern at every level used to double the work with each level.
+* Orbit rules and permutations can return lists and tuples of names directly. Results preserve their order, repeated names and fixed sorts. Changing a returned list leaves the rule intact.
+
+## 0.40.2
+
+* [Freshening](docs/CORE.md#give-a-value-fresh-names) and counting free names take fewer steps for flat scopes and lists of names. A chain of repeated references needs just one running count. For example, if `pair = (x, x)`, then `free_counts([pair, pair])` still gives `{x: 4}`.
+* Comparing and copying a single-name abstraction now saves only the declaration it shadows. Substitution still checks for capture, and a custom variable recogniser can still inspect an entire node.
+* Hashing a table of short name, text and integer tuples avoids building a separate cache entry for each row. Completing a partial permutation validates the supplied moves once and closes each open path.
+* [Automata](docs/AUTOMATA.md) compile each rule into the register positions to copy. The guide shows how two different inputs can use the same rule. Loading a machine saved by 0.40.1 converts the earlier table once. A missing transition still rejects the word, and every later input is checked for the correct sort.
+* The [System F printer](docs/SYSTEM_F.md) prints variable arguments directly while checking their sorts and preserving the spelling of each name.
+
+## 0.40.1
+
+* The [Binding Check example](optional/bindingcheck/core.py) rejects subclasses of its resolved syntax records. A subclass could previously make distinct declarations compare equal or add a read that neither comparison examined. The SQL dialect is unchanged.
+* [Freshening](docs/CORE.md#give-a-value-fresh-names) handles short, flat binder bodies without starting another traversal. The guide shows how two openings of one scope produce independent copies.
+* A subclass of [`Val` or `ValFin`](docs/EUTXO.md#validators-and-scope) could hide a private name in an added field. Nominal operations now reject extra fields and explain how to wrap the validator instead. Overriding a method still works.
+* The [rota property](docs/PROPERTIES.md#timing-and-correctness) reuses the transition tables, checks the reported log every time and retains its original deadline. A separate regression checks that a rejection cannot affect the next word.
+* `python -m nominal_sets --version` looks beside the imported package for its version. An unrelated metadata directory can no longer change the answer. The command-line guides keep interpreter paths readable when output is redirected. Direct lessons explain how to restore a missing version file.
+* `abs_to_nom`, `nom_to_abs` and `unfuse` now identify the expected binder type when a call mixes up an `Abs`, a `Nom` and a plain pair.
+
+## 0.40.0
+
+* [Get started](README.md#get-started) gives commands for Windows and for macOS or Linux and explains why two markers can have the same label.
+* You can once again [copy a lesson into your own project](examples/README.md#reuse-a-lesson-in-your-own-project) and import its functions with just the library installed. This restores the 16 lessons that supported this in 0.38.25. The other four still use helpers from the source tree.
+* [Who manages whom?](docs/ALIASES.md#where-did-this-example-come-from) now distinguishes the loop’s original limit of 2 from its separate starting value of 2 in the terminal as well as the guide.
+* The 20 lessons keep their explanations, live calculations and exercises. Ordinary Python `print` calls display the explanations. The library and its dependencies are unchanged.
+
+## 0.38.26
+
+* Hashing a flat tuple now reads the stored fields directly. Short name and integer pairs avoid the extra traversal setup in 0.38.25. Nested and shared values still use an explicit stack.
+* The untyped lambda calculus and No now share the search for a reducible head. Both keep their own substitution rules and skip stack construction for immediate applications of a lambda.
+* [Binding Check](docs/ALIASES.md) follows the single use of an extracted temporary without copying the surrounding expression. SQL projections and joins use the same set of table declarations.
+* The [20 lessons](examples/README.md) keep their output and interactive exercises. The scripts separate longer passages of explanation from live calculations. The test suites share more setup and command checks.
+* The library API, supported SQL, dependencies and property testing deadlines are unchanged.
+
+## 0.38.25
+
+* Try `python -m nominal_sets --demo` after installation. Fill both stops on a round trip and see why a button labelled “start” stays the same. From a source checkout, [choose a lesson](examples/README.md) by number or name.
+* Building an alpha key for a collection of names and matching two sequences of names now avoid a general tree walk. Shared branches take less work to count, and hashing records can reuse flat tuples. The [performance probes](benchmarks/audit.py) exercise wide records, repeated subtrees and deep syntax.
+* Comparing concurrent processes now drops idle neighbours before searching for matching transitions. The visible transitions are unchanged.
+* The Python API, SQL comparison rules and dependencies are unchanged.
+
 ## 0.38.24
 
 * [Who manages whom?](docs/ALIASES.md#where-did-this-example-come-from) now follows the same name from the original ONNX model to the faulty one. The [loop lesson](docs/LOOP.md) shows the reported results for inputs 2, 1 and 0. It distinguishes the example’s correct rename from the contributor’s correction to the proposal. You can also open this lesson with `python3 -m examples 19 --shell`.

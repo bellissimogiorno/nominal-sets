@@ -53,44 +53,59 @@ def programs() -> tuple[Add, Add]:
 
 
 def main() -> dict[str, object]:
-    print("What could make a calculator return 3 after doubling 3?")
-    print("Our tiny assembly language gives the calculator one instruction at a time.")
-    print("A register is a named place to store a number.")
-    print("\n1. Build a program, then run it.")
-    print("from nominal_sets.assembly import Lit, Ret, Swp, add, evaluate, normalise")
-    print("simple = add(Lit(1), Lit(2), Ret)")
-    print("Lit wraps an integer. add builds an Add instruction and gives its sum")
-    print("a new register. Ret tells the calculator to return the sum and stop.")
+    print(
+        "What could make a calculator return 3 after doubling 3?",
+        "Our tiny assembly language gives the calculator one instruction at a time.",
+        "A register is a named place to store a number.",
+        "",
+        "1. Build a program, then run it.",
+        "from nominal_sets.assembly import Lit, Ret, Swp, add, evaluate, normalise",
+        "simple = add(Lit(1), Lit(2), Ret)",
+        "Lit wraps an integer. add builds an Add instruction and gives its sum",
+        "a new register. Ret tells the calculator to return the sum and stop.",
+        sep="\n",
+    )
     simple = add(Lit(1), Lit(2), Ret)
     print("evaluate(simple) runs the program and returns", evaluate(simple))
 
-    print("\n2. Use the first sum twice. What number will the second register hold?")
-    print("def double(v):\n"
-          '    return add(v, v, lambda w: Ret(w), hint="w")\n')
-    print('direct = add(Lit(1), Lit(2), double, hint="v")')
-    print("While building the program, add calls double with a Var object.")
-    print("This is a reference to the first register, v. The lambda gets the")
-    print("reference to the second, w. Each register has its own Name object.")
-    print("The hint is a label you can choose to help you read the program.")
-    print("When we run it, v holds 1 + 2 and w holds v + v.")
+    print(
+        "\n2. Use the first sum twice. What number will the second register hold?",
+        "def double(v):",
+        '    return add(v, v, lambda w: Ret(w), hint="w")',
+        "",
+        'direct = add(Lit(1), Lit(2), double, hint="v")',
+        "While building the program, add calls double with a Var object.",
+        "This is a reference to the first register, v. The lambda gets the",
+        "reference to the second, w. Each register has its own Name object.",
+        "The hint is a label you can choose to help you read the program.",
+        "When we run it, v holds 1 + 2 and w holds v + v.",
+        sep="\n",
+    )
     direct, swapped = programs()
     print("evaluate(direct) gives", evaluate(direct))
 
-    print("\n3. Insert an exchange before returning. What will Ret(w) read now?")
-    print("def double_and_swap(v):\n"
-          '    return add(v, v, lambda w: Swp(v, w, Ret(w)), hint="w")\n')
-    print('swapped = add(Lit(1), Lit(2), double_and_swap, hint="v")')
-    print("Swp exchanges the two register names in the instructions that follow.")
-    print("The arrow shows the value returned by evaluate.")
+    print(
+        "\n3. Insert an exchange before returning. What will Ret(w) read now?",
+        "def double_and_swap(v):",
+        '    return add(v, v, lambda w: Swp(v, w, Ret(w)), hint="w")',
+        "",
+        'swapped = add(Lit(1), Lit(2), double_and_swap, hint="v")',
+        "Swp exchanges the two register names in the instructions that follow.",
+        "The arrow shows the value returned by evaluate.",
+        sep="\n",
+    )
     print("  Return w                    →", evaluate(direct))
     print("  Swap v and w, then return w →", evaluate(swapped))
     print("So Ret(w) now reads the first sum, just as if we had written Ret(v).")
 
     # Compare whole programs. normalise rewrites register references without
     # computing the sums. The separately built programs can have fresh names.
-    print("\n4. Check that explanation without doing the arithmetic.")
-    print("normalise rewrites the later reads to remove swaps.")
-    print("read_first = add(Lit(1), Lit(2), lambda v: add(v, v, lambda w: Ret(v)))")
+    print(
+        "\n4. Check that explanation without doing the arithmetic.",
+        "normalise rewrites the later reads to remove swaps.",
+        "read_first = add(Lit(1), Lit(2), lambda v: add(v, v, lambda w: Ret(v)))",
+        sep="\n",
+    )
     read_first = add(Lit(1), Lit(2), lambda v: add(v, v, lambda w: Ret(v)))
     print("normalise(swapped) == read_first gives", normalise(swapped) == read_first)
     print("The comparison checks which addition each read refers to.")

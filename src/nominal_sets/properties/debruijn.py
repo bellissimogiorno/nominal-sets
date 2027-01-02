@@ -8,13 +8,12 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/NO_LF.md
 """
 
 if __name__ == "__main__":
-    if __package__:
-        from .__main__ import run_file
-    else:
-        from pathlib import Path
-        from runpy import run_path
-        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
-    raise SystemExit(run_file(__file__, __doc__))
+    from pathlib import Path
+    from runpy import run_module, run_path
+
+    runner = (run_module(f"{__package__}.__main__") if __package__
+              else run_path(str(Path(__file__).resolve().with_name("__main__.py"))))
+    raise SystemExit(runner["run_file"](__file__, __doc__))
 
 from dataclasses import dataclass
 from unittest import TestCase
@@ -86,8 +85,7 @@ class IndexLaws(TestCase):
         self.assertEqual(loose(tree), needed)
         self.assertTrue(alpha_eq(decode(tree, _context[:needed]), value))
         if needed:
-            with self.assertRaises(ValueError):
-                decode(tree, _context[:needed - 1])
+            self.assertRaises(ValueError, decode, tree, _context[:needed - 1])
 
     @given(_values, _names, st.integers(0, 3))
     def test_shared_fragments_in_different_contexts(self, body, local, amount):
@@ -115,8 +113,7 @@ class IndexLaws(TestCase):
         """Removing the nearest slot succeeds precisely when its name is absent."""
         tree = encode(value, _context)
         if _x in support(value):
-            with self.assertRaises(ValueError):
-                strengthen(tree)
+            self.assertRaises(ValueError, strengthen, tree)
         else:
             self.assertEqual(strengthen(tree), encode(value, _context[1:]))
 

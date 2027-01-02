@@ -22,10 +22,8 @@ class GraphTests(unittest.TestCase):
         self.assertEqual(g.to_network(tree).release(), g.Network(("a",), ()))
 
     def test_isolated_label_must_be_nominal_data(self):
-        with self.assertRaises(TypeError):
-            g.Vertex(set())
-        with self.assertRaisesRegex(ValueError, "NaN"):
-            g.Vertex(float("nan"))
+        self.assertRaises(TypeError, g.Vertex, set())
+        self.assertRaisesRegex(ValueError, "NaN", g.Vertex, float("nan"))
 
     def test_connect_is_directed_and_includes_self_loops(self):
         a, b, c = map(g.Vertex, "abc")
@@ -42,8 +40,7 @@ class GraphTests(unittest.TestCase):
         self.assertEqual(g.public_vertices(diagram), (x,))
         scoped = g.to_network(diagram)
         self.assertEqual(support(scoped), {x})
-        with self.assertRaises(CaptureError):
-            scoped.release()
+        self.assertRaises(CaptureError, scoped.release)
         (first, second), net = scoped.open()
         self.assertNotEqual(first, second)
         self.assertEqual(net.vertices, (x, first, second))
@@ -120,10 +117,8 @@ class GraphTests(unittest.TestCase):
         with self.assertRaises(CaptureError):
             g.fold(hidden, empty=(), vertex=lambda v: (v,), overlay=add, connect=add,
                    restrict=lambda labels: labels.release())
-        with self.assertRaisesRegex(TypeError, "Nom"):
-            g.Restrict(g.Vertex(x))
-        with self.assertRaisesRegex(TypeError, "graph"):
-            g.public_vertices(x)
+        self.assertRaisesRegex(TypeError, "Nom", g.Restrict, g.Vertex(x))
+        self.assertRaisesRegex(TypeError, "graph", g.public_vertices, x)
 
     def test_fold_visits_siblings_left_to_right_and_restricts_before_connecting(self):
         tree = g.Connect(g.Restrict(Nom.pure(g.Vertex("a"))),

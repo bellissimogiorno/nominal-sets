@@ -25,10 +25,8 @@ class ParcelTests(unittest.TestCase):
     def test_ordered_dictionary_keys_and_an_unordered_empty_set(self):
         a, b = Name(), Name()
         for operation in (scan_pattern, reversed_pair):
-            with self.assertRaisesRegex(TypeError, "loaded.*ordered"):
-                operation(WeakSet(), ())
-            with self.assertRaisesRegex(TypeError, "unloaded.*ordered"):
-                operation((a, b), None)
+            self.assertRaisesRegex(TypeError, "loaded.*ordered", operation, WeakSet(), ())
+            self.assertRaisesRegex(TypeError, "unloaded.*ordered", operation, (a, b), None)
         # A scanner can implement the sequence protocol without __iter__.
         class Scanner:
             def __getitem__(self, index):
@@ -64,8 +62,7 @@ class ParcelTests(unittest.TestCase):
         a, b = Name(), Name()
         for before, after in (([a], []), ([a, a], [a, b]), ([a, b], [b, b]),
                               ([a], [Name(sort="another")])):
-            with self.assertRaises(ValueError):
-                scan_pattern(before, after)
+            self.assertRaises(ValueError, scan_pattern, before, after)
 
     def test_small_permutations_against_all_possible_pairs(self):
         # Brute force the paper's two marked positions. It does not
@@ -82,24 +79,20 @@ class ParcelTests(unittest.TestCase):
 
     def test_duplicate_even_after_a_reversed_pair_is_an_error(self):
         a, b = Name(), Name()
-        with self.assertRaisesRegex(ValueError, "loaded repeats"):
-            reversed_pair([a, b, a], [b, a])
-        with self.assertRaisesRegex(ValueError, "unloaded repeats"):
-            reversed_pair([a, b], [b, a, b])
+        self.assertRaisesRegex(ValueError, "loaded repeats", reversed_pair, [a, b, a], [b, a])
+        self.assertRaisesRegex(ValueError, "unloaded repeats", reversed_pair, [a, b], [b, a, b])
 
     def test_unmatched_ids_include_same_hint_and_same_count(self):
         a, b = Name("a"), Name("b")
         for scan, counts in (([b], "1 missing and 0 extra"),
                              ([b, a, Name()], "0 missing and 1 extra"),
                              ([b, Name("a")], "1 missing and 1 extra")):
-            with self.assertRaisesRegex(ValueError, counts):
-                reversed_pair([a, b], scan)
+            self.assertRaisesRegex(ValueError, counts, reversed_pair, [a, b], scan)
 
     def test_input_must_keep_order_and_use_names(self):
         a, b = Name("a"), Name("b")
         for scan in ("", bytearray(), {a, b}, frozenset({a, b}), [a, "b"], [a, []]):
-            with self.assertRaisesRegex(TypeError, "Name"):
-                reversed_pair([a, b], scan)
+            self.assertRaisesRegex(TypeError, "Name", reversed_pair, [a, b], scan)
 
     def test_only_joint_renaming_preserves_the_correlation(self):
         a, b, x = Name(), Name(), Name()
@@ -110,5 +103,4 @@ class ParcelTests(unittest.TestCase):
         renamed = swap(scans, a, x)
         self.assertEqual(orbit_key(renamed), orbit_key(scans))
         self.assertEqual(reversed_pair(*renamed), swap(reversed_pair(*scans), a, x))
-        with self.assertRaisesRegex(ValueError, "same Name"):
-            reversed_pair(loaded, renamed[1])
+        self.assertRaisesRegex(ValueError, "same Name", reversed_pair, loaded, renamed[1])

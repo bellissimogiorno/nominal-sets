@@ -129,7 +129,5 @@ class NormalityTests(unittest.TestCase):
     def test_direct_step_still_validates_the_identity_argument(self):
         identity = f.lam("x", f.nat, lambda x: x)
         invalid = f.App(identity, object())
-        with self.assertRaisesRegex(TypeError, "unsupported nominal data"):
-            f._step(invalid)
-        with self.assertRaises(f.TypingError):
-            f.normalise(invalid)
+        self.assertRaisesRegex(TypeError, "unsupported nominal data", f._step, invalid)
+        self.assertRaises(f.TypingError, f.normalise, invalid)

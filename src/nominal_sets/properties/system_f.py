@@ -21,13 +21,12 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/SYSTEM_F.md
 from __future__ import annotations
 
 if __name__ == "__main__":
-    if __package__:
-        from .__main__ import run_file
-    else:
-        from pathlib import Path
-        from runpy import run_path
-        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
-    raise SystemExit(run_file(__file__, __doc__))
+    from pathlib import Path
+    from runpy import run_module, run_path
+
+    runner = (run_module(f"{__package__}.__main__") if __package__
+              else run_path(str(Path(__file__).resolve().with_name("__main__.py"))))
+    raise SystemExit(runner["run_file"](__file__, __doc__))
 
 from unittest import TestCase
 
@@ -266,8 +265,7 @@ class LexicalScopes(TestCase):
         if alpha_eq(actual, expected):
             f.check(term, expected)
         else:
-            with self.assertRaises(f.TypingError):
-                f.check(term, expected)
+            self.assertRaises(f.TypingError, f.check, term, expected)
         self.assertEqual(f.typeable(f.TLam(Abs(a.name, term))), a.name not in support(actual))
 
     @given(types())
@@ -278,8 +276,7 @@ class LexicalScopes(TestCase):
         x = f.var("x", annotation)
         term = f.Lam(annotation, Abs(x.name, f.TLam(Abs(_a.name, x))))
         if _a.name in support(annotation):
-            with self.assertRaises(f.TypingError):
-                f.type_of(term)
+            self.assertRaises(f.TypingError, f.type_of, term)
         else:
             result = f.All(Abs(_a.name, annotation))
             self.assertEqual(f.type_of(term), f.Arrow(annotation, result))

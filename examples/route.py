@@ -45,12 +45,15 @@ def main() -> dict[str, object]:
     print('How can we fill in both stops and leave the button alone?')
 
     start, route = make_route()
-    print('\n1. Make one marker and put it in two places.')
-    print('from nominal_sets import Abs, Name')
-    print('start = Name("start")')
-    print('route = Abs(start, {"hops": [start, "park", start], "button": "start"})')
-    print('Name makes a marker. The list uses start twice. The button uses plain text.')
-    print('Abs binds the marker. This means both uses are slots in one template.')
+    print(
+        "\n1. Make one marker and put it in two places.",
+        "from nominal_sets import Abs, Name",
+        'start = Name("start")',
+        'route = Abs(start, {"hops": [start, "park", start], "button": "start"})',
+        "Name makes a marker. The list uses start twice. The button uses plain text.",
+        "Abs binds the marker. This means both uses are slots in one template.",
+        sep="\n",
+    )
 
     print('\n2. Fill in the slots. What kind of value comes back?')
     print('route.instantiate("home")')
@@ -70,8 +73,11 @@ def main() -> dict[str, object]:
     print('mixed = Abs(start, [start, other])')
     print('mixed.instantiate("home") == ["home", other]  gives',
           mixed.instantiate("home") == ["home", other])
-    print('Only the first slot was filled. The second marker is still free.')
-    print('from nominal_sets import support')
-    print('support finds the free names. Is other the only one?')
+    print(
+        "Only the first slot was filled. The second marker is still free.",
+        "from nominal_sets import support",
+        "support finds the free names. Is other the only one?",
+        sep="\n",
+    )
     print('support(mixed) == {other}  gives', support(mixed) == {other})
     return {"start": start, "route": route, "other": other, "mixed": mixed}

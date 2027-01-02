@@ -61,6 +61,9 @@ class _Parser:
         self.schema = schema
         self.aliases = []
         self.tokens = _TOKEN.findall(source)
+        # The final empty token marks end of input. Lexing only accepts
+        # ASCII, so the keyword comparison needs no further character check.
+        self.tokens.append("")
         self.index = 0
 
     def parse(self):
@@ -72,10 +75,10 @@ class _Parser:
 
     @property
     def token(self):
-        return self.tokens[self.index] if self.index < len(self.tokens) else ""
+        return self.tokens[self.index]
 
     def take(self, word):
-        if self.token.isascii() and self.token.upper() == word:
+        if self.token.upper() == word:
             self.index += 1
             return True
         return False
@@ -101,9 +104,8 @@ class _Parser:
             return ("integer", number)
         pos = self.index + 1
         alias = self.name()
-        if self.token != ".":
+        if not self.take("."):
             raise Unsupported(f"Expected a qualified column such as a.id at token {pos}, got {alias!r}")
-        self.expect(".")
         return ("column", alias, self.name(), pos)
 
     def resolve(self, value, environment):
@@ -180,7 +182,6 @@ class _Parser:
         self.expect("FROM")
         local = {}
         table = self.table(local, outer)
-        join = ()
         if self.take("LEFT"):
             self.take("OUTER")
             kind = "left"
@@ -192,8 +193,9 @@ class _Parser:
             self.expect("JOIN")
             second = self.table(local, outer)
             self.expect("ON")
-            join = ("join", kind, second, self.predicates(outer | local, depth, False))
+        # The join, projections and WHERE see the same declarations.
         env = outer | local
+        join = ("join", kind, second, self.predicates(env, depth, False)) if kind else ()
         columns = tuple((self.resolve(v, env), label) for v, label in projection)
         where = self.predicates(env, depth, True) if self.take("WHERE") else ()
         body = ("select", columns, ("from", table), join, ("where", where))

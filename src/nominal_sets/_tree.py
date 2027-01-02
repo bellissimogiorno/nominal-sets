@@ -1,9 +1,10 @@
 """Structural operations on finite trees of nominal data.
 
-_fold handles containers and cycles for comparison, matching, substitution,
-permutation and rewriting. Each operation decides how to enter a binder.
-_free computes the contribution of each subtree independently so a shared
-fragment can contribute to many different scopes.
+_pattern numbers the edges used in comparison and matching. _fold
+rebuilds containers for substitution, permutation and rewriting.
+Each operation decides how to enter a binder and rejects cycles.
+_free counts free uses in a single walk for ordinary trees. When many
+large subtrees overlap, _graph_free counts paths through shared nodes.
 
 Compare substitution and matching in Murdoch J. Gabbay’s Haskell package.
 https://github.com/bellissimogiorno/nominal/blob/master/src/Language/Nominal/Sub.hs
@@ -15,15 +16,26 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md#bring-yo
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Generator, Iterable, Mapping
-from dataclasses import dataclass, field, is_dataclass
-from operator import is_
+from dataclasses import dataclass, field, fields, is_dataclass
+from itertools import chain
+from operator import is_, itemgetter
 from typing import Any, TypeVar
 
 from ._core import (
     Abs, CaptureError, Name, Nom, Permutation, _Nameless, _Primitive,
-    _mapping, _record_fields, _require_name, _require_sort,
+    _mapping, _record_fields, _require_name, _require_sort, _restore,
 )
 from .functions import _Action, _CAPTURE_HINT, _Coordinates, _ORIGIN, _transport
+
+# Count directly into a plain dict. Counter would require a full copy
+# to preserve KeyError for a missing name. Keep a portable implementation.
+try:
+    from _collections import _count_elements
+except ImportError:
+    def _count_elements(counts, items):
+        for item in items:
+            counts[item] = counts.get(item, 0) + 1
+
 
 T = TypeVar("T")
 Variable = Callable[[object], Name | None]
@@ -57,17 +69,56 @@ def _run(visit: Callable[..., Generator[tuple, Any, T]], *args: Any) -> T:
             stack.pop().close()
 
 
-def _outer_frames(frames, term, frame_types):
-    """Unwind just the calls and projections outside an intact term.
+def _head(term, budget, application, abstraction, apply, *, projection=(), pair=(), limit):
+    """Reduce head applications, optionally allowing projections on pairs.
 
-    Both head evaluators descend from term along its leftmost branch,
-    pushing each frame as they go. A compound term is therefore in the
-    stack by identity. Its own frames need no rebuilding.
+    For (f u) v, save the outer call and then the inner one. A lambda
+    consumes the inner call first. Each language supplies its own beta
+    rule. Neither arguments nor unselected fields are reduced here.
     """
-    if isinstance(term, frame_types):
-        while frames.pop() is not term:
-            pass
-    return reversed(frames)
+    frames = []
+    while True:
+        # A visible beta step needs no stack. Keep subclasses on the
+        # general path, where we read each field in the original order.
+        while type(term) is application and type(term.function) is abstraction:
+            if not budget:
+                raise RuntimeError(limit)
+            term = apply(term.function, term)
+            budget -= 1
+
+        pending = len(frames)
+        head = term
+        while True:
+            while isinstance(head, application):
+                frames.append(head)
+                head = head.function
+            if not isinstance(head, projection):
+                break
+            frames.append(head)
+            head = head.pair
+        if not frames:
+            return term
+
+        op = frames[-1]
+        call = isinstance(op, application)
+        if not isinstance(head, abstraction if call else pair):
+            # The calls just inspected are intact inside term. Rebuild
+            # only the operations pending from previous contractions.
+            for i in range(pending - 1, -1, -1):
+                op = frames[i]
+                if isinstance(op, application):
+                    term = application(term, op.argument)
+                else:
+                    term = projection(op.side, term)
+            return term
+        if not budget:
+            raise RuntimeError(limit)
+        frames.pop()
+        budget -= 1
+        if call:
+            term = apply(head, op)
+        else:
+            term = head.left if op.side == "fst" else head.right
 
 
 def _opaque_facts(x: object) -> _Coordinates | None:
@@ -87,7 +138,21 @@ def _constant(x: object) -> bool:
     cls = type(x)
     # A custom metaclass may make a user record’s class unhashable.
     if type(cls) is not type or cls not in _SCALARS:
-        return isinstance(x, _Nameless)
+        if not isinstance(x, _Nameless):
+            return False
+        if cls.__base__ is _Nameless:
+            return True
+        # A validator may override validate. Treating extra fields as
+        # part of a constant could let a private name escape its scope.
+        for base in cls.__mro__:
+            if base.__base__ is _Nameless:
+                if fields(cls) == fields(base) and not getattr(x, "__dict__", None):
+                    return True
+                break
+            if vars(base).get("__slots__"):
+                break
+        raise TypeError("A validator subclass cannot change the stored fields. "
+                        "Wrap the validator in a frozen dataclass to add fields.")
     if x != x:
         raise ValueError("NaN does not have reflexive equality")
     return True
@@ -107,7 +172,10 @@ def _children(x: Any, *, ordered: bool = True) -> tuple[tuple[str, ...] | None, 
             return None, x.values()
         # A single sort fixes both first-use numbering and reconstruction.
         keys = tuple(sorted(x))
-        return keys, tuple(map(x.__getitem__, keys))
+        # itemgetter returns a tuple for two or more fields.
+        if len(keys) > 1:
+            return keys, itemgetter(*keys)(x)
+        return keys, tuple(x.values())
     if is_dataclass(x) and not isinstance(x, type):
         names = _record_fields(cls, check_init=True)
         return names, tuple(getattr(x, name) for name in names)
@@ -117,10 +185,8 @@ def _children(x: Any, *, ordered: bool = True) -> tuple[tuple[str, ...] | None, 
     raise TypeError(f"unsupported nominal data {cls.__qualname__!r}. {hint}")
 
 
-def _rebuild(x: Any, names: tuple[str, ...] | None, children: tuple | None) -> Any:
+def _rebuild(x: Any, names: tuple[str, ...] | None, children: tuple) -> Any:
     """Put transformed children back into the original kind of container."""
-    if children is None:
-        return x
     if names is None:
         return type(x)(children)  # list or tuple
     if type(x) is dict:
@@ -141,10 +207,13 @@ def _rebuild_record(cls: type, values: dict[str, Any]) -> Any:
     return result
 
 
+_CYCLE = "cyclic data is unsupported, use names for graph edges"
+
+
 def _enter(path: set[int], key: int) -> None:
     """Track active ancestors only. A failed walk discards its whole path."""
     if key in path:
-        raise ValueError("cyclic data is unsupported, use names for graph edges")
+        raise ValueError(_CYCLE)
     path.add(key)
 
 
@@ -168,20 +237,24 @@ class _Scope:
         return _Scope(self.depth + 1)
 
 
-def _fold(value, *, select, bind, finish=_rebuild, share=True, reuse=False, scope_type=Nom):
+def _fold(value, *, select, bind=None, renaming=None, share=True, reuse=False,
+          scope_type=Nom, names_only=False):
     """Walk ordinary data once, letting each operation define binding.
 
     select always handles a Name. For other values, NotImplemented asks
-    to descend. bind handles Abs and the chosen scope type (Nom, or Scope
-    for de Bruijn operations). finish takes the original node, its field
-    names (if any) and the transformed children.
+    to descend. With names_only, call select only on names and callables.
+    bind handles Abs and the chosen scope type (Nom, or Scope
+    for de Bruijn operations). With a uniform renaming every binder
+    has the same action, so a single layer needs no suspended visitor.
+    Rebuild other containers using the transformed children and the
+    original field names.
     share caches completed results within one scope. Switch it off to
     visit every occurrence. reuse lets a rewrite return a container as
     is when every child was returned unchanged.
     """
     path: set[int] = set()
 
-    def visit(x, scope):
+    def visit(x, scope, direct=None):
         key = id(x)
         if share and key in scope.done:
             return scope.done[key]
@@ -189,28 +262,59 @@ def _fold(value, *, select, bind, finish=_rebuild, share=True, reuse=False, scop
         # introduced a back edge in a previously valid list.
         _enter(path, key)
         try:
-            if (result := select(x, scope)) is not NotImplemented:
-                return result
-            if type(x) is Abs or type(x) is scope_type:
-                result = yield from bind(x, scope)
-            elif _constant(x):
-                return finish(x, None, None)
+            cls = type(x)
+            if not names_only or cls is Name or callable(x):
+                if (result := select(x, scope)) is not NotImplemented:
+                    return result
+            if cls is Abs or cls is scope_type:
+                if bind is not None:
+                    result = yield from bind(x, scope)
+                else:
+                    child = x._body
+                    if type(child) is Name:
+                        item = renaming.get(child, child)
+                    elif type(child) is Abs or type(child) is Nom:
+                        item = yield from _rename_prefix(child, scope, renaming)
+                    else:
+                        item = yield child, scope
+                    result = _rename_layer(x, item, renaming)
             else:
-                names, children = _children(x)
+                if cls is tuple or cls is list:
+                    names, children = None, x
+                elif _constant(x):
+                    return x
+                else:
+                    names, children = _children(x)
                 results = []
                 for child in children:
-                    # A name has no children, so the selection rule completes its visit.
-                    item = select(child, scope) if type(child) is Name else (yield child, scope)
+                    # Leaves cannot share a back edge. Handle them in the
+                    # parent without allocating a suspended visitor per field.
+                    cls = type(child)
+                    if cls is Name:
+                        item = select(child, scope)
+                    elif cls is str or cls is int or cls is bool or child is None:
+                        item = child if names_only else select(child, scope)
+                        if item is NotImplemented:
+                            item = child
+                    elif direct is not None:
+                        item = yield from direct(child, scope)
+                    else:
+                        item = yield child, scope
                     results.append(item)
                 unchanged = reuse and all(map(is_, children, results))
-                result = x if unchanged else finish(x, names, tuple(results))
+                result = x if unchanged else _rebuild(x, names, tuple(results))
             if share:
                 scope.done[key] = result
             return result
         finally:
             path.remove(key)
 
-    return _run(visit, value, _Scope())
+    def step(x, scope):
+        # Handle one level of children directly. A child receives no direct
+        # visitor, so deeper requests always go back to the explicit stack.
+        return visit(x, scope, visit)
+
+    return _run(step, value, _Scope())
 
 
 def _declarations(x):
@@ -250,6 +354,39 @@ class _RecordType:
         return isinstance(other, _RecordType) and self.cls is other.cls
 
 
+def _enter_binders(item, env, depth):
+    """Follow a single path of declarations, saving their undo records.
+
+    Only the outermost binder has siblings, so intermediate binders
+    need neither a frame nor a cache of completed subtrees.
+    """
+    trail = []
+    chain = None
+    while True:
+        if type(item) is Abs:
+            before = env.get(item._name)
+            env[item._name] = depth, None
+        else:
+            # Number locals by first use, ignoring declaration order
+            # and unused names. Each Nom starts its own numbering.
+            before = _save(env, item._names)
+            level = depth, {}
+            for name in item._names:
+                env[name] = level
+        trail.append((item, before))
+        depth += 1
+        item = item._body
+        if type(item) is not Abs and type(item) is not Nom:
+            return item, depth, trail
+        if chain is None:
+            chain = set()
+        _enter(chain, id(item))
+
+
+def _pattern_tag(cls):
+    return cls if type(cls) is type or type(cls) is _Primitive else _RecordType(cls)
+
+
 def _pattern(value: object, free: dict[Name, int] | None, sort: str | None = None) -> tuple:
     """Number distinct subexpressions in order of first completion.
 
@@ -263,49 +400,125 @@ def _pattern(value: object, free: dict[Name, int] | None, sort: str | None = Non
     position in that dictionary. Orbit rules can use the index directly.
     """
     _check_sort(sort)
+    if free is not None and _name_sequence(value):
+        # Variable rows come first, in order of first occurrence. Their
+        # row numbers are exactly the indices in the free-name table.
+        # A name whose sort is fixed appears directly in the edge vector.
+        edges = tuple(free.setdefault(n, len(free)) if sort is None or n.sort == sort else n
+                      for n in value)
+        variables = tuple(("variable", n.sort, i) for n, i in free.items())
+        return variables + ((type(value), edges),)
+
     # setdefault gives a repeated row its original number, even when
     # reached through a different field.
     rows: dict[tuple, int] = {}
-    env: dict[Name, tuple[int, dict[Name, int]]] = {}
+    # An Abs has exactly one possible slot. Only a Nom needs a numbering table.
+    env: dict[Name, tuple[int, dict[Name, int] | None]] = {}
 
-    def select(x, scope):
-        if type(x) is not Name:
-            if _opaque_facts(x):
-                raise _unknown_function()
-            return NotImplemented
-        if x in env:
-            level, slots = env[x]
-            row = ("bound", scope.depth - level, x.sort, slots.setdefault(x, len(slots)))
-        elif free is not None and (sort is None or x.sort == sort):
-            row = ("variable", x.sort, free.setdefault(x, len(free)))
+    # Number edges in place. Every entry of the stack saves an unfinished
+    # row and its remaining children. Binding scopes save the declarations
+    # to restore and the cache belonging to the enclosing scope.
+    stack = []
+    path = set()
+    depth = 0
+    done = {}
+    children = iter((value,))
+    previous = None
+    edges = []
+    while True:
+        for x in children:
+            # A repeated field has the same edge even when the field
+            # itself is an entire subtree. Never call user equality.
+            if x is previous and edges:
+                edges.append(edges[-1])
+                continue
+            previous = x
+            cls = type(x)
+            if cls is Name:
+                if (binding := env.get(x)) is not None:
+                    level, slots = binding
+                    slot = 0 if slots is None else slots.setdefault(x, len(slots))
+                    row = ("bound", depth - level, x.sort, slot)
+                elif free is not None and (sort is None or x.sort == sort):
+                    row = ("variable", x.sort, free.setdefault(x, len(free)))
+                else:
+                    edges.append(x)
+                    continue
+                edges.append(rows.setdefault(row, len(rows)))
+                continue
+            if cls is int or cls is str or cls is bool or x is None:
+                edges.append(rows.setdefault((cls, x), len(rows)))
+                continue
+            key = id(x)
+            if key in done:
+                edges.append(done[key])
+                continue
+            if cls is Abs or cls is Nom:
+                # Equal declarations over a shared body have the same
+                # pattern in this scope. Cache the row by declaration
+                # first, then by identity on subsequent occurrences.
+                cache = (x._name if cls is Abs else x._names, id(x._body))
+                if cache in done:
+                    done[key] = done[cache]
+                    edges.append(done[key])
+                    continue
+                _enter(path, key)
+                item, depth, trail = _enter_binders(x, env, depth)
+                # A sequence body can be completed in this same frame.
+                # Any cycle must revisit the binder or another field.
+                kind = type(item)
+                if kind is tuple or kind is list:
+                    items, sequence = item, kind
+                else:
+                    items, sequence = (item,), None
+                state = done, cache, trail, sequence
+                done = {}
+            else:
+                if cls is list or cls is tuple:
+                    _enter(path, key)
+                    state, items = None, x
+                else:
+                    if callable(x) and _opaque_facts(x):
+                        raise _unknown_function()
+                    if _constant(x):
+                        edges.append(rows.setdefault((_pattern_tag(cls), x), len(rows)))
+                        continue
+                    _enter(path, key)
+                    state, items = _children(x)
+
+            # Suspend this row until the child is complete.
+            stack.append((x, children, edges, state))
+            children = iter(items)
+            edges = []
+            break
         else:
-            return x
-        return rows.setdefault(row, len(rows))
-
-    def bind(x, scope):
-        names = _declarations(x)
-        saved = _save(env, names)
-        # Number the private names by first use, ignoring declaration
-        # order and unused names. Each scope starts its own numbering.
-        level = scope.depth, {}
-        for name in names:
-            env[name] = level
-        body = yield x._body, scope.child()
-        _leave(env, names, saved)
-        row = (Abs, x._name.sort, body) if type(x) is Abs else (Nom, body)
-        return rows.setdefault(row, len(rows))
-
-    def finish(x, names, edges):
-        # A scalar contributes its value. Only dictionaries need explicit field names.
-        content = x if edges is None else edges
-        cls = type(x)
-        tag = cls if type(cls) is type or type(cls) is _Primitive else _RecordType(cls)
-        row = (dict, names, content) if cls is dict else (tag, content)
-        return rows.setdefault(row, len(rows))
-
-    root = _fold(value, select=select, bind=bind, finish=finish)
-    # A bare fixed name has no parent to carry it.
-    return tuple(rows) if rows else (root,)
+            if not stack:
+                # A bare fixed name has no parent to carry it.
+                return tuple(rows) if rows else (edges[0],)
+            result = edges
+            x, children, edges, state = stack.pop()
+            previous = x
+            key = id(x)
+            path.remove(key)
+            cls = type(x)
+            if cls is Abs or cls is Nom:
+                done, cache, trail, sequence = state
+                body = rows.setdefault((sequence, tuple(result)), len(rows)) if sequence else result[0]
+                for item, before in reversed(trail):
+                    depth -= 1
+                    if type(item) is Abs:
+                        _restore(env, item._name, before)
+                        row = Abs, item._name.sort, body
+                    else:
+                        _leave(env, item._names, before)
+                        row = Nom, body
+                    body = rows.setdefault(row, len(rows))
+                done[cache] = body
+            else:
+                # Only a dictionary needs to record its field names.
+                row = (dict, state, tuple(result)) if cls is dict else (_pattern_tag(cls), tuple(result))
+                body = done[key] = rows.setdefault(row, len(rows))
+            edges.append(body)
 
 
 def _describe(value: object, *, sort: str | None = None) -> tuple[tuple, tuple[Name, ...]]:
@@ -315,114 +528,656 @@ def _describe(value: object, *, sort: str | None = None) -> tuple[tuple, tuple[N
     return _pattern(value, free, sort), tuple(free)
 
 
-def _siblings(children, tally):
-    """Combine repeated references without comparing their contents.
+def _same_reference(items):
+    """Check a nonempty sequence without invoking user equality."""
+    first = items[0]
+    if len(items) == 2:
+        return first is items[1]
+    for item in items:
+        if item is not first:
+            return False
+    return True
 
-    Keep first-visit order so freshen assigns names consistently. Work in
-    small batches to bound temporary storage even on very wide lists.
-    Only free_counts needs to increment a repeated child's multiplicity.
+
+def _siblings(items, tally):
+    """Combine repeated subtrees by identity, preserving first-use order.
+
+    A pair or triple needs no suspended generator or dictionary.
+    Only free_counts requires the exact multiplicity of a repeated child.
     """
+    size = len(items)
+    if size == 3:
+        a, b, c = items
+        if a is c:
+            if a is b:
+                return iter(((a, 3 if tally else 1),))
+            return iter(((a, 2 if tally else 1), (b, 1)))
+        if b is c:
+            return iter(((a, 1), (b, 2 if tally else 1)))
+        if a is b:
+            return iter(((a, 2 if tally else 1), (c, 1)))
+        return iter(((a, 1), (b, 1), (c, 1)))
+    if size == 2:
+        a, b = items
+        if a is b:
+            return iter(((a, 2 if tally else 1),))
+        return iter(((a, 1), (b, 1)))
+    if size == 1:
+        return iter(((next(iter(items)), 1),))
+    if not size:
+        return iter(())
+    return _batches(items, tally)
+
+
+def _batches(items, tally):
+    """Combine even nonadjacent aliases with space for just 32 distinct children."""
     group = {}
-    for child in children:
+    previous = None
+    for child in items:
+        if not tally:
+            if child is previous:
+                continue
+            previous = child
         key = id(child)
-        if (previous := group.get(key)) is None:
-            group[key] = child, 1
+        if key in group:
+            if tally:
+                group[key][1] += 1
+        else:
+            group[key] = [child, 1] if tally else (child, 1)
             if len(group) == 32:
                 yield from group.values()
                 group.clear()
-        elif tally:
-            group[key] = child, previous[1] + 1
-            del previous  # Do not retain an obsolete pair at each suspended level.
     yield from group.values()
 
 
-def _free(value, *, sort=None, only=None, ordered=False, allow_unknown=False, tally=False):
+def _scan_fields(row, output, budget, local=None, bound=None, previous=None):
+    """Scan a small scope in source order, charging even nested containers.
+
+    For simple support queries record names immediately. If the scan must
+    restart, a second visit cannot change their order. Exact counts and
+    filtered queries wait until the entire row succeeds. Only the direct
+    scan can skip a repeated name, including on entry to a nested row.
+    Each recursive call costs a field, so even cycles exhaust the budget.
+    """
+    budget -= len(row)
+    if budget < 0:
+        return None
+    for item in row:
+        kind = type(item)
+        if kind is not Name:
+            if kind is list or kind is tuple:
+                if len(item) != 1 or type(item[0]) is not Name or not budget:
+                    budget = _scan_fields(item, output, budget, local, bound, previous)
+                    if budget is None:
+                        return None
+                    continue
+                budget -= 1
+                item = item[0]
+            elif kind is int or kind is str or kind is bool or item is None or _constant(item):
+                continue
+            else:
+                return None
+        if bound is None:
+            output.append(item)
+        elif item is not previous and item is not local:
+            previous = item
+            if item not in bound:
+                output[item] = 1
+    return budget
+
+
+def _graph_free(value, weight, sort, only, ordered, allow_unknown, tally, membership):
+    """Count paths through shared rows. Child rows precede their parents.
+
+    Number each terminal and each shortcut to a previously visited row,
+    in source order. An expanded leaf's address consists of the shortcuts
+    taken to reach it, followed by the terminal number. A first visit
+    stores the negative start of its region for ordering sibling edges.
+    Each edge records target, position, certainty and exclusions. The
+    last field holds either bound names or a callback's existing facts.
+    """
+    seen = {}
+    projections = {}
+    possible = {}
+    first = {}
+    path = set()
+    unknown = False
+    hidden = set()
+    nodes = []
+    stack = []
+    edges = []
+    step = 0
+    children = iter((value,))
+    while True:
+        for x in children:
+            cls = type(x)
+            if cls is Name:
+                if (sort is None or x.sort == sort) and (only is None or x in only):
+                    step += 1
+                    first.setdefault(x, step)
+                    edges.append((x, step, True, ()))
+            elif (cls is not tuple and cls is not list and cls is not Abs
+                  and cls is not Nom and _constant(x)):
+                continue
+            elif (key := id(x)) in seen:
+                saved = seen[key]
+                if saved is not None:
+                    step += 1
+                    edges.append((saved[0], step, saved[2], saved[3]))
+            elif callable(x) and (facts := _opaque_facts(x)) is not None:
+                if only is None and sort not in facts.sorts:
+                    if not allow_unknown:
+                        raise _unknown_function()
+                    unknown = True
+                elif only is not None:
+                    # Omit the first set of excluded sorts from one row.
+                    # Other callbacks can share an unrestricted row.
+                    # This bounds the table at two rows, even if every
+                    # callback has different freshness guarantees.
+                    sorts = facts.sorts
+                    if sorts not in possible and any(possible):
+                        sorts = frozenset()
+                    if sorts not in possible:
+                        site = -(step + 1)
+                        row = []
+                        for n in only:
+                            if n.sort in sorts:
+                                continue
+                            step += 1
+                            if n not in first and facts.excludes(n):
+                                hidden.add(n)
+                            first.setdefault(n, step)
+                            row.append((n, step, False, ()))
+                        possible[sorts] = len(nodes)
+                        nodes.append(row)
+                    else:
+                        step += 1
+                        site = step
+                    target = possible[sorts]
+                    if nodes[target]:
+                        mask = facts if facts.fresh or facts.sorts != sorts else ()
+                        edges.append((target, site, True, mask))
+            else:
+                _enter(path, key)
+                stack.append((x, children, edges, step))
+                if cls is Abs or cls is Nom:
+                    children = iter((x._body,))
+                else:
+                    items = x if cls is tuple or cls is list else _children(x, ordered=ordered)[1]
+                    children = iter(items)
+                edges = []
+                break
+        else:
+            if not stack:
+                break
+            row = edges
+            x, children, edges, start = stack.pop()
+            path.remove(id(x))
+            if not row:
+                seen[id(x)] = None
+                continue
+            bound = ()
+            if type(x) is Abs:
+                if x._name in first:
+                    bound = (x._name,)
+            elif type(x) is Nom:
+                if len(x._names) == 1:
+                    if x._names[0] in first:
+                        bound = x._names
+                else:
+                    # Names first seen later cannot occur in this body.
+                    # Share the projection even as it grows on later visits.
+                    bound = projections.setdefault(id(x._names), set())
+                    if len(bound) < len(x._names) and len(bound) < len(first):
+                        bound.update(first.keys() & x._names)
+                    if bound and len(row) == 1 and type(row[0][0]) is int:
+                        child = nodes[row[0][0]]
+                        if len(child) == 1 and child[0][3] is bound:
+                            bound = ()  # Already hidden along the only path.
+            # A unary declaration can live on its child's edge. Keep
+            # another row only if that edge already has a declaration.
+            if len(row) == 1 and not (bound and row[0][3]):
+                result = row[0]
+                if bound:
+                    result = result[0], result[1], result[2], bound
+            else:
+                result = len(nodes), -(start + 1), True, bound
+                nodes.append(row)
+            if bound:
+                for n in bound:
+                    if first[n] > start:
+                        hidden.add(n)
+                # Keep multi-name declarations on a single row, even
+                # when many later edges point to the same scope.
+                if len(bound) > 1:
+                    nodes.append([result])
+                    result = len(nodes) - 1, -(start + 1), True, ()
+            seen[id(x)] = result
+            edges.append(result)
+
+    # If every first occurrence is free, later binders cannot change order.
+    if not tally and only is None and not hidden:
+        return dict.fromkeys(first, 1), unknown
+    del seen, path, projections
+    nodes.append(edges)
+    return _path_counts(nodes, first, hidden, weight, tally, membership, only), unknown
+
+
+def _path_counts(nodes, first, hidden, weight, tally, membership, only):
+    """Count ordinary paths once. Revisit only the names a binder can affect."""
+    counts = dict.fromkeys(first)
+    parents = [[] for _ in nodes]
+    uses = {}
+    ceiling = {}
+    shared = {}
+    for i, row in enumerate(nodes):
+        for j, (child, site, definite, bound) in enumerate(row):
+            # For a nonterminal child only its index is needed on descent.
+            if type(child) is int:
+                row[j] = child
+                parents[child].append((i, site, True, bound))
+            elif tally or only is not None or child in hidden:
+                uses.setdefault(child, []).append((i, site, definite, bound))
+            if bound:
+                # Project only the names on this callback's row. Keep the
+                # original facts on the edge for testing individual paths.
+                names = bound
+                if type(bound) is _Coordinates:
+                    names = [n for n, _, _, _ in nodes[child] if bound.excludes(n)]
+                for n in names:
+                    if tally or only is not None or n in hidden:
+                        if len(names) > 1 and n not in ceiling:
+                            shared[n] = i, site
+                        elif n in shared:
+                            del shared[n]
+                        ceiling[n] = i
+
+    pending = {}
+    # Names used once in the same row and hidden only by the same
+    # declaration follow identical paths. Keep their distinct leaf sites.
+    groups = {}
+    for n, end in ceiling.items():
+        if n in shared and len(uses[n]) == 1:
+            row, _, certain, _ = uses[n][0]
+            key = shared[n], row, certain, n in hidden
+            if key in groups:
+                groups[key].append(n)
+                continue
+            groups[key] = group = [n]
+        else:
+            group = [n]
+        pending.setdefault(end, []).append(group)
+    del shared, groups
+    # Give the root an incoming edge so it too can be the earliest path.
+    parents[-1].append((len(nodes), -1, True, ()))
+    order = None
+    if hidden and not membership and len(first) > 1:
+        order = {p: n for n, p in first.items() if n not in hidden}
+    # At the highest row declaring n, paths still pending below count
+    # arrivals from outside that region. None can have crossed a binder
+    # for n. Combine them with the visible uses calculated from below.
+    absent = None if only is not None else 0
+    subtotal = [absent] * len(nodes)
+    paths = [0] * len(nodes)
+    paths[-1] = weight
+    for end in reversed(range(len(nodes))):
+        for group in pending.pop(end, ()):
+            n = group[0]
+            # The virtual leaf starts just before its earliest use.
+            # Filtered queries reserve zero for a possible opaque use.
+            start = uses[n][0][0] - 1
+            selected = {} if order is not None and n in hidden else None
+            counts_only = tally and only is None and selected is None
+            total = counts[n]
+            for i in range(start, end + 1):
+                if i == start:
+                    routes = uses[n]
+                    count = 1
+                else:
+                    count = subtotal[i]
+                    subtotal[i] = absent
+                    if count == absent:
+                        continue
+                    routes = parents[i]
+                    if paths[i]:
+                        total = (total or 0) + count * paths[i]
+                if counts_only:
+                    for parent, _, _, bound in routes:
+                        if parent <= end and n not in bound:
+                            subtotal[parent] += count
+                    continue
+                if not tally:
+                    count = bool(count)
+                for parent, site, definite, bound in routes:
+                    if only is not None and type(bound) is _Coordinates:
+                        if bound.excludes(n):
+                            continue
+                    elif n in bound:
+                        continue
+                    if selected is not None:
+                        target = parent if parent <= end else None
+                        if target not in selected or abs(site) < abs(selected[target][0]):
+                            selected[target] = site, i
+                    if parent <= end:
+                        subtotal[parent] = (subtotal[parent] or 0) + (count if definite else 0)
+            for member in group:
+                counts[member] = total
+            if selected is not None and total is not None:
+                # Store shared shortcut prefixes only once.
+                branch = order
+                j = None
+                while j != start:
+                    site, j = selected[j]
+                    if j == start:
+                        branch[site] = n
+                        for member in group[1:]:
+                            branch[uses[member][0][1]] = member
+                    elif site > 0:
+                        branch = branch.setdefault(site, {})
+
+        for child in nodes[end]:
+            if type(child) is int:
+                paths[child] = paths[child] + paths[end] if tally else 1
+            else:
+                n, _, definite, _ = child
+                if end > ceiling.get(n, -1):
+                    counts[n] = (counts[n] or 0) + (paths[end] if definite else 0)
+        paths[end] = 0
+        nodes[end] = parents[end] = None
+    keys = _path_order(order) if order is not None else first
+    return {n: counts[n] if tally else int(bool(counts[n]))
+            for n in keys if counts[n] is not None}
+
+
+def _path_order(order):
+    """Visit the terminal after each sequence of shortcut positions."""
+    stack = [order]
+    while stack:
+        branch = stack.pop()
+        if type(branch) is Name:
+            yield branch
+        else:
+            stack.extend(branch[i] for i in sorted(branch, reverse=True))
+
+
+def _free(value, *, sort=None, only=None, ordered=False, allow_unknown=False, tally=False,
+          membership=False):
     """Collect free names. Only free_counts needs exact path multiplicities.
 
     Repeated children in one scope contribute their weight in a single
-    visit. A binder cancels just its body's uses. For sharing across
-    branches, save the contribution of one copy on its second visit,
-    before the enclosing binders act.
+    visit. Skip uses of names currently bound. If a large branch
+    repeats and its contribution was not saved, restart on the shared
+    graph. The ordinary walk never builds that graph.
     """
     _check_sort(sort)
 
-    def count_leaf(x, counts, weight):
-        """Handle names and constants without suspending the parent."""
-        if type(x) is not Name:
+    counts: dict[Name, int] = {}
+    path: set[int] = set()
+    weight = 1
+    # Peel off single-child levels, including any number of references
+    # to the same child. There is no sibling to resume, so only the
+    # accumulated multiplicity and the cycle check need to survive.
+    while type(value) is list or type(value) is tuple:
+        if value and _same_reference(value):
+            _enter(path, id(value))
+            if tally:
+                weight *= len(value)
+            value = value[0]
+            continue
+        if sort is None and only is None and _all_names(value):
+            # The sequence lists every free occurrence in first-use order.
+            if not tally:
+                return dict.fromkeys(value, 1), False
+            _count_elements(counts, value)
+            if weight != 1:
+                for n in counts:
+                    counts[n] *= weight
+            return counts, False
+        break
+
+    # Test visibility before adding. A hidden use can have an enormous
+    # multiplicity, even when the final answer is empty.
+    unfiltered = sort is None and only is None
+
+    # For exact counts a second visit matters even if no new key was
+    # inserted. Track the visit that last contributed to an exact sum.
+    last_change = visits = 0
+
+    def count_leaf(x, counts, weight, bound):
+        """Count a terminal or a whole small scope without suspending its parent."""
+        nonlocal last_change
+        cls = type(x)
+        if cls is Name:
+            if x not in bound and (sort is None or x.sort == sort) and (only is None or x in only):
+                counts[x] = counts.get(x, 0) + weight if tally else 1
+                last_change = visits
+            return True
+        if cls is tuple or cls is list:
+            return False
+        if cls is not Abs and cls is not Nom:
             return _constant(x)
-        if (sort is None or x.sort == sort) and (only is None or x in only):
-            counts[x] = counts.get(x, 0) + weight if tally else 1
+
+        # A single local augments the surrounding scope. A short Nom
+        # can supply the whole scope when there is no enclosing binder.
+        body = x._body
+        local = hidden = None
+        if unfiltered:
+            if cls is Abs:
+                local, hidden = x._name, bound
+            elif not bound and len(x._names) <= 8:
+                hidden = x._names
+        if type(body) is Name:
+            names = (body,)
+        elif type(body) is list or type(body) is tuple:
+            if hidden is not None and not tally:
+                empty = not counts
+                if _scan_fields(body, counts, 16, local, hidden, local) is not None:
+                    return True
+                if empty:
+                    counts.clear()  # The full walk may still cache this prefix.
+                return False
+            # Test visibility just once for a run of identical names.
+            # For repeated subtrees the ordinary walk has a multiplier.
+            if body and body[0] is body[-1] and len(body) > 1 and _same_reference(body):
+                if type(body[0]) is not Name:
+                    return False
+                names = (body[0],)
+                if tally:
+                    weight *= len(body)
+            else:
+                names = []
+                if _scan_fields(body, names, 16) is None:
+                    return False
+        elif type(body) is Abs or type(body) is Nom:
+            return False
+        else:
+            return _constant(body)
+
+        if hidden is not None:
+            for n in names:
+                if n is not local and n not in hidden:
+                    counts[n] = counts.get(n, 0) + weight if tally else 1
+                    last_change = visits
+            return True
+
+        declared = _declarations(x)
+        for n in names:
+            if unfiltered or (sort is None or n.sort == sort) and (only is None or n in only):
+                # Fall back at the first selected name if testing each
+                # name against a long declaration list would be costly.
+                if len(declared) > 8:
+                    return False
+                if n not in declared and (not bound or n not in bound):
+                    counts[n] = counts.get(n, 0) + weight if tally else 1
+                    last_change = visits
         return True
 
-    counts: dict[Name, int] = {}
-    if count_leaf(value, counts, 1):
+    if count_leaf(value, counts, weight, ()):
         return counts, False
 
-    path: set[int] = set()
-    memo: dict[int, dict[Name, int] | None] = {}
-    visits = 0
-    known_fresh = set()
+    # A sequence of small scopes needs no stack or cache. Process
+    # each short body directly, preserving the sibling batch boundary.
+    # Start the ordinary walk only at the first more complicated child.
+    if (unfiltered and not tally and (type(value) is list or type(value) is tuple)
+            and value and (type(value[0]) is Abs or type(value[0]) is Nom)):
+        items = iter(value)
+        seen = set()
+        previous = None
+        for item in items:
+            if item is previous:
+                continue
+            previous = item
+            key = id(item)
+            if key in seen:
+                continue
+            seen.add(key)
+            if len(seen) == 32:
+                seen.clear()
+            if type(item) is Abs:
+                local, hidden = item._name, ()
+            elif type(item) is Nom and len(item._names) <= 8:
+                local, hidden = None, item._names
+            else:
+                break
+            row = item._body
+            if type(row) is Name:
+                if row is not local and row not in hidden:
+                    counts[row] = 1
+            elif type(row) is list or type(row) is tuple:
+                if _scan_fields(row, counts, 16, local, hidden, local) is None:
+                    break
+            else:
+                break
+        else:
+            return counts, False
+        # Counts refer to the processed prefix. Repeating a field of
+        # the interrupted scope cannot affect first-use order.
+        del seen
+        _enter(path, id(value))
+        parents = [(value, (), None, 1, 0, False)]
+        siblings = _batches(chain((item,), items), False)
+    else:
+        siblings = iter(((value, 1),))
+        parents = []
+
+    # Cache at most one composite prefix and a bounded set of flat rows.
+    # Reuse a prefix only while the names omitted from it remain bound.
+    bound = set()
+    cache = {}
+    recent = {}
+    saved_scope = None
+    root_weight = weight
     unknown = False
-
-    def add(counts, contribution, weight):
-        for n, count in contribution.items():
-            prior = counts.get(n, 0)
-            counts[n] = prior + count * weight if tally else prior or count
-
-    def visit(x, outer, weight):
-        nonlocal unknown, visits
-        if (facts := _opaque_facts(x)) is not None:
-            if only is None and sort not in facts.sorts:
-                if not allow_unknown:
-                    raise _unknown_function()
-                unknown = True
-            elif only is not None and facts not in known_fresh:
-                # Cache only complete answers, which hold across all binders.
-                missing = only if facts is _ORIGIN else [n for n in only if not facts.excludes(n)]
-                if not missing:
-                    known_fresh.add(facts)
-                # Zero marks a possible use. A visible use settles the
-                # question and a binder cancels it.
-                for n in missing:
-                    outer.setdefault(n, 0)
-            return
-
-        key = id(x)
-        if key not in memo:
-            counts, child_weight = outer, weight
-        elif (saved := memo[key]) is None:
-            # Measure one copy before scaling it for this parent.
-            counts, child_weight = {}, 1
-        else:
-            return add(outer, saved, weight)
-        start = visits
-        _enter(path, key)
-        if type(x) is Abs or type(x) is Nom:
+    known_fresh = set()
+    while True:
+        for x, copies in siblings:
             visits += 1
-            names = _declarations(x)
-            before = _save(counts, names)
-            if not count_leaf(x._body, counts, child_weight):
-                yield x._body, counts, child_weight
-            _leave(counts, names, before)
+            contribution = weight if copies == 1 else copies * weight
+            if parents and count_leaf(x, counts, contribution, bound):
+                continue
+            cls = type(x)
+            key = id(x)
+            if callable(x) and (facts := _opaque_facts(x)) is not None:
+                key = facts if facts.fresh else facts.sorts
+            else:
+                facts = None
+            if key in cache:
+                flat = cache[key]
+                if type(flat) is tuple:
+                    depth, stamp, guard = flat
+                    if depth < len(parents) and parents[depth][4] == stamp and guard in bound:
+                        continue
+                    flat = None
+                if flat is None or not saved_scope <= bound:
+                    del parents, path, bound, counts, cache, recent, saved_scope
+                    return _graph_free(value, root_weight, sort, only, ordered,
+                                       allow_unknown, tally, membership)
+            elif key in recent:
+                flat = recent[key]
+            elif cls is Abs or cls is Nom:
+                # Leaving the scope must keep names already bound above.
+                if cls is Abs:
+                    added = () if x._name in bound else (x._name,)
+                else:
+                    added = [n for n in x._names if n not in bound] if bound else x._names
+                if added:
+                    bound.update(added)
+                children = iter(((x._body, 1),))
+                flat = None
+            elif facts is not None:
+                if only is None and sort not in facts.sorts:
+                    if not allow_unknown:
+                        raise _unknown_function()
+                    unknown = True
+                elif only is not None and len(counts) < len(only) and key not in known_fresh:
+                    possible = False
+                    for n in only:
+                        if facts is _ORIGIN or not facts.excludes(n):
+                            possible = True
+                            if n not in bound:
+                                counts.setdefault(n, 0)
+                    if not possible:
+                        known_fresh.add(key)
+                    elif len(only) > 16 and len(counts) < len(only):
+                        cache[key] = None
+                continue
+            else:
+                added = flat = None
+                items = x if cls is list or cls is tuple else _children(x, ordered=ordered)[1]
+                if (len(items) > 16 and unfiltered and (cls is list or cls is tuple)
+                        and type(items[-1]) is Name and _all_names(items)):
+                    if len(recent) == 64:
+                        recent.clear()
+                    if tally:
+                        flat = {}
+                        _count_elements(flat, items)
+                    else:
+                        flat = dict.fromkeys(items, 1)
+                    recent[key] = flat
+                else:
+                    children = _siblings(items, tally)
+            if flat is not None:
+                last_change = visits
+                if not tally and not bound:
+                    counts.update(flat)
+                else:
+                    for n, amount in flat.items():
+                        if n not in bound:
+                            counts[n] = counts.get(n, 0) + amount * contribution if tally else 1
+                continue
+            _enter(path, key)
+            prefix = not counts and contribution == 1 and only is None
+            parents.append((x, siblings, added, copies, visits, prefix))
+            siblings = children
+            weight = contribution
+            break
         else:
-            children = _children(x, ordered=ordered)[1]
-            for child, copies in _siblings(children, tally):
-                visits += 1
-                copies *= child_weight
-                if not count_leaf(child, counts, copies):
-                    yield child, counts, copies
-        path.remove(key)
-
-        if counts is not outer:
-            memo[key] = counts
-            add(outer, counts, weight)
-        elif visits - start > 16:
-            # A wide list of tiny records should not need a cache entry
-            # per record. Only remember walks costly enough to warrant one.
-            memo[key] = None
-
-    _run(visit, value, counts, 1)
-    return counts, unknown
+            if not parents:
+                return counts, unknown
+            x, siblings, added, copies, start, prefix = parents.pop()
+            if added:
+                bound.difference_update(added)
+            path.remove(id(x))
+            if parents and visits - start > 16:
+                # Only record a guard when the binder added a name. A
+                # repeated shadow adds none and can lead to a long walk
+                # before the graph fallback. The entry number distinguishes
+                # two parents at the same depth. While that parent is live
+                # and the same local is bound, a repeat cannot reveal new
+                # names. Exact sums also require a zero first contribution.
+                if (parents[-1][2] and start > last_change and len(parents) > 1
+                        and type(parents[-1][0]) is Abs):
+                    cache[id(x)] = len(parents) - 2, parents[-2][4], parents[-1][0]._name
+                elif prefix and saved_scope is None:
+                    cache[id(x)] = counts.copy()
+                    saved_scope = frozenset(bound)
+                else:
+                    cache[id(x)] = None
+            # Recover the parent weight without keeping a growing integer per level.
+            if copies == 2:
+                weight >>= 1
+            elif copies != 1:
+                weight //= copies
 
 
 def support(value: object, *, sort: str | None = None) -> frozenset[Name]:
@@ -434,7 +1189,7 @@ def support(value: object, *, sort: str | None = None) -> frozenset[Name]:
     An arbitrary function has unknown support. For a declared function,
     this reports the supplied support, which can include redundant names.
     """
-    return frozenset(_free(value, sort=sort)[0])
+    return frozenset(_free(value, sort=sort, membership=True)[0])
 
 
 def free_counts(value: object, *, sort: str | None = None) -> dict[Name, int]:
@@ -474,7 +1229,14 @@ def fresh_for(name: Name, value: object) -> bool:
     even when its other dependencies are unknown. Raise TypeError if the
     available information cannot settle the question.
     """
-    return _fresh_for_all((_require_name(name),), value)
+    _require_name(name)
+    # A single opaque callback has no visible occurrences to check.
+    # Its recorded exclusions can settle the query directly.
+    if callable(value) and (facts := _opaque_facts(value)) is not None:
+        if facts.excludes(name):
+            return True
+        raise _unknown_function()
+    return _fresh_for_all((name,), value)
 
 
 def apart(left: object, right: object, *, sort: str | None = None) -> bool:
@@ -510,11 +1272,27 @@ def point_at(name: Name, values: Iterable[T]) -> list[T]:
 def freshen(value: T, *, sort: str | None = None) -> Nom[T]:
     """Make free names private, keeping any unselected sorts public.
 
-    Use freshen(value).open() to get one consistently renamed copy. The
-    returned locals follow first occurrence order, as in orbit matching.
+    freshen(value) collects names and wraps the value in a scope. Calling
+    .open() allocates fresh identities and returns them with the renamed
+    copy. The locals follow first occurrence order, as in orbit matching.
     """
     names, _ = _free(value, ordered=True, sort=sort)
-    return Nom(names, value)
+    return Nom._from_distinct(tuple(names), value)
+
+
+def _all_names(items):
+    for item in items:
+        if type(item) is not Name:
+            return False
+    return True
+
+
+def _name_sequence(value):
+    """A sequence of free names has no scopes or internal nodes to visit."""
+    if type(value) is not list and type(value) is not tuple:
+        return False
+    # A trailing annotation rules out a vector without reading its prefix.
+    return (not value or type(value[-1]) is Name) and _all_names(value)
 
 
 def alpha_key(value: object) -> tuple:
@@ -523,6 +1301,16 @@ def alpha_key(value: object) -> tuple:
     Use this as an in-memory dictionary key when free identities matter.
     Recompute the key after editing mutable input data.
     """
+    # A flat collection of free names is already the entire edge vector
+    # of a one-row key. There are no binders to open or subtrees to number.
+    cls = type(value)
+    if cls is Name:
+        return (value,)
+    if _name_sequence(value):
+        return ((cls, tuple(value)),)
+    if cls is dict and _all_names(value.values()):
+        keys, edges = _children(value)
+        return ((dict, keys, edges),)
     return _pattern(value, None)
 
 
@@ -553,6 +1341,21 @@ def unify(left: object, right: object, *, sort: str | None = None) -> Permutatio
     to hold every other free name fixed. Use substitute when a variable
     should stand for a whole expression.
     """
+    # In flat sequences each position supplies a pair directly. A repeated
+    # source must always point to the same target. The permutation constructor
+    # checks the remaining constraints, including sorts and distinct targets.
+    if sort is None and type(left) is type(right) and _name_sequence(left) and _name_sequence(right):
+        if len(left) != len(right):
+            return None
+        pairs = {}
+        for a, b in zip(left, right):
+            if pairs.setdefault(a, b) is not b:
+                return None
+        try:
+            return Permutation.from_partial(pairs)
+        except ValueError:
+            return None
+
     x, xs = _describe(left, sort=sort)
     y, ys = _describe(right, sort=sort)
     if x != y:
@@ -581,6 +1384,37 @@ def unify_prefix(prefix: list | tuple, sequence: list | tuple, *,
     return unify(tuple(prefix), tuple(part), sort=sort)
 
 
+def _rename_names(value, renaming):
+    """Rename an entire list or tuple of names, preserving the sequence type."""
+    # A name is its own default when it is outside the permutation.
+    return type(value)(map(renaming.get, value, value))
+
+
+def _rename_layer(x, body, renaming):
+    if type(x) is Abs:
+        return Abs(renaming.get(x._name, x._name), body)
+    return Nom._from_distinct(_rename_names(x._names, renaming), body)
+
+
+def _rename_prefix(inner, scope, renaming):
+    """Keep one stack for adjacent binders, sharing completed suffixes."""
+    pending = {}
+    while type(inner) is Abs or type(inner) is Nom:
+        key = id(inner)
+        if key in scope.done:
+            body = scope.done[key]
+            break
+        if key in pending:
+            raise ValueError(_CYCLE)
+        pending[key] = inner
+        inner = inner._body
+    else:
+        body = yield inner, scope
+    for key, layer in reversed(pending.items()):
+        body = scope.done[key] = _rename_layer(layer, body, renaming)
+    return body
+
+
 def _map(value, renaming, function):
     """Apply a uniform change to every occurrence, including declarations.
 
@@ -588,16 +1422,31 @@ def _map(value, renaming, function):
     a binder. Likewise, recording a fresh name on an incoming callback
     never changes the binding structure. Neither needs a substitution.
     """
+    if _name_sequence(value):
+        return _rename_names(value, renaming)
+    # A short row of names and literals, such as a message with a
+    # numeric tag, needs neither a traversal stack nor an alias table.
+    # Leave records, callable fields and checked values to the walker.
+    if (type(value) is list or type(value) is tuple) and len(value) <= 16:
+        row = []
+        for item in value:
+            kind = type(item)
+            if kind is Name:
+                item = renaming.get(item, item)
+            elif item is not None and kind is not str and kind is not int and kind is not bool:
+                break
+            row.append(item)
+        else:
+            return row if type(value) is list else tuple(row)
+    if _opaque_facts(value) is not None:
+        return function(value)
+
     def select(x, scope):
         if type(x) is Name:
             return renaming.get(x, x)
         return function(x) if _opaque_facts(x) else NotImplemented
 
-    def bind(x, scope):
-        body = yield x._body, scope
-        return _rebind(x, tuple(renaming.get(n, n) for n in _declarations(x)), body)
-
-    return _fold(value, select=select, bind=bind)
+    return _fold(value, select=select, renaming=renaming, names_only=True)
 
 
 def transform(value: Any, *, replacements: dict[Name, Any] | None = None,
@@ -645,7 +1494,21 @@ def transform(value: Any, *, replacements: dict[Name, Any] | None = None,
         return scope.done[key]
 
     def bind(x, scope):
-        old = _declarations(x)
+        if type(x) is Abs:
+            name = x._name
+            new_name = name.fresh() if rename_all or name in avoid else name
+            previous = bound.get(name)
+            hides_fresh = previous is not None and previous is not name
+            if hides_fresh:
+                shadowed.add(previous)
+            bound[name] = new_name
+            body = yield x._body, scope.child()
+            if hides_fresh:
+                shadowed.remove(previous)
+            _restore(bound, name, previous)
+            return Abs(new_name, body)
+
+        old = x._names
         new = tuple(a.fresh() if rename_all or a in avoid else a for a in old)
         saved = _save(bound, old)
         # An inner binder takes over all uses of its old token. Any
@@ -659,7 +1522,7 @@ def transform(value: Any, *, replacements: dict[Name, Any] | None = None,
         if saved:
             shadowed.difference_update(hidden)
         _leave(bound, old, saved)
-        return _rebind(x, new, body)
+        return Nom(new, body)
 
     def select(x, scope):
         # A recogniser can replace a complete node, including a wrapped
@@ -689,7 +1552,8 @@ def transform(value: Any, *, replacements: dict[Name, Any] | None = None,
             return scope.action(x)
         return NotImplemented
 
-    return _fold(value, select=select, bind=bind, share=not fresh_binders)
+    return _fold(value, select=select, bind=bind, share=not fresh_binders,
+                 names_only=variable is None)
 
 
 def rewrite(value: object, target: type | tuple[type, ...], fn: Callable[[Any], Any]) -> Any:

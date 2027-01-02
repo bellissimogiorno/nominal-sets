@@ -10,10 +10,11 @@ if __name__ == "__main__":
     raise SystemExit(run(__file__, __doc__))
 
 from copy import copy, deepcopy
+from dataclasses import dataclass
 from functools import partial
 import unittest
 
-from nominal_sets import Name, OrbitMap, alpha_eq, closure, swap
+from nominal_sets import Name, Nom, OrbitMap, alpha_eq, closure, support, swap
 from nominal_sets.eutxo import Context, Input, Output, Val, ValFin, position
 
 
@@ -50,3 +51,53 @@ class CopyingConstants(unittest.TestCase):
         self.assertTrue(deepcopy(table).validate(None, context))
         self.assertTrue(table.validate(None, deepcopy(context)))
         self.assertEqual(deepcopy(table), table)
+
+
+class ValidatorFields(unittest.TestCase):
+    def test_a_private_name_cannot_escape_in_an_extra_validator_field(self):
+        @dataclass(frozen=True)
+        class Tagged(Val):
+            tag: Name
+
+        @dataclass(frozen=True)
+        class TaggedTable(ValFin):
+            tag: Name
+
+        class Child(Tagged):
+            pass
+
+        class WithAttribute(Val):
+            def __init__(self, predicate, tag):
+                super().__init__(predicate)
+                object.__setattr__(self, "tag", tag)
+
+        class Slotted(Val):
+            __slots__ = ("tag",)
+
+            def __init__(self, predicate, tag):
+                super().__init__(predicate)
+                object.__setattr__(self, "tag", tag)
+
+        x, y = Name(), Name()
+
+        def accept(d, c):
+            return True
+
+        for value in (Tagged(accept, x), Child(accept, x),
+                      WithAttribute(accept, x), Slotted(accept, x),
+                      TaggedTable(False, frozenset(), x)):
+            with self.subTest(kind=type(value)):
+                self.assertRaisesRegex(TypeError, "Wrap", support, value)
+                self.assertRaisesRegex(TypeError, "Wrap", swap, value, x, y)
+                self.assertRaisesRegex(TypeError, "Wrap", Nom((x,), value).release)
+
+    def test_a_frozen_record_can_hold_a_validator_and_a_name(self):
+        @dataclass(frozen=True)
+        class Tagged:
+            rule: Val
+            tag: Name
+
+        x, y = Name(), Name()
+        value = Tagged(Val(lambda d, c: True), x)
+        self.assertEqual(support(value), {x})
+        self.assertIs(swap(value, x, y).tag, y)

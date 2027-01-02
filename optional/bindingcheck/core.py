@@ -69,29 +69,36 @@ def expected_names(expected):
 def _validate(term):
     """Check the original scopes before any substitution can hide a bad link."""
     declared = set()
-    inlined = False
+    assignment = None
+    uses = 0
 
     def walk(t, visible):
-        nonlocal inlined
-        if isinstance(t, Use):
+        nonlocal assignment, uses
+        # These records define a closed language. A dataclass subclass can
+        # add unexamined reads or give distinct binders value equality.
+        if type(t) is Use:
             if type(t.location) is not str:
                 raise Unsupported("expected a string location")
             if type(t.binder) is str:
                 return  # external
-            if not isinstance(t.binder, Binder) or t.binder not in visible:
+            if type(t.binder) is not Binder:
+                raise Unsupported("expected a Binder or external name at a read")
+            if t.binder not in visible:
                 raise Unsupported("read outside its declaration's scope")
-        elif isinstance(t, (Scope, Inline)):
+            if assignment is not None and t.binder is assignment.binder:
+                uses += 1
+        elif type(t) is Scope or type(t) is Inline:
             b = t.binder
-            if (not isinstance(b, Binder) or type(b.name) is not str
+            if (type(b) is not Binder or type(b.name) is not str
                     or type(b.role) is not str):
                 raise Unsupported("expected a Binder with string role and name")
             if b in declared:
                 raise Unsupported("each declaration needs its own identity")
             declared.add(b)
-            if isinstance(t, Inline):
-                if inlined:
+            if type(t) is Inline:
+                if assignment is not None:
                     raise Unsupported("only one inline assignment per term is supported")
-                inlined = True
+                assignment = t
                 walk(t.value, visible)
             walk(t.body, visible | {b})
         elif type(t) is tuple:
@@ -101,6 +108,15 @@ def _validate(term):
             raise Unsupported(f"unexpected term {type(t).__name__}")
 
     walk(term, set())
+    # Check the entire original tree before considering the edit. Otherwise
+    # an unused temporary could hide an invalid reference inside its value.
+    if assignment is not None:
+        name = assignment.binder.name
+        if not uses:
+            raise BindingChange(f"new temporary {name!r} has no bound read")
+        if uses != 1:
+            raise Unsupported(f"expected one use of {name!r}, found {uses}")
+    return assignment
 
 
 def as_nominal(term):
@@ -109,7 +125,7 @@ def as_nominal(term):
     This returns a term, without enforcing a requested spelling change.
     """
     import nominal_sets as ns
-    _inspect(term)
+    _validate(term)
     return _nominal(term, ns, {})
 
 
@@ -135,33 +151,21 @@ def _nominal(term, ns, env):
     raise TypeError(type(term))
 
 
-def _expand(term, temporary, value):
-    """An independent implementation using resolved identities, never spellings."""
-    if isinstance(term, Use) and term.binder is temporary:
-        return value, 1
-    if isinstance(term, Scope):
-        result, count = _expand(term.body, temporary, value)
-        return Scope(term.binder, result), count
-    if isinstance(term, tuple):
-        parts = [_expand(x, temporary, value) for x in term]
-        return tuple(x for x, _ in parts), sum(n for _, n in parts)
-    return term, 0
-
-
 def _inspect(term):
     """Record ordered declarations and each use's target, retaining repeated uses."""
-    _validate(term)
+    assignment = _validate(term)
     declarations, reads = [], []
 
+    def expand(t):
+        # A single assignment has exactly one read. Follow its resolved
+        # identity at that site without building a second copy of the tree.
+        if isinstance(t, Use) and t.binder is assignment.binder:
+            return assignment.value
+        return t
+
     def visit(t, env, path):
-        if isinstance(t, Inline):
-            # In this prototype an extraction introduces exactly one read.
-            body, n = _expand(t.body, t.binder, t.value)
-            if not n:
-                raise BindingChange(f"new temporary {t.binder.name!r} has no bound read")
-            if n != 1:
-                raise Unsupported(f"expected one use of {t.binder.name!r}, found {n}")
-            return visit(body, env, path)
+        if assignment is not None:
+            t = expand(t.body if t is assignment else t)
         if isinstance(t, Scope):
             index = len(declarations)
             declarations.append(t.binder)
@@ -177,7 +181,10 @@ def _inspect(term):
                               f"{t.binder.role} {t.binder.name!r} (declaration {i + 1})"))
             return ("read",)
         if isinstance(t, tuple):
-            tag = t[0] if t and isinstance(t[0], str) else "items"
+            first = t[0] if t else None
+            if assignment is not None:
+                first = expand(first)
+            tag = first if isinstance(first, str) else "items"
             return ("tuple", tuple(visit(x, env, f"{path}/{tag}[{i}]")
                                    for i, x in enumerate(t)))
         if isinstance(t, str):

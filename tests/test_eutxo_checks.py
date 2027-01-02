@@ -18,6 +18,14 @@ from nominal_sets import eutxo as e
 from examples import idealised_eutxo as demo
 
 
+def linked_transactions(hint="p"):
+    """A single output and its matching input, before the link becomes private."""
+    p = e.position(hint)
+    issue = e.Transaction(outputs=(e.Output(p),))
+    spend = e.Transaction(inputs=(e.Input(p),))
+    return p, issue, spend
+
+
 class LinkLifetimeTests(unittest.TestCase):
     def test_permitted_references_at_both_ends_and_between(self):
         p = e.position()
@@ -37,9 +45,7 @@ class LinkLifetimeTests(unittest.TestCase):
             self.assertEqual(parts.map(lambda c: c[0].then(c[1])).release(), whole)
 
     def test_rejects_early_and_late_free_references_before_hiding_links(self):
-        p = e.position("private")
-        issue = e.Transaction(outputs=(e.Output(p),))
-        spend = e.Transaction(inputs=(e.Input(p),))
+        p, issue, spend = linked_transactions("private")
         early = e.Transaction(inputs=(e.Input(e.position(), {"ref": p}),))
         late = e.Transaction(outputs=(e.Output(e.position(), (p,)),))
         for rows, number, cut in (((early, issue, spend), 1, 2),
@@ -53,16 +59,12 @@ class LinkLifetimeTests(unittest.TestCase):
                 # and input that make an outside reference invalid.
                 older = e.Chunk.from_transactions(rows[:cut])
                 newer = e.Chunk.from_transactions(rows[cut:])
-                with self.assertRaisesRegex(e.ValidationError, "lifetime"):
-                    older.then(newer)
+                self.assertRaisesRegex(e.ValidationError, "lifetime", older.then, newer)
                 self.assertIsNone(e.concat_chunk(newer, older))
-                with self.assertRaisesRegex(e.ValidationError, "lifetime"):
-                    older.extend(rows[cut:])
+                self.assertRaisesRegex(e.ValidationError, "lifetime", older.extend, rows[cut:])
 
     def test_bad_lifetime_cannot_enter_through_hand_built_chunk(self):
-        p = e.position()
-        issue = e.Transaction(outputs=(e.Output(p),))
-        spend = e.Transaction(inputs=(e.Input(p),))
+        p, issue, spend = linked_transactions()
         late = e.Transaction(outputs=(e.Output(e.position(), p),))
         bad = e.Chunk(Nom((p,), (late, spend, issue)))
         self.assertTrue(e.chunk_binding_ok(bad))
@@ -77,16 +79,12 @@ class LinkLifetimeTests(unittest.TestCase):
             lambda: e.chunk_head(bad), lambda: e.sub_tx_list_of(bad),
         ):
             with self.subTest(operation=operation):
-                with self.assertRaisesRegex(e.ValidationError, "lifetime"):
-                    operation()
+                self.assertRaisesRegex(e.ValidationError, "lifetime", operation)
 
     def test_sealing_a_link_makes_the_old_spelling_independent(self):
-        p = e.position()
-        issue = e.Transaction(outputs=(e.Output(p),))
-        spend = e.Transaction(inputs=(e.Input(p),))
+        p, issue, spend = linked_transactions()
         other = e.Transaction(outputs=(e.Output(e.position(), p),))
-        with self.assertRaises(e.ValidationError):
-            e.Chunk.from_transactions((issue, spend, other))
+        self.assertRaises(e.ValidationError, e.Chunk.from_transactions, (issue, spend, other))
         sealed = e.Chunk.from_transactions((issue, spend))
         combined = sealed.append(other)
         self.assertTrue(e.is_blockchain(combined))
@@ -97,15 +95,12 @@ class LinkLifetimeTests(unittest.TestCase):
         p, q = e.position(), e.position()
         tx = e.Transaction((e.Input(p, q),), (e.Output(q, p),))
         self.assertEqual(e.Chunk.from_transactions([tx]), e.Chunk.singleton(tx))
-        with self.assertRaises(e.ValidationError):
-            e.Chunk.from_transactions([tx, tx])
+        self.assertRaises(e.ValidationError, e.Chunk.from_transactions, [tx, tx])
 
 
 class DiagnosticTests(unittest.TestCase):
     def test_reports_endpoint_errors_before_lifetimes(self):
-        p = e.position()
-        issue = e.Transaction(outputs=(e.Output(p),))
-        spend = e.Transaction(inputs=(e.Input(p),))
+        _, issue, spend = linked_transactions()
         for rows, reason in (
             ((spend, issue), "transaction 2 produces an output after its input"),
             ((issue, issue, spend), "transaction 2 repeats an output position"),
@@ -113,11 +108,9 @@ class DiagnosticTests(unittest.TestCase):
             ((issue, spend, spend), "transaction 3 repeats an input position"),
         ):
             with self.subTest(rows=rows):
-                with self.assertRaisesRegex(e.ValidationError, reason):
-                    e.Chunk.from_transactions(rows)
+                self.assertRaisesRegex(e.ValidationError, reason, e.Chunk.from_transactions, rows)
                 prefix = e.Chunk.singleton(rows[0])
-                with self.assertRaisesRegex(e.ValidationError, reason):
-                    prefix.extend(rows[1:])
+                self.assertRaisesRegex(e.ValidationError, reason, prefix.extend, rows[1:])
 
     def test_invalid_cut_counts_fail_before_running_validators(self):
         whole = demo.example_ch21()
@@ -125,10 +118,8 @@ class DiagnosticTests(unittest.TestCase):
             for n in (False, True, 0.5, 1.0, "1", None, -1, 3):
                 error = IndexError if type(n) is int else TypeError
                 with self.subTest(count=n):
-                    with self.assertRaises(error):
-                        whole.split_at(n)
-                    with self.assertRaises(error):
-                        e.chunk_take_end(n, whole)
+                    self.assertRaises(error, whole.split_at, n)
+                    self.assertRaises(error, e.chunk_take_end, n, whole)
             scan.assert_not_called()
 
     def test_error_location_and_cause_with_multiple_inputs(self):
@@ -312,10 +303,8 @@ class ValidationWorkTests(unittest.TestCase):
         issue = e.Transaction(outputs=(e.Output(p, validator=e.Val(check)),))
         spend = e.Transaction(inputs=(e.Input(p),))
         malformed = e.Transaction(outputs=(e.Output(e.position(), object()),))
-        with self.assertRaises(TypeError):
-            e.Chunk.from_transactions((issue, spend, malformed))
-        with self.assertRaises(TypeError):
-            e.Chunk.singleton(issue).extend((spend, malformed))
+        self.assertRaises(TypeError, e.Chunk.from_transactions, (issue, spend, malformed))
+        self.assertRaises(TypeError, e.Chunk.singleton(issue).extend, (spend, malformed))
         self.assertEqual(calls, [])
 
     def test_batch_extension_checks_the_prefix_once_and_keeps_links_private(self):
@@ -334,16 +323,12 @@ class ValidationWorkTests(unittest.TestCase):
             self.assertEqual(result if start is prefix else result.chunk, expected)
             self.assertEqual(start.extend([]), start)
             late = e.Transaction(outputs=(e.Output(e.position(), p),))
-            with self.assertRaisesRegex(e.ValidationError, "lifetime"):
-                start.extend((update, late))
+            self.assertRaisesRegex(e.ValidationError, "lifetime", start.extend, (update, late))
             with self.assertRaisesRegex(e.ValidationError, "lifetime"):
                 start.then(e.Chunk.from_transactions((update, late)))
-            with self.assertRaises(e.ValidationError):
-                start.extend((update, spend, spend))
-            with self.assertRaises(TypeError):
-                start.extend([None])
-        with self.assertRaisesRegex(e.ValidationError, "unresolved"):
-            chain.extend((spend,))
+            self.assertRaises(e.ValidationError, start.extend, (update, spend, spend))
+            self.assertRaises(TypeError, start.extend, [None])
+        self.assertRaisesRegex(e.ValidationError, "unresolved", chain.extend, (spend,))
         self.assertEqual(prefix.utxos, issue.outputs)
 
     def test_an_independent_operation_rechecks_the_original_data(self):
@@ -361,8 +346,7 @@ class ValidationWorkTests(unittest.TestCase):
         self.assertFalse(e.is_chunk(history))
         self.assertFalse(e.is_blockchain(chain))
         self.assertEqual(e.is_blockchain(chain), e.is_blockchain(history))
-        with self.assertRaises(e.ValidationError):
-            history.extend(())
+        self.assertRaises(e.ValidationError, history.extend, ())
 
     def test_one_scan_per_operation_even_for_split_and_blockchain_extension(self):
         rows = [e.Transaction()] * 3

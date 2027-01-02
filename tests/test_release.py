@@ -86,36 +86,28 @@ class ReleaseTargets(unittest.TestCase):
         self.assertEqual(documents, {p for p in source_files() if p.startswith("docs/")})
         self.assertFalse(guides.intersection({Path(p).name for p in documents}) - {"README.md"})
 
-    def test_sql_lesson_and_checker_travel_with_the_source(self):
-        required = {"docs/ALIASES.md", "examples/aliases.py", "tests/test_aliases.py",
-                    "optional/__init__.py"}
-        required.update("optional/bindingcheck/" + name for name in (
-            "__init__.py", "core.py", "sql.py", "SQL-LIMITS.md"))
-        self.assertFalse(required - source_files())
-        for path in required:
+    def assert_shipped(self, *paths):
+        sources = source_files()
+        for path in paths:
             with self.subTest(path=path):
+                self.assertIn(path, sources)
                 self.assertTrue((TOOLS.parent / path).is_file())
 
+    def test_sql_lesson_and_checker_travel_with_the_source(self):
+        checker = ("__init__.py", "core.py", "sql.py", "SQL-LIMITS.md")
+        self.assert_shipped("docs/ALIASES.md", "examples/aliases.py", "tests/test_aliases.py",
+                            "optional/__init__.py", *("optional/bindingcheck/" + name for name in checker))
+
     def test_loop_and_its_optional_extension_travel_with_the_source(self):
-        sources = source_files()
-        extension = "optional/onnx_loop/"
-        required = {"docs/LOOP.md", "examples/loop.py", "tests/test_loop.py", "optional/__init__.py"}
-        required.update(extension + name for name in (
-            "README.md", "loop_check.py", "nominal_onnx.py", "with_onnx.py", "test_onnx_loop.py"))
-        self.assertFalse(required - sources)
-        for path in required:
-            with self.subTest(path=path):
-                self.assertTrue((TOOLS.parent / path).is_file())
+        extension = ("README.md", "loop_check.py", "nominal_onnx.py", "with_onnx.py", "test_onnx_loop.py")
+        self.assert_shipped("docs/LOOP.md", "examples/loop.py", "tests/test_loop.py",
+                            "optional/__init__.py", *("optional/onnx_loop/" + name for name in extension))
 
     def test_workflow_uses_the_same_attempt_for_all_targets(self):
         # Both workflows ship with the source. Only the build workflow can
         # supply the distribution pair that the release checks validate.
-        sources = source_files()
-        for name in (".github/workflows/tests.yml", ".github/workflows/references.yml",
-                     "docs/EXTERNAL_LINKS.md", "tools/check_references.py", "tests/test_references.py"):
-            with self.subTest(name=name):
-                self.assertIn(name, sources)
-                self.assertTrue((TOOLS.parent / name).is_file())
+        self.assert_shipped(".github/workflows/tests.yml", ".github/workflows/references.yml",
+                            "docs/EXTERNAL_LINKS.md", "tools/check_references.py", "tests/test_references.py")
         workflow = TOOLS.parent / ".github/workflows/tests.yml"
         lines = [line.strip() for line in workflow.read_text("utf-8").splitlines()]
         self.assertEqual(lines.count("name: distributions-${{ github.run_attempt }}"), 2)
@@ -263,20 +255,17 @@ class BuildChecksums(unittest.TestCase):
                     + hashlib.sha256(b"source").hexdigest() + "  " + self.source.name + "\n")
         self.assertEqual(self.record.read_bytes(), expected.encode("ascii"))
         self.invoke("--files-only", "--check-sums")
-        with self.assertRaises(SystemExit):
-            self.invoke("--write-sums")
+        self.assertRaises(SystemExit, self.invoke, "--write-sums")
 
     def test_incomplete_or_changed_manifest_stops_before_installing(self):
         self.invoke("--write-sums")
         data = self.record.read_bytes()
         self.record.unlink()
         with patch.object(check_release, "full_suite") as install:
-            with self.assertRaises(SystemExit):
-                self.invoke("--check-sums")
+            self.assertRaises(SystemExit, self.invoke, "--check-sums")
             for changed in (data[::-1], data.replace(b"\n", b"\r\n"), data + data, data[:-1]):
                 self.record.write_bytes(changed)
-                with self.assertRaisesRegex(SystemExit, "SHA256SUMS"):
-                    self.invoke("--check-sums")
+                self.assertRaisesRegex(SystemExit, "SHA256SUMS", self.invoke, "--check-sums")
             install.assert_not_called()
 
     def test_the_ci_directory_must_have_exactly_three_files(self):
@@ -284,20 +273,17 @@ class BuildChecksums(unittest.TestCase):
         for name in ("Linux.txt", ".DS_Store", "other.whl"):
             extra = self.dist / name
             extra.touch()
-            with self.assertRaises(SystemExit):
-                self.invoke("--check-sums", "--files-only")
+            self.assertRaises(SystemExit, self.invoke, "--check-sums", "--files-only")
             extra.unlink()
 
     def test_local_build_is_rechecked_even_without_a_manifest(self):
         with patch.object(check_release, "full_suite", side_effect=lambda *_: self.source.write_bytes(b"changed")):
-            with self.assertRaisesRegex(SystemExit, "changed during testing"):
-                self.invoke()
+            self.assertRaisesRegex(SystemExit, "changed during testing", self.invoke)
 
     def test_manifest_is_rechecked_after_testing(self):
         self.invoke("--write-sums")
         with patch.object(check_release, "full_suite", side_effect=lambda *_: self.record.unlink()):
-            with self.assertRaisesRegex(SystemExit, "SHA256SUMS"):
-                self.invoke("--check-sums")
+            self.assertRaisesRegex(SystemExit, "SHA256SUMS", self.invoke, "--check-sums")
 
     def test_replacing_both_distribution_and_manifest_is_detected(self):
         self.invoke("--write-sums")
@@ -307,5 +293,4 @@ class BuildChecksums(unittest.TestCase):
             self.record.write_bytes(check_release.checksums(self.wheel, self.source))
 
         with patch.object(check_release, "full_suite", side_effect=replace_pair):
-            with self.assertRaisesRegex(SystemExit, "changed during testing"):
-                self.invoke("--check-sums")
+            self.assertRaisesRegex(SystemExit, "changed during testing", self.invoke, "--check-sums")

@@ -20,8 +20,7 @@ class TemplateUse(unittest.TestCase):
         x = Name("x")
         pair = lambda y: (x, y)
         for fn in (pair, supported(pair, x)):
-            with self.assertRaisesRegex(TypeError, r"closure\(lambda saved, y:"):
-                Abs(x, fn).instantiate(7)
+            self.assertRaisesRegex(TypeError, r"closure\(lambda saved, y:", Abs(x, fn).instantiate, 7)
         explicit = closure(lambda saved, y: (saved, y), x)
         self.assertEqual(Abs(x, explicit).instantiate(7)("hello"), (7, "hello"))
 
@@ -37,8 +36,7 @@ class TemplateUse(unittest.TestCase):
         self.assertEqual(stop, {"notes": []})
 
     def test_scalar_hint_never_splits_into_characters_by_accident(self):
-        with self.assertRaisesRegex(TypeError, r"Nom\.fresh\(hint\)"):
-            Nom.fresh_many("relay")
+        self.assertRaisesRegex(TypeError, r"Nom\.fresh\(hint\)", Nom.fresh_many, "relay")
         self.assertEqual(Nom.fresh_many(["relay"]).map(len).release(), 1)
         self.assertEqual(Nom.fresh_many(list("relay")).map(len).release(), 5)
 
@@ -46,5 +44,4 @@ class TemplateUse(unittest.TestCase):
         for collection in (set, frozenset):
             with self.assertRaisesRegex(TypeError, "list or tuple"):
                 support({"visits": collection([Name("place")])})
-        with self.assertRaisesRegex(TypeError, "string-keyed dict or a frozen dataclass"):
-            support(object())
+        self.assertRaisesRegex(TypeError, "string-keyed dict or a frozen dataclass", support, object())

@@ -270,4 +270,4 @@ def check_metadata(metadata, version):
 
 
 if __name__ == "__main__":
-    print(__doc__)
+    print(__doc__ or "Run python tools/check_release.py --files-only for an offline check.")

@@ -31,34 +31,26 @@ class TransactionTests(unittest.TestCase):
         p = e.position()
         item, output = e.Input(p), e.Output(p, 7)
         for bad in ({item}, {item: "redeemer"}, frozenset(), "", b""):
-            with self.assertRaisesRegex(TypeError, "inputs in order"):
-                e.Transaction(inputs=bad)
-        with self.assertRaisesRegex(TypeError, "outputs in order"):
-            e.Transaction(outputs={output: 7})
+            self.assertRaisesRegex(TypeError, "inputs in order", e.Transaction, inputs=bad)
+        self.assertRaisesRegex(TypeError, "outputs in order", e.Transaction, outputs={output: 7})
         tx = e.Transaction(inputs=iter((item, item)))
         self.assertFalse(e.transaction_valid(tx))
 
         # Ordered generators can still yield the wrong kind of record.
-        with self.assertRaisesRegex(TypeError, "Input records"):
-            e.Transaction(inputs=iter((item, output)))
-        with self.assertRaisesRegex(TypeError, "Output records"):
-            e.Transaction(outputs=iter((output, item)))
+        self.assertRaisesRegex(TypeError, "Input records", e.Transaction, inputs=iter((item, output)))
+        self.assertRaisesRegex(TypeError, "Output records", e.Transaction, outputs=iter((output, item)))
         for build in (e.Chunk.from_transactions, e.tx_list_to_chunk):
-            with self.assertRaisesRegex(TypeError, "Transaction records"):
-                build(iter((tx, item)))
+            self.assertRaisesRegex(TypeError, "Transaction records", build, iter((tx, item)))
         # A hand-built scope still needs an ordered sequence of transactions.
-        with self.assertRaisesRegex(TypeError, "Transaction records"):
-            e.Chunk(Nom.pure((tx, item)))
-        with self.assertRaisesRegex(TypeError, "sequence"):
-            e.Chunk(Nom.pure(iter((tx,))))
+        self.assertRaisesRegex(TypeError, "Transaction records", e.Chunk, Nom.pure((tx, item)))
+        self.assertRaisesRegex(TypeError, "sequence", e.Chunk, Nom.pure(iter((tx,))))
 
     def test_history_cannot_discard_a_repeated_spend(self):
         spend = e.Transaction([e.Input(e.position())])
         for build in (e.Chunk.from_transactions, e.tx_list_to_chunk, e.Chunk.empty().extend,
                       e.Blockchain(e.Chunk.empty()).extend):
             for bad in ({spend, spend}, {spend: False}, ""):
-                with self.assertRaisesRegex(TypeError, "transactions in order"):
-                    build(bad)
+                self.assertRaisesRegex(TypeError, "transactions in order", build, bad)
         with self.assertRaisesRegex(e.ValidationError, "repeats an input"):
             e.Chunk.from_transactions(iter((spend, spend)))
         self.assertIsNone(e.tx_list_to_chunk(iter((spend, spend))))
@@ -67,8 +59,7 @@ class TransactionTests(unittest.TestCase):
         context = e.Context([e.Input(e.position())])
         yes, no = (7, context, True), (7, context, False)
         for bad in ({yes: False}, {yes, no}, [{7: 0, context: 1, True: 2}]):
-            with self.assertRaisesRegex(TypeError, "in order"):
-                e.ValFin(bad)
+            self.assertRaisesRegex(TypeError, "in order", e.ValFin, bad)
         self.assertFalse(e.ValFin(iter((yes, no))).validate(7, context))
         self.assertTrue(e.ValFin(iter((no, yes))).validate(7, context))
 
@@ -86,8 +77,7 @@ class TransactionTests(unittest.TestCase):
             with self.subTest(tx=tx):
                 self.assertFalse(e.transaction_valid(tx))
                 self.assertIsNone(e.singleton_chunk(tx))
-                with self.assertRaises(e.ValidationError):
-                    e.Chunk.singleton(tx)
+                self.assertRaises(e.ValidationError, e.Chunk.singleton, tx)
 
     def test_point_preserves_the_other_inputs_and_all_outputs(self):
         a, b, c = (e.Input(e.position(s), s) for s in "abc")
@@ -119,8 +109,7 @@ class ValidationTests(unittest.TestCase):
         pending = e.Chunk.singleton(spend)
         self.assertTrue(e.is_chunk(pending))
         self.assertFalse(e.is_blockchain(pending))
-        with self.assertRaises(e.ValidationError):
-            e.Blockchain(pending)
+        self.assertRaises(e.ValidationError, e.Blockchain, pending)
         self.assertEqual(pending.utxis, spend.inputs)
         self.assertEqual(pending.utxos, ())
         genesis = e.Chunk.singleton(issue)
@@ -159,10 +148,8 @@ class ValidationTests(unittest.TestCase):
         ):
             with self.subTest(tx=bad):
                 self.assertTrue(e.transaction_valid(bad))
-                with self.assertRaises(e.ValidationError):
-                    funding.append(bad)
-                with self.assertRaises(e.ValidationError):
-                    e.Chunk.from_transactions([issue, bad])
+                self.assertRaises(e.ValidationError, funding.append, bad)
+                self.assertRaises(e.ValidationError, e.Chunk.from_transactions, [issue, bad])
                 self.assertIsNone(e.append_tx_chunk(bad, funding))
                 self.assertIsNone(e.concat_chunk(e.Chunk.singleton(bad), funding))
                 self.assertEqual(funding.utxos, issue.outputs)
@@ -187,8 +174,7 @@ class ValidationTests(unittest.TestCase):
             return e.Chunk.singleton(e.Transaction(outputs=[e.Output(q, datum, rule)]))
 
         self.assertTrue(e.is_blockchain(fund_q((2, 1)).then(partial)))
-        with self.assertRaises(e.ValidationError):
-            fund_q((1, 2)).then(partial)
+        self.assertRaises(e.ValidationError, fund_q((1, 2)).then, partial)
 
     def test_haskell_order_and_wrong_direction(self):
         p = e.position("p")
@@ -201,8 +187,7 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(expected, e.append_tx_chunk(spend, old))
         self.assertIsNone(e.tx_list_to_chunk([create, spend]))
         self.assertIsNone(e.concat_chunk(old, new))
-        with self.assertRaises(e.ValidationError):
-            new.then(old)
+        self.assertRaises(e.ValidationError, new.then, old)
 
     def test_duplicate_positions_in_raw_history(self):
         p = e.position("p")
@@ -213,5 +198,4 @@ class ValidationTests(unittest.TestCase):
             [create, spend, spend], [create, spend, create],
         ):
             with self.subTest(history=history):
-                with self.assertRaises(e.ValidationError):
-                    e.Chunk.from_transactions(history)
+                self.assertRaises(e.ValidationError, e.Chunk.from_transactions, history)

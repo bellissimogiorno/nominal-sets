@@ -25,9 +25,9 @@ import unittest
 
 import nominal_sets
 from nominal_sets.__main__ import _version
+from tests._checks import ROOT, lesson_section
 
 
-ROOT = Path(__file__).resolve().parents[1]
 ONNX_GUIDE = ROOT / "optional/onnx_loop/README.md"
 DOCS = ROOT / "docs"
 GUIDES = (sorted(ROOT.glob("*.md")) + sorted(DOCS.rglob("*.md"))
@@ -130,12 +130,19 @@ def module_help(path):
 
 
 class GuideLinks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Many files link to the same guide. Index its headings once per suite.
+        cls.slugs = {}
+
     def check_destination(self, target, anchor):
         self.assertTrue(target.is_file(), str(target))
-        if anchor:
+        if not anchor:
+            return
+        if target not in self.slugs:
             headings = re.findall(r"^#+ (.+)$", target.read_text(encoding="utf-8"), re.M)
-            slugs = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
-            self.assertIn(anchor, slugs, str(target))
+            self.slugs[target] = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
+        self.assertIn(anchor, self.slugs[target], str(target))
 
     def test_local_files_and_sections(self):
         # Check inline links, including links in the PyPI description that
@@ -156,7 +163,6 @@ class GuideLinks(unittest.TestCase):
 
     def test_index_connects_each_lesson_to_its_own_guide(self):
         index = (DOCS / "README.md").read_text(encoding="utf-8")
-        catalogue = (ROOT / "examples/README.md").read_text(encoding="utf-8")
         rows = re.findall(r"^\| \[.+?\]\(([A-Z_]+\.md(?:#[\w-]+)?)\) \| "
                           r"\[.+?\]\(\.\./examples/README\.md#(\w+)\) \| \[`(\w+)`\]\(\.\./examples/\3\.py\) \|$",
                           index, re.M)
@@ -165,7 +171,7 @@ class GuideLinks(unittest.TestCase):
         for guide, anchor, lesson in rows:
             with self.subTest(lesson=lesson):
                 self.assertEqual(anchor, lesson)
-                section = catalogue.split(f"### {lesson}\n", 1)[1].split("\n#", 1)[0]
+                section = lesson_section(lesson)
                 self.assertIn(f"](../docs/{guide})", section)
                 # A different, valid section in the same guide could pass a link check.
                 text = (DOCS / guide.partition("#")[0]).read_text(encoding="utf-8")
@@ -197,12 +203,11 @@ class GuideLinks(unittest.TestCase):
                                     f"{guide} needs a link to {filename}")
 
     def test_lesson_links_to_its_code_and_sources(self):
-        catalogue = (ROOT / "examples/README.md").read_text(encoding="utf-8")
         for script in (ROOT / "examples").glob("[!_]*.py"):
             with self.subTest(lesson=script.stem):
                 doc = module_help(script)
                 self.assertIn(SOURCE_URL + "examples/README.md#" + script.stem, doc.splitlines())
-                section = catalogue.split(f"### {script.stem}\n", 1)[1].split("\n#", 1)[0]
+                section = lesson_section(script.stem)
                 self.assertIn(f"]({script.name})", section)
                 guide = re.search(r"\[Guide\]\(\.\./(docs/[A-Z_]+\.md(?:#[\w-]+)?)\)", section)[1]
                 self.assertIn(SOURCE_URL + guide, doc.splitlines())
@@ -222,7 +227,6 @@ class GuideLinks(unittest.TestCase):
         # in the lesson itself, since the bibliography lists all six.
         pages = {"shifts": 19, "rotation": 53, "parcels": 9,
                  "checkpoints": 35, "balances": 113, "intervals": 68}
-        catalogue = (ROOT / "examples/README.md").read_text(encoding="utf-8")
         guide = (ROOT / "docs/SLIGHTLY_INFINITE.md").read_text(encoding="utf-8")
         for name, printed in pages.items():
             with self.subTest(lesson=name):
@@ -230,10 +234,9 @@ class GuideLinks(unittest.TestCase):
                 doc = module_help(ROOT / "examples" / f"{name}.py")
                 self.assertIn("3 July 2025", doc)
                 self.assertIn(url, doc.splitlines())
-                for text, level, title in ((catalogue, "###", name), (guide, "##", name.title())):
-                    body = text.split(f"{level} {title}\n", 1)[1]
-                    section = body.split(f"\n{level} ", 1)[0]
-                    self.assertIn(f"]({url})", section)
+                self.assertIn(f"]({url})", lesson_section(name))
+                body = guide.split(f"## {name.title()}\n", 1)[1]
+                self.assertIn(f"]({url})", body.split("\n## ", 1)[0])
 
     def test_primary_references_in_installed_help(self):
         for name, identifier in (("pi_fm", "10.1007/978-94-017-0253-9_10"),

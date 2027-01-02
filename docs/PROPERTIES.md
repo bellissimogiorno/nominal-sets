@@ -29,7 +29,7 @@ Run the tests with ordinary Python settings. The runners reject `-O` and `-OO` b
 Use the same Python interpreter throughout. Choose one installation method if you have not already installed the `test` extra.
 
 * **From source**, run `python -m pip install -e ".[test]"` in the directory containing `pyproject.toml`. See [how to set up an environment](../CONTRIBUTING.md#test-a-change).
-* **From a wheel**, run `python -m pip install "nominal_sets-0.38.24-py3-none-any.whl[test]"` in the download directory. All sixteen groups run without the source tree or standalone examples.
+* **From a wheel**, run `python -m pip install "nominal_sets-0.40.12-py3-none-any.whl[test]"` in the download directory. All sixteen groups run without the source tree or standalone examples.
 
 ```sh
 python -m nominal_sets.properties prop_doubleswap -v
@@ -250,6 +250,8 @@ In 0.38.24 these four properties use `@settings(deadline=None)`. They still chec
 This change affects only the per-example time limit on these four tests. It leaves the generators, example counts, shrinking and health checks unchanged. The [test workflow](../.github/workflows/tests.yml) still limits each test job to 30 minutes.
 
 Some EUTxO properties deliberately do substantial work per input. One splits and rejoins a history at every possible cut. Another compares both orders of composition under different observers. These tests have no per-example time limit. The four properties drawing complete blockchains also turn off Hypothesis’s slow-generation check and per-example deadline. Constructing each blockchain already validates an entire funded history. Busy runners can cross either timing threshold on identical data. All size bounds, example counts, assertions and other health checks remain in place.
+
+The [rota property](../tests/test_book_properties.py) in 0.40.0 once took 260.67 ms on the log `[0, 3, 5, 5, 1, 4, 3, 1, 1, 1]` and 1.38 ms on replay. The two adjacent 5s break both rules. Since 0.40.1 that input runs explicitly alongside generated cases. The property builds the two transition tables once, then starts each word with empty registers. The [ordinary tests](../tests/test_shifts.py) also check that a rejection cannot affect the next word. The default Hypothesis deadline still applies to this property. A deadline measures elapsed time, which can include time spent waiting. Keep the first failure report even if replay succeeds.
 
 If Hypothesis reports a failure, keep the smallest input as a regression. Reuse the same `Name` object for repeated occurrences. Copying the printed hints into separate constructors creates unrelated names.
 

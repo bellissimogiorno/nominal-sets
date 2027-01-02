@@ -56,8 +56,7 @@ class CompositionTests(unittest.TestCase):
         self.assertEqual(x.then(y).then(z), x.then(y.then(z)))
         self.assertEqual(x.then(y.then(z)), self.whole)
         self.assertEqual(x.append(self.txs[1]).append(self.txs[2]), self.whole)
-        with self.assertRaises(e.ValidationError):
-            y.then(x)
+        self.assertRaises(e.ValidationError, y.then, x)
         self.assertEqual(support(self.whole), {self.start, self.end})
         self.assertEqual(self.whole.utxis, (e.Input(self.start),))
         self.assertEqual(self.whole.utxos, (e.Output(self.end),))
@@ -128,8 +127,7 @@ class CompositionTests(unittest.TestCase):
         spend = e.Transaction(inputs=(e.Input(self.b), e.Input(self.a)))
         whole = e.Chunk.from_transactions((issue, spend))
         cut = whole.split_at(1)
-        with self.assertRaises(CaptureError):
-            cut.release()
+        self.assertRaises(CaptureError, cut.release)
         _, (older, newer) = cut.open()
         p, q = (o.position for o in older.utxos)
         self.assertNotEqual(p, q)
@@ -165,8 +163,7 @@ class CompositionTests(unittest.TestCase):
             e.Output(self.start, validator=rule),
         )))
         self.assertTrue(e.is_blockchain(funding.then(direct)))
-        with self.assertRaises(e.ValidationError):
-            funding.then(separate)
+        self.assertRaises(e.ValidationError, funding.then, separate)
 
     def test_boundary_equivalence_is_weaker_than_structural_equality(self):
         direct = e.Chunk.singleton(transfer(self.start, self.end))

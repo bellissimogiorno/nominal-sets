@@ -44,10 +44,8 @@ class PartialApplications(TestCase):
         self.assertEqual(swap(fn, x, z)(value=x), ([z], y, x))
         self.assertEqual(Abs(x, fn).instantiate(42)(value=x), ([42], y, x))
         self.assertTrue(alpha_eq(Abs(x, fn), Abs(z, closure(closure(code, [z]), y))))
-        with self.assertRaises(CaptureError):
-            Nom((x,), fn).release()
-        with self.assertRaisesRegex(ValueError, "free name"):
-            OrbitMap([(y, fn)])
+        self.assertRaises(CaptureError, Nom((x,), fn).release)
+        self.assertRaisesRegex(ValueError, "free name", OrbitMap, [(y, fn)])
 
     def test_declared_support_remains_visible_and_injective(self):
         x, y, z = Name(), Name(), Name()
@@ -56,10 +54,8 @@ class PartialApplications(TestCase):
         self.assertEqual(free_counts(fn), {x: 2, y: 1})
         self.assertEqual(substitute(fn, x, z)(x), (z, y, z, x))
         self.assertTrue(alpha_eq(swap(fn, x, z), closure(swap(pair, x, z), z)))
-        with self.assertRaisesRegex(ValueError, "merge"):
-            substitute(fn, x, y)
-        with self.assertRaisesRegex(TypeError, "closure"):
-            Abs(x, fn).instantiate(0)
+        self.assertRaisesRegex(ValueError, "merge", substitute, fn, x, y)
+        self.assertRaisesRegex(TypeError, "closure", Abs(x, fn).instantiate, 0)
 
     def test_conjugation_stops_at_the_correct_capture_group(self):
         x, y = Name(), Name()
@@ -69,8 +65,7 @@ class PartialApplications(TestCase):
         # The caller's x is public. The inner capture and code both moved to y.
         self.assertEqual(fn(x), (y, y, z, x))
         self.assertEqual(support(fn, sort="other"), {z})
-        with self.assertRaisesRegex(TypeError, "opaque"):
-            support(fn)
+        self.assertRaisesRegex(TypeError, "opaque", support, fn)
         fresh, opened = Abs(y, fn).open()
         self.assertEqual(opened(y), (fresh, fresh, z, y))
 
@@ -93,42 +88,31 @@ class OrbitRules(TestCase):
         self.assertIs(table["other"], False)
         self.assertNotIn(x, table)
         self.assertEqual(OrbitMap(table.items()), table)
-        with self.assertRaisesRegex(TypeError, "table.items"):
-            OrbitMap(table)
+        self.assertRaisesRegex(TypeError, "table.items", OrbitMap, table)
 
     def test_mapping_and_pairs_both_check_result_support(self):
         x, y = Name(), Name()
-        with self.assertRaisesRegex(ValueError, "absent"):
-            OrbitMap({(x, x): y})
+        self.assertRaisesRegex(ValueError, "absent", OrbitMap, {(x, x): y})
 
 
 class InputMistakes(TestCase):
     def test_diagnostics_explain_how_to_supply_a_name(self):
         x = Name()
-        with self.assertRaisesRegex(TypeError, "reuse"):
-            Abs("x", x)
-        with self.assertRaisesRegex(TypeError, "name field"):
-            substitute(x, Labelled(x, []), 0)
-        with self.assertRaisesRegex(TypeError, "collection"):
-            Nom(x, x)
-        with self.assertRaisesRegex(TypeError, "pairs"):
-            support({x: 0})
-        with self.assertRaisesRegex(ValueError, "from_partial"):
-            Permutation({x: Name()})
+        self.assertRaisesRegex(TypeError, "reuse", Abs, "x", x)
+        self.assertRaisesRegex(TypeError, "name field", substitute, x, Labelled(x, []), 0)
+        self.assertRaisesRegex(TypeError, "collection", Nom, x, x)
+        self.assertRaisesRegex(TypeError, "pairs", support, {x: 0})
+        self.assertRaisesRegex(ValueError, "from_partial", Permutation, {x: Name()})
 
     def test_wrong_target_is_identified_before_hashing_it(self):
         x = Name()
-        with self.assertRaisesRegex(TypeError, "Name, got list"):
-            Permutation.from_partial({x: []})
-        with self.assertRaisesRegex(TypeError, "Name, got list"):
-            Permutation.swap(x, [])
+        self.assertRaisesRegex(TypeError, "Name, got list", Permutation.from_partial, {x: []})
+        self.assertRaisesRegex(TypeError, "Name, got list", Permutation.swap, x, [])
 
     def test_repeated_sources_are_not_silently_overwritten(self):
         x, y = Name(), Name()
         pairs = [(x, y), (x, x)]
         for constructor in (Permutation, Permutation.from_partial):
-            with self.assertRaisesRegex(TypeError, "mapping"):
-                constructor(pairs)
+            self.assertRaisesRegex(TypeError, "mapping", constructor, pairs)
         for changes in (pairs, None):
-            with self.assertRaisesRegex(TypeError, "mapping"):
-                substitute_many(x, changes)
+            self.assertRaisesRegex(TypeError, "mapping", substitute_many, x, changes)

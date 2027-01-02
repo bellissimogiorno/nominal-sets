@@ -9,15 +9,16 @@ if __name__ == "__main__":
     run = run_path(str(helper))["run"]
     raise SystemExit(run(__file__, __doc__))
 
-from contextlib import closing, nullcontext, redirect_stdout
+from contextlib import closing, nullcontext
 from collections import Counter
-from io import StringIO
+from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
 from nominal_sets import alpha_eq, support
+from tests._checks import CommandCase, ROOT, capture
 from examples import aliases as lesson
 from optional.bindingcheck import core, sql
 from optional.bindingcheck import (
@@ -58,7 +59,7 @@ def join_rows(staff, code):
     return Counter(rows)
 
 
-class AliasLessonTests(unittest.TestCase):
+class AliasLessonTests(CommandCase):
     def test_all_four_read_positions(self):
         original = lesson.ORIGINAL
         target = lesson.term(original)
@@ -147,63 +148,53 @@ class AliasLessonTests(unittest.TestCase):
         self.assertNotIn("Read 1 ", partial)
         self.assertIn("All four reads", lesson.explain("baba"))
         for bad in ("abc", None, 11, ["a", "b", "b", "a"]):
-            with self.assertRaises(ValueError):
-                lesson.experiment("pair", bad)
-            with self.assertRaises(ValueError):
-                lesson.experiment(bad)
+            self.assertRaises(ValueError, lesson.experiment, "pair", bad)
+            self.assertRaises(ValueError, lesson.experiment, bad)
         if sqlite3 is not None:
-            with redirect_stdout(StringIO()) as out:
-                lesson.main()
-            self.assertIn("column labels are (employee, manager) in both queries", out.getvalue())
-            self.assertIn("(manager ID, employee ID)", out.getvalue())
-            self.assertIn("Employee 3 has no manager", out.getvalue())
+            _, report = capture(lesson.main)
+            self.assert_contains(report, "column labels are (employee, manager) in both queries",
+                                 "(manager ID, employee ID)", "Employee 3 has no manager")
 
     def test_noop_and_fixed_data(self):
-        with self.assertRaises(ExpectationError):
-            lesson.check_rewrite(lambda sql: sql)
-        with self.assertRaises(BindingChange):
-            lesson.check_rewrite(lambda sql: lesson.candidate("abba"))
+        self.assertRaises(ExpectationError, lesson.check_rewrite, lambda sql: sql)
+        self.assertRaises(BindingChange, lesson.check_rewrite, lambda sql: lesson.candidate("abba"))
         with self.assertRaises(Unsupported):
             lesson.check_rewrite(lambda sql: lesson.swap(sql).replace("LEFT JOIN", "JOIN"))
         for bad in ("abc", "abbb;", None, 1000, "aaaaa"):
-            with self.assertRaises(ValueError):
-                lesson.candidate(bad)
+            self.assertRaises(ValueError, lesson.candidate, bad)
 
     def test_schema_changes_the_binding(self):
         before = "SELECT c.id FROM customers c WHERE EXISTS (SELECT 1 FROM orders o WHERE o.owner=c.id)"
         after = before.replace("orders o WHERE o.", "orders c WHERE c.")
         tables = {"customers": ["id"], "orders": ["owner"]}
-        with self.assertRaises(Unsupported):
-            assert_sql_bindings(before, after)
+        self.assertRaises(Unsupported, assert_sql_bindings, before, after)
         assert_sql_bindings(before, after, schema=tables)
         tables["orders"].append("id")
-        with self.assertRaises(BindingChange):
-            assert_sql_bindings(before, after, schema=tables)
+        self.assertRaises(BindingChange, assert_sql_bindings, before, after, schema=tables)
 
     def test_onnx_story_agrees_with_the_offline_loop_lesson(self):
         from examples import loop
 
-        with redirect_stdout(StringIO()) as out:
-            lesson.main()
-        result, marker, story = out.getvalue().partition("Where did this example come from?")
+        _, report = capture(lesson.main)
+        result, marker, story = report.partition("Where did this example come from?")
         self.assertIn("Binding Check accepts ['baba']", result)
         self.assertTrue(marker)
-        self.assertIn("b.id AS manager", story)
-        self.assertIn("#9241", story)
-        self.assertIn("without running either model", story)
-        self.assertIn("input N to p_N and constant p_N to p_p_N", story)
-        self.assertIn("loop still read p_N", story)
-        self.assertIn("rejected this particular name collision", story)
+        self.assert_contains(
+            story, "b.id AS manager", "#9241", "without running either model",
+            "its limit from p_N, a constant equal to 2",
+            "input N to p_N and constant p_N to p_p_N", "loop still read p_N",
+            "The value being doubled also starts at 2",
+            "rejected this particular name collision",
+        )
         self.assertNotIn("the renamed model returned 8", story)
         self.assertLessEqual(max(map(len, story.splitlines())), 80)
-        with redirect_stdout(StringIO()):
-            versions = loop.main()
+        versions, _ = capture(loop.main)
         original, faulty = versions["before"], versions["captured"]
         self.assertEqual(loop.spellings(original), ("N", "p_N", "p_N"))
         self.assertEqual(loop.spellings(faulty), ("p_N", "p_p_N", "p_N"))
         self.assertFalse(alpha_eq(original, faulty))
         self.assertEqual(lesson.FOLLOW_UP[0], "loop")
-        guide = (Path(__file__).resolve().parents[1] / "docs/ALIASES.md").read_text("utf-8")
+        guide = (ROOT / "docs/ALIASES.md").read_text("utf-8")
         self.assertIn("https://github.com/onnx/onnx/pull/9241", guide)
         for n, expected in ((2, (16, 16)), (1, (16, 8))):
             pair = (loop.run(original, n), loop.run(faulty, n))
@@ -218,14 +209,10 @@ class AliasLessonTests(unittest.TestCase):
 
     def test_no_sql_execution_is_needed_for_an_assertion(self):
         import sys
-        with patch.dict(sys.modules, {"sqlite3": None}), redirect_stdout(StringIO()) as out:
-            session = lesson.main()
-            with self.assertRaisesRegex(RuntimeError, "SQLite"):
-                lesson.experiment("pair")
-        self.assertIn("SQLite unavailable", out.getvalue())
-        self.assertIn("ONNX", out.getvalue())
-        self.assertIn("#9241", out.getvalue())
-        self.assertIn("Binding Check accepts ['baba']", out.getvalue())
+        with patch.dict(sys.modules, {"sqlite3": None}):
+            session, report = capture(lesson.main)
+            self.assertRaisesRegex(RuntimeError, "SQLite", lesson.experiment, "pair")
+        self.assert_contains(report, "SQLite unavailable", "ONNX", "#9241", "Binding Check accepts ['baba']")
         self.assertFalse(alpha_eq(session["original_term"], session["missed_term"]))
         self.assertTrue(alpha_eq(session["original_term"], session["fixed_term"]))
 
@@ -235,6 +222,50 @@ class AliasLessonTests(unittest.TestCase):
         assert_sql_bindings(before, after, require_unaliased=True)
         with self.assertRaises(ExpectationError):
             assert_sql_bindings(before, after + " AS staff", require_unaliased=True)
+
+
+class InlineChecks(unittest.TestCase):
+    def test_term_subclasses_cannot_hide_reads_or_merge_declarations(self):
+        @dataclass(frozen=True)
+        class ByValue(core.Binder):
+            pass
+
+        @dataclass(frozen=True)
+        class TwoReads(core.Use):
+            extra: str = ""
+
+        x, other = ByValue("local", "x"), ByValue("local", "x")
+        self.assertIsNot(x, other)
+        self.assertEqual(x, other)
+        cases = [
+            (core.Scope(x, core.Use(x)), core.Scope(x, core.Use(other))),
+            (TwoReads("x", extra="left"), TwoReads("x", extra="right")),
+        ]
+        for before, after in cases:
+            for engine in ("paths", "nominal"):
+                with self.subTest(engine=engine, case=type(after)):
+                    self.assertRaises(Unsupported, core.assert_terms, before, after, engine=engine)
+            self.assertRaises(Unsupported, core.as_nominal, after)
+            self.assertRaises(Unsupported, declarations, after)
+
+    def test_delayed_read_keeps_its_outer_target(self):
+        outer, inner, temp = (core.Binder("local", "x") for _ in range(3))
+        before = core.Scope(outer, core.Scope(inner, core.Use(outer)))
+        after = core.Scope(outer, core.Inline(temp, core.Use(outer), core.Scope(inner, core.Use(temp))))
+        wrong = core.Scope(outer, core.Scope(inner, core.Use(inner)))
+        for engine in ("nominal", "paths"):
+            core.assert_terms(before, after, expected=("x", "x"), engine=engine)
+            self.assertRaises(BindingChange, core.assert_terms, wrong, after, engine=engine)
+
+    def test_temporary_contract_is_checked_before_substitution(self):
+        temp = core.Binder("local", "t")
+        use = core.Use(temp)
+        self.assertRaises(BindingChange, core.as_nominal, core.Inline(temp, "value", ()))
+        self.assertRaises(Unsupported, core.as_nominal, core.Inline(temp, "value", (use, use)))
+        self.assertRaisesRegex(Unsupported, "outside", core.declarations, core.Inline(temp, use, ()))
+        edited = core.Inline(temp, "add", (use, core.Use("new")))
+        self.assertRaisesRegex(BindingChange, r"root/add\[1\]", core.assert_terms,
+                               ("add", core.Use("old")), edited)
 
 
 class SqlChecks(unittest.TestCase):
@@ -253,8 +284,7 @@ class SqlChecks(unittest.TestCase):
                     with closing(sqlite3.connect(":memory:")) as db:
                         db.execute("CREATE TABLE staff(id, manager)")
                         self.assertEqual(db.execute(renamed).description[0][0], label)
-                        with self.assertRaises(sqlite3.OperationalError):
-                            db.execute(bad)
+                        self.assertRaises(sqlite3.OperationalError, db.execute, bad)
             # The prohibition is specific to unmarked projection labels.
             assert_sql_bindings("SELECT a.id FROM staff a",
                                 f"SELECT {label}.id FROM staff {label}", expected=(label,))
@@ -274,8 +304,7 @@ class SqlChecks(unittest.TestCase):
                 q = query(inner, ref)
                 owner = "o" if local_id and ref == inner else ref
                 if owner == "o" and (ref != inner or not local_id):
-                    with self.assertRaises(Unsupported):
-                        parse_sql(q, schema=schema)
+                    self.assertRaises(Unsupported, parse_sql, q, schema=schema)
                     continue
                 queries[q] = owner
                 self.assertEqual(declarations(parse_sql(q, schema=schema)), ("c", "s", inner))
@@ -284,8 +313,7 @@ class SqlChecks(unittest.TestCase):
                 if queries[x] == queries[y]:
                     assert_sql_bindings(x, y, schema=schema)
                 else:
-                    with self.assertRaises(BindingChange):
-                        assert_sql_bindings(x, y, schema=schema)
+                    self.assertRaises(BindingChange, assert_sql_bindings, x, y, schema=schema)
             if sqlite3:
                 with closing(sqlite3.connect(":memory:")) as db:
                     db.executescript("CREATE TABLE customers(id); INSERT INTO customers VALUES(1),(2);"
@@ -300,8 +328,7 @@ class SqlChecks(unittest.TestCase):
         before = "SELECT a.id AS employee FROM staff a"
         good = "select B.id employee from staff AS b;"
         assert_sql_bindings(before, good, expected=("b",), schema=lesson.SCHEMA)
-        with self.assertRaises(ExpectationError):
-            assert_sql_bindings(before, good, expected=("B",))
+        self.assertRaises(ExpectationError, assert_sql_bindings, before, good, expected=("B",))
         for bad in ("SELECT b.id FROM staff b", "SELECT b.id AS manager FROM staff b",
                     "SELECT b.manager AS employee FROM staff b", "SELECT b.id AS employee FROM teams b",
                     "SELECT id AS employee FROM staff", "SELECT x.id AS employee FROM staff b",
@@ -309,19 +336,16 @@ class SqlChecks(unittest.TestCase):
             with self.subTest(query=bad), self.assertRaises(Unsupported):
                 assert_sql_bindings(before, bad)
         for expected in ("b", {"b"}, {"b": "b"}, [1]):
-            with self.assertRaises(TypeError):
-                assert_sql_bindings(before, good, expected=expected)
+            self.assertRaises(TypeError, assert_sql_bindings, before, good, expected=expected)
 
     def test_nested_alias_and_schema_contracts(self):
         q = "SELECT t.id FROM t WHERE EXISTS (SELECT 1 FROM u WHERE u.id=t.id)"
         redundant = q.replace("FROM u", "FROM u AS u")
         assert_sql_bindings(q, redundant, expected=("t", "u"))
-        with self.assertRaises(ExpectationError):
-            assert_sql_bindings(q, redundant, require_unaliased=True)
+        self.assertRaises(ExpectationError, assert_sql_bindings, q, redundant, require_unaliased=True)
         for schema in ({"t": ["id"]}, {"t": ["id"], "u": ["other"]},
                        {"t": ["id", "ID"], "u": ["id"]}, {"t": "id", "u": ["id"]}):
-            with self.assertRaises(Unsupported):
-                assert_sql_bindings(q, q, schema=schema)
+            self.assertRaises(Unsupported, assert_sql_bindings, q, q, schema=schema)
 
     def test_formatting_and_declared_bounds(self):
         query = "SELECT x.id FROM t x INNER JOIN t y ON (x.id=y.id) WHERE (x.id=1 AND y.id=2)"
@@ -335,5 +359,4 @@ class SqlChecks(unittest.TestCase):
              "SELECT 1 FROM t WHERE EXISTS ("*9 + "SELECT 1 FROM t" + ")"*9),
         ):
             assert_sql_bindings(query, query)
-            with self.assertRaises(Unsupported):
-                assert_sql_bindings(bad, bad)
+            self.assertRaises(Unsupported, assert_sql_bindings, bad, bad)

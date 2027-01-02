@@ -144,16 +144,22 @@ def main() -> dict[str, object]:
     print("Ada and Ben worked the first two shifts. How soon can we end with")
     print("Ben followed by Ada if every three shifts need three different people?")
 
-    print("\n1. Write one staff ID per shift in a tuple.")
-    print("from nominal_sets import Name")
-    print('a, b, c = Name("Ada"), Name("Ben"), Name("Cal")')
-    print("start = (a, b)")
-    print("end = (b, a)")
+    print(
+        "\n1. Write one staff ID per shift in a tuple.",
+        "from nominal_sets import Name",
+        'a, b, c = Name("Ada"), Name("Ben"), Name("Cal")',
+        "start = (a, b)",
+        "end = (b, a)",
+        sep="\n",
+    )
     a, b, c = Name("Ada"), Name("Ben"), Name("Cal")
     start, end = (a, b), (b, a)
-    print("Use the same Name when someone returns. The + sign joins tuples.")
-    print("This file's valid_rota checks every group of three neighbours.")
-    print("The pairs can overlap. Could Ben's first shift count as his last?")
+    print(
+        "Use the same Name when someone returns. The + sign joins tuples.",
+        "This file's valid_rota checks every group of three neighbours.",
+        "The pairs can overlap. Could Ben's first shift count as his last?",
+        sep="\n",
+    )
     print("valid_rota((a, b, a)) gives", valid_rota((a, b, a)))
     print("That repeats Ada too soon. What if we join the pairs?")
     print("valid_rota(start + end) gives", valid_rota(start + end))
@@ -176,17 +182,23 @@ def main() -> dict[str, object]:
     print("someone available. This toy problem has no limit on helpers.")
     print("valid_rota(plan) gives", valid_rota(plan))
 
-    print("\n3. How can we finish a search with unlimited helpers?")
-    print("Only the last two workers and the requested ending matter now.")
-    print("from nominal_sets import orbit_key")
-    print("orbit_key records which IDs match, ignoring their spelling.")
+    print(
+        "\n3. How can we finish a search with unlimited helpers?",
+        "Only the last two workers and the requested ending matter now.",
+        "from nominal_sets import orbit_key",
+        "orbit_key records which IDs match, ignoring their spelling.",
+        sep="\n",
+    )
     print("orbit_key(start) == orbit_key(end) gives", orbit_key(start) == orbit_key(end))
     print("Both pairs have two distinct people. One pair alone loses the goal.")
     print("orbit_key((start, end)) == orbit_key((end, end)) gives",
           orbit_key((start, end)) == orbit_key((end, end)))
-    print("Keeping both pairs together tells us when we are done. Any worker")
-    print("outside those pairs gives the same pattern for the next decision.")
-    print("We try one such worker and visit each pattern only once.")
+    print(
+        "Keeping both pairs together tells us when we are done. Any worker",
+        "outside those pairs gives the same pattern for the next decision.",
+        "We try one such worker and visit each pattern only once.",
+        sep="\n",
+    )
 
     print("\n4. What if the last two shifts must both go to Ada?")
     print("shortest_rota(start, (a, a)) gives", shortest_rota(start, (a, a)))
@@ -203,9 +215,13 @@ def main() -> dict[str, object]:
     print("checker.accepts(plan) gives", checker.accepts(plan))
     print("checker.accepts((a, a)) gives", checker.accepts((a, a)))
     print("checker.accepts((a, a, c)) gives", checker.accepts((a, a, c)))
-    print("With Ada in both slots there is no rule for a third shift.")
-    print("\n6. What changes if we only forbid two shifts in a row?")
-    print("adjacent = adjacent_checker()")
+    print(
+        "With Ada in both slots there is no rule for a third shift.",
+        "",
+        "6. What changes if we only forbid two shifts in a row?",
+        "adjacent = adjacent_checker()",
+        sep="\n",
+    )
     adjacent = adjacent_checker()
     print("This is Exercise 16 in the July book. One memory slot now suffices.")
     print("adjacent.accepts((a, a)) gives", adjacent.accepts((a, a)))

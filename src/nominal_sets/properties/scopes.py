@@ -15,16 +15,14 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROPERTIES.md
 Work through the examples in ../../../docs/CORE.md#working-with-scopes
 https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md#working-with-scopes
 """
-from __future__ import annotations
 
 if __name__ == "__main__":
-    if __package__:
-        from .__main__ import run_file
-    else:
-        from pathlib import Path
-        from runpy import run_path
-        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
-    raise SystemExit(run_file(__file__, __doc__))
+    from pathlib import Path
+    from runpy import run_module, run_path
+
+    runner = (run_module(f"{__package__}.__main__") if __package__
+              else run_path(str(Path(__file__).resolve().with_name("__main__.py"))))
+    raise SystemExit(runner["run_file"](__file__, __doc__))
 
 from copy import copy
 from unittest import TestCase
@@ -32,22 +30,13 @@ from unittest import TestCase
 from hypothesis import given, strategies as st
 
 from nominal_sets import (
-    CaptureError, Labelled, Nom, apart, fresh_for, freshen, orbit_key, support, swap,
+    CaptureError, Nom, apart, fresh_for, freshen, orbit_key, support, swap,
 )
 
-from .strategies import atom_pool, witness
+from .strategies import _binder_inputs, atom_pool, witness
 
-
-# A shared pool makes repeated occurrences, unused declarations and shadowing
-# common. Distinct names can still have the same display hint.
-_atom = st.sampled_from(atom_pool(5))
-_atoms = st.lists(_atom, max_size=8)
-_locals = st.lists(_atom, unique=True)
+_atom, _atoms, _locals, _labelled = _binder_inputs(atom_pool(5))
 _scopes = st.builds(Nom, _locals, _atoms)
-
-# Haskell's Name Int carries an observable label independent of the atom.
-# Keep those labels in the data since Python's Name.hint is only for display.
-_labelled = st.lists(st.builds(Labelled, _atom, st.integers()), max_size=8)
 _labelled_scopes = st.builds(Nom, _locals, _labelled)
 
 
@@ -85,8 +74,7 @@ class ScopeFreshness(TestCase):
     @given(st.text())
     def test_fresh_twice(self, hint):
         """prop_fresh_neq' evaluates the same fresh allocation twice."""
-        scope = Nom.fresh(hint)
-        self.assertFalse(_openings_agree(scope))
+        self.assertFalse(_openings_agree(Nom.fresh(hint)))
 
     @given(st.text())
     def test_open_once(self, hint):
@@ -183,8 +171,7 @@ class ScopeSupport(TestCase):
         scope = witness(_scopes, lambda x: not x.is_trivial())
         names, values = scope.open()
         self.assertFalse(set(names).isdisjoint(values))
-        with self.assertRaises(CaptureError):
-            scope.release()
+        self.assertRaises(CaptureError, scope.release)
 
     def test_nontrivial_by_equality(self):
         """prop_isTrivial_sane' finds distinct results of independent openings."""
@@ -239,8 +226,7 @@ class ScopeTransposition(TestCase):
     def test_list(self, scope):
         """prop_transposeNomList preserves which list entries refer to locals."""
         names, values = scope.open()
-        distributed = scope.distribute()
-        new_names, new_values = Nom.collect(distributed).open()
+        new_names, new_values = Nom.collect(scope.distribute()).open()
         # Two occurrences of one private name can split into distinct locals
         # when distributed. Compare binding levels, retaining every free name.
         self.assertEqual(

@@ -12,11 +12,14 @@ Use Python 3.10 or newer. The library has no third-party runtime dependencies.
 
 ```sh
 python -m pip install nominal-sets
+python -m nominal_sets --demo
 ```
 
-Run the command in a terminal using your chosen Python environment. The distribution name has a hyphen. The Python import has an underscore. If your Python command is `python3` or `py -3`, use it in place of `python` throughout.
+The demo prints two journeys. Both stops change from `home` to `work`. The button keeps its label, `start`.
 
-For a quick check run `python -m nominal_sets --version`. Run `python -m nominal_sets` for help, even outside a source checkout.
+Use the same Python for installation and for the examples. The distribution name has a hyphen. The Python import has an underscore. If your Python command is `python3` or `py -3`, use it in place of `python` throughout.
+
+Check your version with `python -m nominal_sets --version` or run `python -m nominal_sets` for help. The demo runs with the installed library alone. The 20 interactive lessons come with the source archive or repository.
 
 Start the same interpreter by typing `python`. At its `>>>` prompt type the code after each prompt below. The other lines show the answers. Type `exit()` when you want the terminal again.
 

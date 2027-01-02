@@ -76,15 +76,19 @@ def _pattern(word: tuple[Name, ...]) -> str:
 
 
 def main() -> dict[str, object]:
-    print("Accept a log only if it has three events and its last session ID")
-    print("matches either earlier ID. Do we need to remember both earlier IDs?")
-    print("\n1. Try some logs. Should [a, b, b] pass? How about [a, b, c]?")
-    print("from nominal_sets import Name")
-    print('a, b, c = Name("a"), Name("b"), Name("c")')
-    print("Each Name is a different ID. Reuse b when the same session returns.")
-    print("This script's third_repeats function builds an Automaton, a machine")
-    print("that reads one ID at a time. True means the log passes.")
-    print("machine = third_repeats()")
+    print(
+        "Accept a log only if it has three events and its last session ID",
+        "matches either earlier ID. Do we need to remember both earlier IDs?",
+        "",
+        "1. Try some logs. Should [a, b, b] pass? How about [a, b, c]?",
+        "from nominal_sets import Name",
+        'a, b, c = Name("a"), Name("b"), Name("c")',
+        "Each Name is a different ID. Reuse b when the same session returns.",
+        "This script's third_repeats function builds an Automaton, a machine",
+        "that reads one ID at a time. True means the log passes.",
+        "machine = third_repeats()",
+        sep="\n",
+    )
     a, b, c = Name("a"), Name("b"), Name("c")
     machine = third_repeats()
     for word in ([a, b], [a, b, a], [a, b, b], [a, b, c], [a, b, b, a]):
@@ -92,26 +96,38 @@ def main() -> dict[str, object]:
         print(f"machine.accepts([{label}]) gives", machine.accepts(word))
     print("The last log fails because the checker reads the whole list.")
 
-    print("\n2. Look inside the machine after two events.")
-    print("A State holds a label for the current stage and a tuple of remembered IDs.")
-    print("from nominal_sets.automata import State")
+    print(
+        "\n2. Look inside the machine after two events.",
+        "A State holds a label for the current stage and a tuple of remembered IDs.",
+        "from nominal_sets.automata import State",
+        sep="\n",
+    )
     print('machine.run([a, b]) == State("two", (a, b)) gives',
           machine.run([a, b]) == State("two", (a, b)))
-    print("Open third_repeats() in this script. Read (different, b, yes) as")
-    print("'If the first two IDs differ and the next repeats the second, accept.'")
-    print("The rule works for any pair of distinct IDs. Missing rules mean rejection.")
+    print(
+        "Open third_repeats() in this script. Read (different, b, yes) as",
+        "'If the first two IDs differ and the next repeats the second, accept.'",
+        "The rule works for any pair of distinct IDs. Missing rules mean rejection.",
+        sep="\n",
+    )
 
-    print("\n3. Find a log that exposes the difference.")
-    print("A sequence of IDs is called a word. We label distinct IDs in order")
-    print("of appearance, so [a, b, b] and [b, c, c] both have the pattern abb.")
-    print("shortest = machine.shortest_word()")
+    print(
+        "\n3. Find a log that exposes the difference.",
+        "A sequence of IDs is called a word. We label distinct IDs in order",
+        "of appearance, so [a, b, b] and [b, c, c] both have the pattern abb.",
+        "shortest = machine.shortest_word()",
+        sep="\n",
+    )
     shortest = machine.shortest_word()
     assert shortest is not None
     print("A shortest accepted word is", _pattern(shortest))
-    print("alternative = first_only()")
-    print("This checker forgets the second ID. Which repeat will it miss?")
-    print("distinguish looks for a shortest word that only one machine accepts.")
-    print("witness = machine.distinguish(alternative)")
+    print(
+        "alternative = first_only()",
+        "This checker forgets the second ID. Which repeat will it miss?",
+        "distinguish looks for a shortest word that only one machine accepts.",
+        "witness = machine.distinguish(alternative)",
+        sep="\n",
+    )
     alternative = first_only()
     witness = machine.distinguish(alternative)
     assert witness is not None
@@ -120,13 +136,16 @@ def main() -> dict[str, object]:
     print("alternative.accepts(witness) gives", alternative.accepts(witness))
     print("Only the second ID repeats. Forgetting it loses a match.")
 
-    print("\n4. How can we check every possible ID?")
-    print("The search tries each ID either machine remembers and one new ID.")
-    print("All new IDs behave alike because rules test only equality.")
-    print("There are only a few stages and ways the stored IDs can match.")
-    print("The search checks each combination at most once.")
-    print("None means no disagreement exists.")
-    print("Do two copies of the original checker agree on every word?")
+    print(
+        "\n4. How can we check every possible ID?",
+        "The search tries each ID either machine remembers and one new ID.",
+        "All new IDs behave alike because rules test only equality.",
+        "There are only a few stages and ways the stored IDs can match.",
+        "The search checks each combination at most once.",
+        "None means no disagreement exists.",
+        "Do two copies of the original checker agree on every word?",
+        sep="\n",
+    )
     print("machine.distinguish(third_repeats()) is None gives",
           machine.distinguish(third_repeats()) is None)
     return {"a": a, "b": b, "c": c, "machine": machine, "alternative": alternative,

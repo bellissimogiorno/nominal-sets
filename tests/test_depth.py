@@ -86,8 +86,7 @@ class TraversalState(unittest.TestCase):
         table = OrbitMap([(Local(x), "local"), (Global(x), "global")])
         self.assertEqual((table[Local(y)], table[Global(y)]), ("local", "global"))
         self.assertIs(type(rewrite(Global(x), Local, lambda _: Local(y))), Global)
-        with self.assertRaisesRegex(TypeError, "selected type"):
-            rewrite(Local(x), Local, lambda _: Global(y))
+        self.assertRaisesRegex(TypeError, "selected type", rewrite, Local(x), Local, lambda _: Global(y))
 
     def test_only_structural_operations_require_init_fields(self):
         @dataclass(frozen=True, eq=False)
@@ -97,8 +96,7 @@ class TraversalState(unittest.TestCase):
         x = Name()
         self.assertEqual(Derived(x, 1), Derived(x, 1))
         self.assertEqual(hash(Derived(x, 1)), hash(Derived(x, 1)))
-        with self.assertRaisesRegex(TypeError, "ordinary init fields"):
-            support(Derived(x, 1))
+        self.assertRaisesRegex(TypeError, "ordinary init fields", support, Derived(x, 1))
 
     def test_equal_labelled_values_are_interchangeable_as_dictionary_keys(self):
         from collections import namedtuple
@@ -110,6 +108,82 @@ class TraversalState(unittest.TestCase):
         self.assertEqual(first, other)
         self.assertEqual({first: "here"}[other], "here")
         self.assertEqual({other: "there"}[first], "there")
+
+    def test_tuple_hash_uses_stored_entries_even_with_custom_iteration(self):
+        class Backwards(tuple):
+            def __iter__(self):
+                return reversed(self)
+
+        name = Name()
+        for fields in ((1, 2), ("start", name, (1, 2))):
+            value = Backwards(fields)
+            self.assertEqual(hash(Labelled(name, value)), hash(Labelled(name, fields)))
+
+    def test_hash_mixed_tuples_agrees_with_native_tuple_hash(self):
+        class Stored(tuple):
+            def __iter__(self):
+                raise AssertionError("hash must read stored tuple fields")
+
+            __len__ = __getitem__ = __iter__
+
+        name = Name()
+        pairs = tuple((name, i) for i in range(100))
+        for values in ((), pairs, (name, pairs), (True, 1, pairs, name, pairs, None)):
+            # Python's tuple hash supplies an independent, shallow oracle.
+            expected = hash((Labelled, name, values))
+            for payload in (values, Stored(values)):
+                self.assertEqual(hash(Labelled(name, payload)), expected)
+
+    def test_hash_a_table_with_a_nested_or_unhashable_row(self):
+        name = Name()
+        row = (name, 1, "a")
+        rows = (row, row, (), (name,), (1, name, 2, "b"))
+        mixed = rows + ((name, (name, row)), row)
+        for table in (rows, mixed, (rows, mixed, rows)):
+            self.assertEqual(hash(Labelled(name, table)), hash((Labelled, name, table)))
+        self.assertRaises(TypeError, hash, Labelled(name, rows + ((name, []),)))
+
+    def test_hash_binary_chains_is_independent_of_sharing(self):
+        # The left version repeats the same child. The right version has
+        # two distinct but equal children. Revisit the middle separately.
+        x = Name()
+        for pair in (f.Arrow, lambda a, b: (a, b)):
+            left = right = f.tvar("A")
+            for level in range(1200):
+                left, right = pair(left, left), pair(left, right)
+                if level == 600:
+                    middle = left, right
+            first = Labelled(x, (left, middle[0], left))
+            second = Labelled(x, (right, middle[1], right))
+            self.assertEqual(first, second)
+            self.assertEqual({first: 1}[second], 1)
+
+    def test_hash_a_shared_tuple_with_a_mixed_tail(self):
+        name = Name()
+        branch = (name, 7)
+        for _ in range(1200):
+            branch = (name, branch, 2, branch)
+        # A direct recursive descent would expand 2**1200 leaf occurrences.
+        first = Labelled(name, branch)
+        second = Labelled(name, tuple(list(branch)))
+        self.assertEqual({first: 1}[second], 1)
+
+    def test_flat_keys_agree_with_the_general_binding_walk(self):
+        from nominal_sets._tree import _pattern
+
+        x, y = Name(), Name()
+        for data in (x, [], (), {}, (x, x, y), [y, x], {"z": y, "a": x}):
+            self.assertEqual(alpha_key(data), _pattern(data, None))
+        self.assertRaises(TypeError, alpha_key, {1: x})
+
+    def test_unify_name_sequences_agrees_with_nested_matching(self):
+        x, y, z = Name(), Name(), Name(sort="other")
+        for left in ((), (x, x), (x, y), (x, z), [x, y]):
+            for right in ((), (x,), (y, y), (y, x), (x, z), [y, x]):
+                with self.subTest(left=left, right=right):
+                    # Wrapping the sequences forces the general binding walk.
+                    self.assertEqual(unify(left, right), unify(Box(left), Box(right)))
+        self.assertRaises(TypeError, unify, [x, x], [y, object()])
 
     def test_a_tuple_and_an_equal_record_use_the_same_full_width_hash(self):
         @dataclass(frozen=True)
@@ -151,8 +225,7 @@ class TraversalState(unittest.TestCase):
 
         # Reading every field up front would raise AttributeError for
         # 'later' before hashing the unhashable label.
-        with self.assertRaisesRegex(TypeError, "unhashable"):
-            hash(Incomplete(Name(), []))
+        self.assertRaisesRegex(TypeError, "unhashable", hash, Incomplete(Name(), []))
 
     def test_failed_child_unwinds_parents_in_reverse_order(self):
         from nominal_sets._tree import _run
@@ -167,8 +240,7 @@ class TraversalState(unittest.TestCase):
             finally:
                 closed.append(level)
 
-        with self.assertRaisesRegex(LookupError, "missing child"):
-            _run(visit, 0, 1500)
+        self.assertRaisesRegex(LookupError, "missing child", _run, visit, 0, 1500)
         self.assertEqual(closed, list(range(1500, -1, -1)))
 
     def test_saved_traceback_releases_closed_parents(self):
@@ -292,8 +364,7 @@ class DeepStructures(unittest.TestCase):
         shared.append(branch)
         for check in (support, alpha_key, Permutation().apply,
                       lambda value: rewrite(value, list, lambda _: [])):
-            with self.assertRaisesRegex(ValueError, "cyclic"):
-                check(pair)
+            self.assertRaisesRegex(ValueError, "cyclic", check, pair)
 
     def test_deep_error_still_reports_the_missed_parameter(self):
         n = Name()
@@ -311,10 +382,8 @@ class DeepStructures(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertEqual(hash(a), hash(b))
         self.assertFalse(alpha_eq(a, b))
-        with self.assertRaises(TypeError):
-            hash(Labelled(x, [a]))
-        with self.assertRaises(TypeError):
-            hash(Labelled(x, Abs(x, a)))
+        self.assertRaises(TypeError, hash, Labelled(x, [a]))
+        self.assertRaises(TypeError, hash, Labelled(x, Abs(x, a)))
 
     def test_first_different_field_stops_before_an_opaque_function(self):
         x, y = Name(), Name()
@@ -341,6 +410,124 @@ class DeepStructures(unittest.TestCase):
         self.assertTrue(alpha_eq(Abs(x, left).instantiate(y), right))
         self.assertTrue(alpha_eq(unify(left, right).apply(left), right))
         self.assertTrue(alpha_eq(left, (tuple(list(left[0])), tuple(list(left[1])))))
+
+    def test_separate_binders_can_share_a_branch_in_one_enclosing_scope(self):
+        x, y = Name(), Name()
+        left = right = [x, y]
+        constructors = (lambda value: Abs(x, value), lambda value: Nom([x], value))
+        for i in range(1200):
+            # Two independently built binders have one body. Expanding
+            # every path would double the work at each level.
+            bind = constructors[i % 2]
+            shared = Abs(y, left)
+            left = (bind(shared), i, bind(shared))
+            same = bind(Abs(y, right))
+            right = (same, i, same)
+        self.assertTrue(alpha_eq(left, right))
+        self.assertEqual(orbit_key(left), orbit_key(right))
+        self.assertLess(len(alpha_key(left)), 5000)
+
+    def test_nested_final_field_keeps_the_first_binding_and_checks_cycles(self):
+        x, y, outer, other = Name(), Name(), Name(), Name()
+        for width in (2, 8, 16, 32, 33):
+            # The nested field uses both a private name from the prefix
+            # and a second private name declared in a different order.
+            row = [x] * (width - 1) + [[y, outer, x]]
+            first = Nom([y, x], row)
+            second = Nom([other, y], [other] * (width - 1) + [[y, outer, other]])
+            self.assertEqual(alpha_key(first), alpha_key(second))
+            self.assertEqual(orbit_key(first), orbit_key(second))
+            row[-1].append(row)
+            for key in (alpha_key, orbit_key):
+                self.assertRaisesRegex(ValueError, "cyclic", key, first)
+
+    def test_numbering_keeps_the_position_and_type_of_repeated_fields(self):
+        x, y = Name(), Name()
+        pair = [x, y]
+        # Equal-looking Python values need distinct scalar rows. The
+        # repeated lists at the end still contribute one edge per slot.
+        first = (None, None, True, True, 1, 1, pair, pair)
+        copied = (None, None, True, True, 1, 1, [x, y], [x, y])
+        for key in (alpha_key, orbit_key):
+            self.assertEqual(key(first), key(copied))
+            self.assertNotEqual(key(first), key(first[:-1]))
+            self.assertNotEqual(key(first), key((None, None, True, 1, 1, 1, pair, pair)))
+            self.assertNotEqual(key(first), key((*first[:-1], [y, x])))
+
+    def test_repeated_declarations_and_uses_keep_their_scope(self):
+        x, y, z = Name(), Name(), Name()
+        row = [x, x, y, y, z]
+        shared = Abs(x, row)
+        tree = (shared, shared, Nom((x, y), row), shared)
+        copied = (Abs(z, [z, z, y, y, x]),) * 2
+        other = (*copied, Nom((y, z), [z, z, y, y, x]), copied[0])
+        self.assertNotEqual(alpha_key(tree), alpha_key(other))
+        self.assertEqual(orbit_key(tree), orbit_key(other))
+        row[2] = x
+        self.assertNotEqual(orbit_key(tree), orbit_key(other))
+
+    def test_patterns_depend_on_the_declarations_and_enclosing_scope(self):
+        x, y, z = Name(), Name(), Name()
+        body = [x, y, z]
+        a = Abs(x, body)
+        for other in (Abs(y, body), Nom([x], body), Nom([y], body)):
+            self.assertFalse(alpha_eq((a, a), (a, other)))
+        # The inner declaration is identical but the second enclosing
+        # scope binds a different free occurrence.
+        self.assertFalse(alpha_eq((Abs(y, a), Abs(z, a)), (Abs(y, a), Abs(y, a))))
+        cycle = [x]
+        cycle.append(Abs(x, cycle))
+        self.assertRaisesRegex(ValueError, "cyclic", alpha_key, cycle)
+
+    def test_an_earlier_scope_cannot_hide_a_later_free_use(self):
+        x, y, z = Name(), Name(), Name()
+        body = (x, y)
+        for _ in range(160):
+            body = (body, z, body)
+        # The first completed copy is missing x. It is safe to reuse
+        # under another x binder, but not when only y is hidden.
+        data = [Abs(x, body), Nom((x, z), body), Abs(y, body)]
+        times = 1 << 160
+        expected = {y: 2 * times, z: 2 * (times - 1), x: times}
+        self.assertEqual(list(free_counts(data).items()), list(expected.items()))
+        self.assertEqual(freshen(data)._names, tuple(expected))
+
+    def test_a_hidden_name_can_become_visible_after_many_shortcuts(self):
+        x, y = Name(), Name()
+        labels = [Name() for _ in range(120)]
+        value = x
+        for n in labels:
+            value = (Abs(x, value), n, value)
+        # Only the last path reaches x. The unrelated closed term
+        # mentions y, which is never free.
+        value = (Abs(y, y), value)
+        expected = {n: 1 << i for i, n in enumerate(reversed(labels))}
+        expected[x] = 1
+        self.assertEqual(free_counts(value), expected)
+        self.assertEqual(support(value), expected.keys())
+        self.assertEqual(freshen(value)._names, (*labels, x))
+
+    def test_shared_paths_keep_separate_last_steps_and_extra_bindings(self):
+        a, b, c, d = Name(), Name(), Name(), Name()
+        tag = Name()
+        row = [d, b, a, c]
+        layers = [row]
+        for _ in range(90):
+            layers.append((tag, layers[-1]))
+        # All row entries are hidden at first. The last two references
+        # hide different names. Only b and d take both routes.
+        value = (Nom(row, layers), Abs(a, layers[-1]), Abs(c, layers[-1]))
+        expected = {tag: 90 * 91 // 2 + 180, d: 2, b: 2, c: 1, a: 1}
+        self.assertEqual(list(free_counts(value).items()), list(expected.items()))
+        self.assertEqual(freshen(value)._names, tuple(expected))
+
+    def test_nested_shadowing_does_not_lose_an_outer_count(self):
+        x, y = Name(), Name()
+        value = x
+        for _ in range(1100):
+            value = (x, Nom((x, y), (value, value)))
+        self.assertEqual(free_counts((value, value)), {x: 2})
+        self.assertEqual(free_counts(Abs(x, value)), {})
 
     def test_a_long_sibling_does_not_evict_the_shared_branch(self):
         x = Name()

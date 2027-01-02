@@ -54,10 +54,8 @@ class TraceTests(unittest.TestCase):
             t, f.App(f.lam("y", transform, lambda y: y), id_trm), id_trm,
         ])
         self.assertEqual(list(f.reductions(f.zero, max_steps=0)), [f.zero])
-        with self.assertRaises(f.StepLimitExceeded):
-            f.nf(t, max_steps=1)
-        with self.assertRaises(ValueError):
-            f.normalise(t, max_steps=-1)
+        self.assertRaises(f.StepLimitExceeded, f.nf, t, max_steps=1)
+        self.assertRaises(ValueError, f.normalise, t, max_steps=-1)
         for budget in (True, False, 1.5):
             with self.subTest(budget=budget), self.assertRaises(TypeError):
                 f.normalise(t, max_steps=budget)
@@ -105,20 +103,14 @@ class TraceTests(unittest.TestCase):
             f.TApp(id_trm, f.zero), f.Lam(12, Abs(wrong_type, f.zero)),
         ):
             self.assertIsNone(f.try_type_of(value))
-        with self.assertRaises(f.TypingError):
-            f.check(id_trm, f.nat)
-        with self.assertRaises(f.TypingError):
-            f.substitute_type(f.nat, wrong_type, f.nat)
-        with self.assertRaises(f.TypingError):
-            f.substitute_term(f.zero, wrong_term, f.suc)
+        self.assertRaises(f.TypingError, f.check, id_trm, f.nat)
+        self.assertRaises(f.TypingError, f.substitute_type, f.nat, wrong_type, f.nat)
+        self.assertRaises(f.TypingError, f.substitute_term, f.zero, wrong_term, f.suc)
 
     def test_decoding_rejects_open_neutral_numeral(self):
-        with self.assertRaises(ValueError):
-            f.decode_church(f.var("unknown", f.nat))
-        with self.assertRaises(f.TypingError):
-            f.decode_church(id_trm)
-        with self.assertRaises(TypeError):
-            f.church(True)
+        self.assertRaises(ValueError, f.decode_church, f.var("unknown", f.nat))
+        self.assertRaises(f.TypingError, f.decode_church, id_trm)
+        self.assertRaises(TypeError, f.church, True)
 
     def test_printing_shadowing_precedence_and_stability(self):
         self.assertEqual(f.pretty(transform), "∀X. X → X")
@@ -132,8 +124,7 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(f.pretty(t), f.pretty(t))
         self.assertEqual(f.pretty(f.tall("A", lambda _: a)), "∀A. A1")
         b = f.tvar("A")
-        with self.assertRaisesRegex(f.TypingError, "expected A, got A1"):
-            f.check(f.var("y", b), a)
+        self.assertRaisesRegex(f.TypingError, "expected A, got A1", f.check, f.var("y", b), a)
 
     def test_type_application_identifies_the_instantiated_term(self):
         a = f.tvar("A")

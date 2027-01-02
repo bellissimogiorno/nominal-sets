@@ -63,36 +63,25 @@ class LogicTests(unittest.TestCase):
         for operation in (q.exists, q.forall, q.for_fresh, q.answers):
             with self.subTest(operation=operation):
                 # A raw Python predicate gives no information about support.
-                with self.assertRaisesRegex(TypeError, "supported"):
-                    operation(lambda x: True)
-                with self.assertRaisesRegex(TypeError, "predicate"):
-                    operation(3)
-                with self.assertRaisesRegex(TypeError, "bool"):
-                    operation(equivariant(lambda x: 1))
-                with self.assertRaises(TypeError):
-                    operation(equivariant(lambda x: True), sort=None)
-                with self.assertRaises(ValueError):
-                    operation(equivariant(lambda x: True), sort="")
+                self.assertRaisesRegex(TypeError, "supported", operation, lambda x: True)
+                self.assertRaisesRegex(TypeError, "predicate", operation, 3)
+                self.assertRaisesRegex(TypeError, "bool", operation, equivariant(lambda x: 1))
+                self.assertRaises(TypeError, operation, equivariant(lambda x: True), sort=None)
+                self.assertRaises(ValueError, operation, equivariant(lambda x: True), sort="")
 
         a = Name(sort="account")
         query = equivariant(lambda x: x == a, sort="role")
         self.assertFalse(q.exists(query, sort="role"))
-        with self.assertRaisesRegex(TypeError, "supported"):
-            q.exists(query, sort="account")
+        self.assertRaisesRegex(TypeError, "supported", q.exists, query, sort="account")
 
     def test_explicit_answers_check_their_invariants(self):
-        with self.assertRaisesRegex(TypeError, "frozenset"):
-            q.Answers("default", False, {Name()})
-        with self.assertRaisesRegex(TypeError, "Name"):
-            q.Answers("default", False, frozenset({"x"}))
-        with self.assertRaisesRegex(TypeError, "sort"):
-            q.Answers("other", False, frozenset({Name()}))
-        with self.assertRaises(TypeError):
-            q.Answers("default", 1, frozenset())
+        self.assertRaisesRegex(TypeError, "frozenset", q.Answers, "default", False, {Name()})
+        self.assertRaisesRegex(TypeError, "Name", q.Answers, "default", False, frozenset({"x"}))
+        self.assertRaisesRegex(TypeError, "sort", q.Answers, "other", False, frozenset({Name()}))
+        self.assertRaises(TypeError, q.Answers, "default", 1, frozenset())
 
     def test_predicate_errors_are_visible(self):
         def faulty(x):
             raise RuntimeError("incomplete predicate")
 
-        with self.assertRaisesRegex(RuntimeError, "incomplete predicate"):
-            q.exists(equivariant(faulty))
+        self.assertRaisesRegex(RuntimeError, "incomplete predicate", q.exists, equivariant(faulty))

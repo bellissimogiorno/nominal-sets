@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any, Generic, TypeVar
 
 from ._core import Name, Permutation, _snapshot
-from ._tree import _check_sort, _describe, _pattern, orbit_key
+from ._tree import _check_sort, _describe, _name_sequence, _pattern, _rename_names, orbit_key
 
 K = TypeVar("K")
 V = TypeVar("V")
@@ -62,6 +62,10 @@ class _Rule:
             # A single movable result is just one of the caller's names.
             return inputs[self.positions[0]]
         pairs = {n: inputs[i] for n, i in zip(self.names, self.positions)}
+        if _name_sequence(self.result):
+            # Every position is either an input or a name of a fixed
+            # sort. There is no binder that needs a completed permutation.
+            return _rename_names(self.result, pairs)
         return Permutation.from_partial(pairs).apply(self.result)
 
 

@@ -10,10 +10,11 @@ if __name__ == "__main__":
     raise SystemExit(run(__file__, __doc__))
 
 from itertools import product
+import pickle
 import unittest
 
 from examples.automata import first_only, third_repeats
-from nominal_sets import Name
+from nominal_sets import Name, OrbitMap, orbit_key
 from nominal_sets.automata import Automaton, State
 
 
@@ -35,8 +36,7 @@ class AutomataTests(unittest.TestCase):
         machine = third_repeats()
         self.assertTrue(machine.accepts(iter((a, b, b))))
         for bad in ({a, b, b}, {a: 1, b: 2}, frozenset(), "", b""):
-            with self.assertRaisesRegex(TypeError, "in order"):
-                machine.accepts(bad)
+            self.assertRaisesRegex(TypeError, "in order", machine.accepts, bad)
 
     def test_empty_language_and_empty_word_are_different(self):
         q = State("start")
@@ -59,6 +59,45 @@ class AutomataTests(unittest.TestCase):
         self.assertEqual(machine.run([b, a]), State("two", (b, a)))
         x, y = machine.shortest_word()
         self.assertNotEqual(x, y)
+
+    def test_rules_can_drop_reorder_and_repeat_input_names(self):
+        a, b, c = Name(), Name(), Name()
+        start = State("start")
+        one = State("store", (a, a))
+        two = State("store", (a, a, b))
+        final = State("done", (c, b, c))
+        machine = Automaton(start, [
+            (start, a, one),
+            (one, b, two),
+            (two, c, final),
+            (two, a, State("done", (b, b, b))),
+        ], [final])
+        x, y, z = Name(), Name(), Name()
+        self.assertEqual(machine.run([x, y, z]), State("done", (z, y, z)))
+        self.assertEqual(machine.run([x, y, x]), State("done", (y, y, y)))
+        self.assertIsNone(machine.run([x, y, y]))
+        self.assertTrue(machine.accepts([x, y, z]))
+        self.assertFalse(machine.accepts([x, y, x]))
+
+    def test_load_the_earlier_orbit_table_and_save_the_compiled_machine(self):
+        # The previous representation stored acceptance by orbit key.
+        a, b = Name(sort="id"), Name(sort="id")
+        start = State("start")
+        one = State("one", (a,))
+        distinct = State("pair", (a, b))
+        legacy = object.__new__(Automaton)
+        legacy._sort = "id"
+        legacy._initial = start
+        legacy._rules = OrbitMap([((start, a), one), ((one, b), distinct)], default=None)
+        legacy._accepting = {orbit_key(start), orbit_key(distinct)}
+        machine = pickle.loads(pickle.dumps(legacy))
+        for restored in (machine, pickle.loads(pickle.dumps(machine))):
+            self.assertEqual(restored.shortest_word(), ())
+            self.assertFalse(restored.accepts([a]))
+            self.assertTrue(restored.accepts([b, a]))
+            self.assertFalse(restored.accepts([a, a]))
+            self.assertEqual(restored.run([b, a]), State("pair", (b, a)))
+            self.assertRaisesRegex(ValueError, "sort", restored.run, [Name()])
 
     def test_product_remembers_sharing_between_registers(self):
         # After aa and ab, each machine alone is in the same orbit.
@@ -91,25 +130,24 @@ class AutomataTests(unittest.TestCase):
         self.assertIsNone(machine.shortest_word())
         self.assertIsNone(machine.distinguish(Automaton(start, [], [])))
 
+    def test_a_register_requires_a_real_name(self):
+        class Pretend:
+            __class__ = Name
+
+        # isinstance alone would accept this object as a Name.
+        self.assertRaisesRegex(TypeError, "register", State, "one", (Pretend(),))
+
     def test_invalid_rules_rejected_before_search(self):
         a, b = Name(), Name()
         q, live = State("start"), State("one", (a,))
-        with self.assertRaisesRegex(ValueError, "initial"):
-            Automaton(live, [], [])
-        with self.assertRaisesRegex(ValueError, "absent"):
-            Automaton(q, [(q, b, live)], [])
-        with self.assertRaisesRegex(ValueError, "duplicate"):
-            Automaton(q, [(q, a, q), (q, b, q)], [])
-        with self.assertRaises(TypeError):
-            Automaton(q, [], [None])
-        with self.assertRaises(TypeError):
-            State(1)
-        with self.assertRaisesRegex(TypeError, "tuple"):
-            State("one", [a])
-        with self.assertRaisesRegex(TypeError, "Name"):
-            State("two", (a, "x"))
-        with self.assertRaises(TypeError):
-            third_repeats().distinguish(None)
+        self.assertRaisesRegex(ValueError, "initial", Automaton, live, [], [])
+        self.assertRaisesRegex(ValueError, "absent", Automaton, q, [(q, b, live)], [])
+        self.assertRaisesRegex(ValueError, "duplicate", Automaton, q, [(q, a, q), (q, b, q)], [])
+        self.assertRaises(TypeError, Automaton, q, [], [None])
+        self.assertRaises(TypeError, State, 1)
+        self.assertRaisesRegex(TypeError, "tuple", State, "one", [a])
+        self.assertRaisesRegex(TypeError, "Name", State, "two", (a, "x"))
+        self.assertRaises(TypeError, third_repeats().distinguish, None)
 
     def test_duplicate_orbit_stops_a_rule_stream_even_if_the_target_changes(self):
         q, a, b = State("start"), Name(), Name()
@@ -120,21 +158,15 @@ class AutomataTests(unittest.TestCase):
             yield State("one", (b,)), b, State("two", (b,))
             self.fail("a duplicate should be detected before reading another rule")
 
-        with self.assertRaisesRegex(ValueError, "duplicate"):
-            Automaton(q, rules(), [])
-        with self.assertRaisesRegex(TypeError, "State"):
-            Automaton(q, [(q, a, None)], [])
+        self.assertRaisesRegex(ValueError, "duplicate", Automaton, q, rules(), [])
+        self.assertRaisesRegex(TypeError, "State", Automaton, q, [(q, a, None)], [])
 
     def test_sorts_and_invalid_inputs_even_after_rejection(self):
         a = Name(sort="letter")
         machine = third_repeats(sort="letter")
         self.assertTrue(machine.accepts([a, a, a]))
         self.assertTrue(all(n.sort == "letter" for n in machine.shortest_word()))
-        with self.assertRaises(ValueError):
-            machine.distinguish(third_repeats())
-        with self.assertRaises(ValueError):
-            machine.accepts([Name()])
-        with self.assertRaisesRegex(TypeError, "reuse"):
-            machine.accepts([a, a, a, a, "bad"])
-        with self.assertRaises(ValueError):
-            Automaton(State("start"), [], [State("bad", (a,))])
+        self.assertRaises(ValueError, machine.distinguish, third_repeats())
+        self.assertRaises(ValueError, machine.accepts, [Name()])
+        self.assertRaisesRegex(TypeError, "reuse", machine.accepts, [a, a, a, a, "bad"])
+        self.assertRaises(ValueError, Automaton, State("start"), [], [State("bad", (a,))])

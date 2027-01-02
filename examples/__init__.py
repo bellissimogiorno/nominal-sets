@@ -4,6 +4,16 @@ Choose a lesson in README.md
 https://github.com/bellissimogiorno/nominal-sets/blob/main/examples/README.md
 """
 from collections.abc import Sequence
+from textwrap import dedent
+
+
+def narrate(passage: str) -> None:
+    """Show a passage as written, preserving the indentation of Python snippets.
+
+    Put the opening and closing quotes on separate lines. Blank lines inside
+    the passage belong to the lesson. Computed answers are printed separately.
+    """
+    print(dedent(passage).removeprefix("\n").removesuffix("\n"))
 
 
 def checked_names(values, role: str) -> tuple:

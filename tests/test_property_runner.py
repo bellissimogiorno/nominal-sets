@@ -9,10 +9,8 @@ if __name__ == "__main__":
     run = run_path(str(helper))["run"]
     raise SystemExit(run(__file__, __doc__))
 
-import contextlib
 from collections import Counter
 from importlib.util import find_spec
-from io import StringIO
 import os
 from pathlib import Path
 import re
@@ -24,21 +22,22 @@ from unittest.mock import patch
 
 from nominal_sets.properties import GROUPS
 from nominal_sets.properties.__main__ import main
+from tests._checks import CommandCase, ROOT, capture
 
 _HAS_EXTRA = find_spec("hypothesis") is not None
+PROPERTIES = ROOT / "src/nominal_sets/properties"
 
 
-class DirectPropertyFiles(unittest.TestCase):
+class DirectPropertyFiles(CommandCase):
     """A file should work from another folder, even before installing this checkout."""
 
     def launch(self, name, *args, with_extra=False):
-        folder = Path(__file__).resolve().parents[1] / "src/nominal_sets/properties"
         env = os.environ.copy()
         env.pop("HYPOTHESIS_STORAGE_DIRECTORY", None)
         with TemporaryDirectory() as cwd:
             result = subprocess.run(
                 [sys.executable, "-B" if with_extra else "-ISB", "-X", "utf8",
-                 folder / name, *args], cwd=cwd, env=env, capture_output=True, encoding="utf-8",
+                 PROPERTIES / name, *args], cwd=cwd, env=env, capture_output=True, encoding="utf-8",
             )
             self.assertFalse((Path(cwd) / ".hypothesis").exists())
             return result
@@ -48,58 +47,35 @@ class DirectPropertyFiles(unittest.TestCase):
             with self.subTest(group=group):
                 result = self.launch(group + ".py", "--help")
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn(group + ".py", result.stdout)
-                self.assertIn("Local tests only", result.stdout)
-                self.assertIn("--list", result.stdout)
+                self.assert_contains(result.stdout, group + ".py", "Local tests only", "--list")
                 self.assertNotIn("Ran ", result.stdout)
 
     def test_preloaded_installation_cannot_supply_a_source_property(self):
         # The guard must run before even importing the runner by package
         # name. Simulate an old release which itself has no such guard.
-        start = (
-            "import runpy, sys, types\n"
-            "other = types.ModuleType('nominal_sets')\n"
-            "other.__file__ = 'elsewhere/nominal_sets/__init__.py'\n"
-            "sys.modules['nominal_sets'] = other\n"
-            "runpy.run_path(sys.argv.pop(), run_name='__main__')\n"
-        )
-        root = Path(__file__).resolve().parents[1] / "src/nominal_sets/properties"
         for entry in (*GROUPS, "__main__"):
-            with self.subTest(entry=entry):
-                run = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", start, root / (entry + ".py")],
-                                     capture_output=True, encoding="utf-8", timeout=30)
-                self.assertNotEqual(run.returncode, 0)
-                self.assertIn("another copy", run.stderr)
-                self.assertNotIn("Traceback", run.stderr)
-                self.assertNotIn("OK", run.stdout)
+            self.assert_foreign_install_blocked(PROPERTIES / (entry + ".py"), status=None)
 
     def test_missing_extra_never_looks_like_a_pass(self):
         result = self.launch("names.py")
         self.assertEqual(result.returncode, 2)
         self.assertIn("swapping names", result.stdout)
-        self.assertIn("No tests ran", result.stderr)
-        self.assertIn("pip install", result.stderr)
+        self.assert_contains(result.stderr, "No tests ran", "pip install")
         self.assertNotIn("Traceback", result.stderr)
 
     if _HAS_EXTRA:
         def test_direct_run_reports_a_real_test_with_its_package_id(self):
             result = self.launch("names.py", "-v", "-k", "test_swap_twice", with_extra=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("nominal_sets.properties.names.NameLaws", result.stdout)
-            self.assertIn("Ran 1 test", result.stdout)
+            self.assert_contains(result.stdout, "nominal_sets.properties.names.NameLaws", "Ran 1 test")
             self.assertTrue(result.stdout.rstrip().endswith("OK"))
 
 
-class PropertyRunner(unittest.TestCase):
+class PropertyRunner(CommandCase):
     def test_missing_group_cannot_leave_a_partial_listing(self):
         case = unittest.FunctionTestCase(lambda: None)
-        out, err = StringIO(), StringIO()
-        with patch("nominal_sets.properties.cases", side_effect=[[case], []]), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
-            main(["--list"])
-        self.assertIn("No tests discovered", err.getvalue())
-        self.assertIn(GROUPS[1], err.getvalue())
-        self.assertEqual(out.getvalue(), "")
+        with patch("nominal_sets.properties.cases", side_effect=[[case], []]):
+            self.assert_usage_error(main, ["--list"], "No tests discovered", GROUPS[1])
 
     def test_broken_discovery_and_duplicate_ids_cannot_pass_a_filter(self):
         # Use unittest's public load_tests hook to exercise the real loader
@@ -124,12 +100,8 @@ class PropertyRunner(unittest.TestCase):
                             (altered([*range(13), 0]), "13 distinct IDs")):
             with self.subTest(error=error):
                 module.load_tests = load
-                out, err = StringIO(), StringIO()
-                with patch("nominal_sets.properties.import_module", return_value=module), \
-                        contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
-                    main(["names", "--list", "-k", "test_0"])
-                self.assertIn(error, err.getvalue())
-                self.assertEqual(out.getvalue(), "")
+                with patch("nominal_sets.properties.import_module", return_value=module):
+                    self.assert_usage_error(main, ["names", "--list", "-k", "test_0"], error)
 
     def test_skipped_property_is_an_incomplete_run(self):
         def skip():
@@ -137,50 +109,35 @@ class PropertyRunner(unittest.TestCase):
 
         for additional in ([], [unittest.FunctionTestCase(lambda: None)]):
             tests = [unittest.FunctionTestCase(skip), *additional]
-            out = StringIO()
-            with patch("nominal_sets.properties.cases", return_value=tests), contextlib.redirect_stdout(out):
-                self.assertEqual(main(["names"]), 1)
-            self.assertIn("Property checks incomplete", out.getvalue())
+            with patch("nominal_sets.properties.cases", return_value=tests):
+                status, report = capture(main, ["names"])
+            self.assertEqual(status, 1)
+            self.assertIn("Property checks incomplete", report)
 
     def test_unknown_group_is_an_error(self):
         for group in ("typo", ""):
             with self.subTest(group=group):
-                error = StringIO()
-                with contextlib.redirect_stderr(error), self.assertRaises(SystemExit) as raised:
-                    main(["--list", group])
-                self.assertEqual(raised.exception.code, 2)
-                self.assertIn("unknown group", error.getvalue())
+                self.assert_usage_error(main, ["--list", group], "unknown group")
 
     def test_module_and_script_require_the_same_interpreter_settings(self):
-        with patch("sys.flags", optimize=1), contextlib.redirect_stderr(StringIO()) as error:
-            with self.assertRaises(SystemExit) as raised:
-                main(["--list"])
-        self.assertEqual(raised.exception.code, 2)
-        self.assertIn("without -O", error.getvalue())
+        with patch("sys.flags", optimize=1):
+            self.assert_usage_error(main, ["--list"], "without -O")
 
     def test_stripped_docstrings_cannot_produce_a_misleading_list(self):
         with patch("nominal_sets.properties.__main__.__doc__", None):
             for args in (["--list"], ["prop_chunkrefl"], ["--python-only"]):
-                error = StringIO()
-                with contextlib.redirect_stderr(error), self.assertRaises(SystemExit):
-                    main(args)
-                self.assertIn("without -OO", error.getvalue())
+                self.assert_usage_error(main, args, "without -OO")
 
     def test_reports_missing_extra(self):
         # Simulate the missing module even if it is already installed.
-        error = StringIO()
         missing = ModuleNotFoundError(name="hypothesis")
         with patch("nominal_sets.properties.import_module", side_effect=missing):
-            with contextlib.redirect_stderr(error), self.assertRaises(SystemExit) as raised:
-                main([])
-        self.assertEqual(raised.exception.code, 2)
-        self.assertIn("pip install", error.getvalue())
+            self.assert_usage_error(main, [], "pip install")
 
     def test_unrelated_import_errors_propagate(self):
         missing = ModuleNotFoundError(name="other")
         with patch("nominal_sets.properties.import_module", side_effect=missing):
-            with self.assertRaises(ModuleNotFoundError):
-                main([])
+            self.assertRaises(ModuleNotFoundError, main, [])
 
 
 if _HAS_EXTRA:
@@ -192,14 +149,13 @@ if _HAS_EXTRA:
     from nominal_sets.properties import eutxo as generators
     from nominal_sets.properties.strategies import witness
 
-    class PropertyInventory(unittest.TestCase):
-        guide = (Path(__file__).resolve().parents[1] / "docs/PROPERTIES.md").read_text(encoding="utf-8")
+    class PropertyInventory(CommandCase):
+        guide = (ROOT / "docs/PROPERTIES.md").read_text(encoding="utf-8")
 
         def listing(self, *args):
-            output = StringIO()
-            with contextlib.redirect_stdout(output):
-                self.assertEqual(main(["--list", *args]), 0)
-            return [row.split("\t") for row in output.getvalue().splitlines()]
+            status, text = capture(main, ["--list", *args])
+            self.assertEqual(status, 0)
+            return [row.split("\t") for row in text.splitlines()]
 
         def test_all_laws_have_exactly_the_documented_cases(self):
             table = re.findall(
@@ -240,8 +196,7 @@ if _HAS_EXTRA:
                 self.assertEqual(self.listing(row[2]), [row])
                 self.assertEqual(self.listing(".".join(row[2].split(".")[-3:])), [row])
             for args in (["--python-only", "names"], ["matching.Typo.test_missing"]):
-                with contextlib.redirect_stderr(StringIO()), self.assertRaises(SystemExit):
-                    main(args)
+                self.assert_usage_error(main, args)
 
         def test_class_selection_is_exact_and_combines_with_origin(self):
             short = "pi_fm.TransitionLaws"
@@ -251,25 +206,21 @@ if _HAS_EXTRA:
             self.assertEqual(len(expected), 4)
             self.assertEqual(self.listing(short), expected)
             self.assertEqual(self.listing(full, "--python-only"), expected)
-            with contextlib.redirect_stderr(StringIO()), self.assertRaises(SystemExit):
-                main(["--list", "pi_fm.Transition"])
+            self.assert_usage_error(main, ["--list", "pi_fm.Transition"])
 
         def test_selection_handles_primes_and_both_validators(self):
             self.assertEqual(len(self.listing("prop_chunkrefl")), 2)
             self.assertEqual(len(self.listing("scopes")), 24)
             self.assertEqual(len(self.listing("prop_sub_perm_typevar''")), 1)
-            with contextlib.redirect_stderr(StringIO()), self.assertRaises(SystemExit):
-                main(["prop_nonexistent"])
+            self.assert_usage_error(main, ["prop_nonexistent"])
 
         def test_negative_properties_cannot_pass_by_accident(self):
-            with self.assertRaises(NoSuchExample):
-                witness(st.booleans(), lambda _: False)
+            self.assertRaises(NoSuchExample, witness, st.booleans(), lambda _: False)
 
             def broken(_):
                 raise RuntimeError("broken")
 
-            with self.assertRaisesRegex(RuntimeError, "broken"):
-                witness(st.just(0), broken)
+            self.assertRaisesRegex(RuntimeError, "broken", witness, st.just(0), broken)
 
         def test_generator_configuration_is_checked_even_for_empty_draws(self):
             for strategy, error in (

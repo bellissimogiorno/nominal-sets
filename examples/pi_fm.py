@@ -55,26 +55,33 @@ def repeats_channel(sender: Process) -> bool:
 
 
 def main() -> dict[str, object]:
-    print("Two messages arrive. Did the sender give us the same address twice?")
-    print("The pi-calculus describes programs that exchange messages. Here each")
-    print("message is an address. A Name gives an address its own identity,")
-    print("even if another address has the same label.")
-    print("FM stands for Fraenkel–Mostowski. The idea we will use is to keep")
-    print("one name shared by a message and the plan that follows it.")
-    print("\n1. Plan two different ways to send addresses on a public channel.")
+    print(
+        "Two messages arrive. Did the sender give us the same address twice?",
+        "The pi-calculus describes programs that exchange messages. Here each",
+        "message is an address. A Name gives an address its own identity,",
+        "even if another address has the same label.",
+        "FM stands for Fraenkel–Mostowski. The idea we will use is to keep",
+        "one name shared by a message and the plan that follows it.",
+        "",
+        "1. Plan two different ways to send addresses on a public channel.",
+        sep="\n",
+    )
     a = Name("public")
     shared = new(lambda r: Send(a, r, Send(a, r)))
     separate = new(lambda r: Send(a, r, new(lambda s: Send(a, s))))
-    print("from nominal_sets import Name")
-    print("from nominal_sets.pi import Parallel, Send, Tau, new, receive, steps")
-    print("from nominal_sets.pi_fm import bisimilar, transitions")
-    print('a = Name("public")')
-    print("shared = new(lambda r: Send(a, r, Send(a, r)))")
-    print("separate = new(lambda r: Send(a, r, new(lambda s: Send(a, s))))")
-    print("Think of channel a as a public mailbox. Send(a, r, next_plan)")
-    print("offers r on a, then follows next_plan. With no next plan it stops.")
-    print("Each new gives its function a fresh private address. Sending it")
-    print("reveals it to the listener. Which program needs a second address?")
+    print(
+        "from nominal_sets import Name",
+        "from nominal_sets.pi import Parallel, Send, Tau, new, receive, steps",
+        "from nominal_sets.pi_fm import bisimilar, transitions",
+        'a = Name("public")',
+        "shared = new(lambda r: Send(a, r, Send(a, r)))",
+        "separate = new(lambda r: Send(a, r, new(lambda s: Send(a, s))))",
+        "Think of channel a as a public mailbox. Send(a, r, next_plan)",
+        "offers r on a, then follows next_plan. With no next plan it stops.",
+        "Each new gives its function a fresh private address. Sending it",
+        "reveals it to the listener. Which program needs a second address?",
+        sep="\n",
+    )
 
     print("\n2. Look at the first offer from shared.")
     print("steps lists the moves a program can make on its own.")
@@ -82,17 +89,23 @@ def main() -> dict[str, object]:
     print("transitions shows what an outside listener could accept.")
     first, = transitions(shared)
     r, (offer, after) = first.open()
-    print("first, = transitions(shared)")
-    print("r, (offer, after) = first.open()")
-    print("The comma unpacks one choice. first is an Abs, a template with one")
-    print("name shared by an Output describing the offer and the plan that follows.")
-    print("Open it once to get both parts with the same address r.")
+    print(
+        "first, = transitions(shared)",
+        "r, (offer, after) = first.open()",
+        "The comma unpacks one choice. first is an Abs, a template with one",
+        "name shared by an Output describing the offer and the plan that follows.",
+        "Open it once to get both parts with the same address r.",
+        sep="\n",
+    )
     print("offer.message == r gives", offer.message == r)
     print("after == Send(a, r) gives", after == Send(a, r))
 
-    print("\n3. Compare the two messages. Can the listener tell the plans apart?")
-    print("In both plans the mailbox (.channel) stays a. The helper")
-    print("repeats_channel checks the addresses inside the messages (.message).")
+    print(
+        "\n3. Compare the two messages. Can the listener tell the plans apart?",
+        "In both plans the mailbox (.channel) stays a. The helper",
+        "repeats_channel checks the addresses inside the messages (.message).",
+        sep="\n",
+    )
     for label, sender in (("shared", shared), ("separate", separate)):
         again = repeats_channel(sender)
         description = "send r, then send r again" if again else "send r, then send a new s"
@@ -101,16 +114,22 @@ def main() -> dict[str, object]:
     print("and keep matching afterwards. Only shared repeats an address.")
     print("Can a listener distinguish the two?", not bisimilar(shared, separate))
 
-    print("\n4. Does a private exchange count as a step?")
-    print("Parallel puts two plans together. receive waits on the private channel k")
-    print("and forwards the address it gets. Only the final report is public.")
+    print(
+        "\n4. Does a private exchange count as a step?",
+        "Parallel puts two plans together. receive waits on the private channel k",
+        "and forwards the address it gets. Only the final report is public.",
+        sep="\n",
+    )
     handshake = new(lambda k: Parallel(Send(k, a), receive(k, lambda x: Send(a, x))))
     report = Send(a, a)
-    print("handshake = new(lambda k: Parallel(\n"
-          "    Send(k, a), receive(k, lambda x: Send(a, x))))")
-    print("report = Send(a, a)")
-    print("The public address a is both the channel and the message sent on it.")
-    print("Tau(report) takes one silent step and then offers the report.")
+    print(
+        "handshake = new(lambda k: Parallel(",
+        "    Send(k, a), receive(k, lambda x: Send(a, x))))",
+        "report = Send(a, a)",
+        "The public address a is both the channel and the message sent on it.",
+        "Tau(report) takes one silent step and then offers the report.",
+        sep="\n",
+    )
     print("bisimilar(handshake, Tau(report)) gives", bisimilar(handshake, Tau(report)))
     print("Both plans take one internal step before offering the same report.")
 

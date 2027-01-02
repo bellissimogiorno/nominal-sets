@@ -11,13 +11,12 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/NO_LF.md
 """
 
 if __name__ == "__main__":
-    if __package__:
-        from .__main__ import run_file
-    else:
-        from pathlib import Path
-        from runpy import run_path
-        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
-    raise SystemExit(run_file(__file__, __doc__))
+    from pathlib import Path
+    from runpy import run_module, run_path
+
+    runner = (run_module(f"{__package__}.__main__") if __package__
+              else run_path(str(Path(__file__).resolve().with_name("__main__.py"))))
+    raise SystemExit(runner["run_file"](__file__, __doc__))
 
 from unittest import TestCase
 
@@ -35,6 +34,13 @@ _trip = st.integers(0, 1000)
 
 
 class KernelLaws(TestCase):
+    def assert_typing(self, term, goal, context, *, allowed):
+        """Match the kernel's decision to the independently computed permission."""
+        if allowed:
+            check(term, goal, context)
+        else:
+            self.assertRaises(TypingError, check, term, goal, context)
+
     @given(st.lists(_grade, max_size=12), _grade, st.booleans())
     def test_pi_binds_just_the_result(self, prefix, grade, shadow):
         """A domain reference stays outside its own binder even on token reuse."""
@@ -67,8 +73,7 @@ class KernelLaws(TestCase):
         for arg in args:
             solution = solution.instantiate(arg)
         self.assertEqual(solution, expected)
-        with self.assertRaises(CaptureError):
-            abstract_pattern(rhs, params)
+        self.assertRaises(CaptureError, abstract_pattern, rhs, params)
 
     @given(st.lists(st.booleans(), max_size=10), st.booleans(), _trip, _trip)
     @example([], True, 17, 17)
@@ -83,11 +88,7 @@ class KernelLaws(TestCase):
         for left in layers:
             wrap = (lambda a: With(a, _nat)) if left else (lambda a: arrow(_nat, a))
             actual, goal = wrap(actual), wrap(goal)
-        if supplied == expected:
-            check(x, goal, {x: (1, actual)})
-        else:
-            with self.assertRaises(TypingError):
-                check(x, goal, {x: (1, actual)})
+        self.assert_typing(x, goal, {x: (1, actual)}, allowed=supplied == expected)
 
     @given(st.lists(st.integers(0, 3), min_size=1, max_size=12), st.sampled_from([None, False, 0, Index(0)]))
     def test_ill_formed_declaration(self, path, bad):
@@ -95,8 +96,7 @@ class KernelLaws(TestCase):
         x = Name()
         for field in path:
             bad = (arrow(bad, _nat), arrow(_nat, bad), With(bad, _nat), With(_nat, bad))[field]
-        with self.assertRaises(TypingError):
-            check(x, bad, {x: (1, bad)})
+        self.assertRaises(TypingError, check, x, bad, {x: (1, bad)})
 
     @given(_trip, _trip)
     @example(17, 17)
@@ -107,11 +107,7 @@ class KernelLaws(TestCase):
         ticket = Const("ticket")
         ctx = {issue: (1, Pi(0, _nat, Abs(n, App(ticket, n))))}
         term, goal = App(issue, supplied), App(ticket, requested)
-        if supplied == requested:
-            check(term, goal, ctx)
-        else:
-            with self.assertRaises(TypingError):
-                check(term, goal, ctx)
+        self.assert_typing(term, goal, ctx, allowed=supplied == requested)
 
     @given(_grade, _grade, _grade)
     def test_argument_grades(self, variable, first, second):
@@ -125,11 +121,7 @@ class KernelLaws(TestCase):
         allowed = (variable == "many" or
                    variable == 0 and first == second == 0 or
                    variable == 1 and (first, second) in ((1, 0), (0, 1)))
-        if allowed:
-            check(term, _nat, ctx)
-        else:
-            with self.assertRaises(TypingError):
-                check(term, _nat, ctx)
+        self.assert_typing(term, _nat, ctx, allowed=allowed)
 
     @given(st.integers(0, 7), st.integers(0, 7), st.booleans())
     @example(3, 3, True)
@@ -151,11 +143,7 @@ class KernelLaws(TestCase):
         choice = Proj("fst" if take_left else "snd", pair)
         # The outer context spends exactly the complement of branch one.
         term = spend(7 ^ first, choice)
-        if first == second:
-            check(term, _nat, ctx)
-        else:
-            with self.assertRaises(TypingError):
-                check(term, _nat, ctx)
+        self.assert_typing(term, _nat, ctx, allowed=first == second)
         self.assertEqual(whnf(choice), spend(first if take_left else second, 0))
 
     @given(st.lists(st.booleans(), min_size=1, max_size=10), st.booleans())

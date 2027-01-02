@@ -26,10 +26,8 @@ class SystemFTests(unittest.TestCase):
         self.assertEqual(f.normalise(result, max_steps=0), result)
 
     def assert_ill_typed(self, term):
-        with self.assertRaises(f.TypingError):
-            f.type_of(term)
-        with self.assertRaises(f.TypingError):
-            f.normalise(term)
+        self.assertRaises(f.TypingError, f.type_of, term)
+        self.assertRaises(f.TypingError, f.normalise, term)
         self.assertIsNone(f.try_type_of(term))
         self.assertIsNone(f.nf(term))
         self.assertFalse(f.typeable(term))
@@ -71,8 +69,7 @@ class SystemFTests(unittest.TestCase):
                 numeral = f.church(i)
                 self.assertEqual(f.type_of(numeral), f.nat)
                 self.assertEqual(f.decode_church(numeral), i)
-        with self.assertRaises(ValueError):
-            f.church(-1)
+        self.assertRaises(ValueError, f.church, -1)
 
     def test_numeral_actually_iterates_its_function(self):
         a = f.tvar("A")
@@ -128,6 +125,5 @@ class SystemFTests(unittest.TestCase):
         # One type application followed by one ordinary application.
         term = f.App(f.TApp(id_trm, transform), id_trm)
         for budget in (0, 1):
-            with self.assertRaises(f.StepLimitExceeded):
-                f.normalise(term, max_steps=budget)
+            self.assertRaises(f.StepLimitExceeded, f.normalise, term, max_steps=budget)
         self.assertEqual(f.normalise(term, max_steps=2), id_trm)

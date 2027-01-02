@@ -10,16 +10,14 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROPERTIES.md
 Try matching terms in ../../../docs/CORE.md#equality-permutations-and-unification
 https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md#equality-permutations-and-unification
 """
-from __future__ import annotations
 
 if __name__ == "__main__":
-    if __package__:
-        from .__main__ import run_file
-    else:
-        from pathlib import Path
-        from runpy import run_path
-        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
-    raise SystemExit(run_file(__file__, __doc__))
+    from pathlib import Path
+    from runpy import run_module, run_path
+
+    runner = (run_module(f"{__package__}.__main__") if __package__
+              else run_path(str(Path(__file__).resolve().with_name("__main__.py"))))
+    raise SystemExit(runner["run_file"](__file__, __doc__))
 
 from itertools import islice, permutations, product
 from unittest import TestCase
@@ -158,26 +156,25 @@ class OrbitTableLaws(TestCase):
         """Overwriting or clearing a rule changes exactly the affected pairs."""
         actions = _actions(sort)
         table = OrbitMap(default=None, sort=sort)
-        explicit = {}
         latest = {}
         for key, index in updates:
-            value = None if index is None else key[index]
-            table[key] = value
+            table[key] = None if index is None else key[index]
             orbit = _images(key, actions)
             # A rule that returns one endpoint must return that same
             # endpoint of every concrete pair in the orbit.
             if index is None:
                 latest.pop(orbit, None)
-                for pair in orbit:
-                    explicit.pop(pair, None)
             else:
-                latest[orbit] = key, value
-                for pair in orbit:
-                    explicit[pair] = pair[index]
+                latest[orbit] = key, index
 
+        # Distinct orbits are disjoint, so expanding the surviving rules
+        # once gives every concrete lookup, including deletions.
+        explicit = {pair: pair[index]
+                    for orbit, (_, index) in latest.items() for pair in orbit}
+        rules = [(key, key[index]) for key, index in latest.values()]
         self.assertEqual(len(table), len(latest))
-        self.assertEqual(list(table.items()), list(latest.values()))
-        keys = [key for key, _ in latest.values()]
+        self.assertEqual(list(table.items()), rules)
+        keys = [key for key, _ in rules]
         self.assertEqual(list(islice(table, len(keys) + 1)), keys)
         self.assertEqual(list(islice(reversed(table), len(keys) + 1)), keys[::-1])
         for pair in product(_pool, repeat=2):
@@ -215,8 +212,7 @@ class OrbitTableLaws(TestCase):
         result = Nom(hidden, values)
         moving = {x for x in values if x not in hidden and sort in (None, x.sort)}
         if moving:
-            with self.assertRaises(ValueError):
-                OrbitMap(default=result, sort=sort)
+            self.assertRaises(ValueError, OrbitMap, default=result, sort=sort)
         else:
             self.assertEqual(OrbitMap(default=result, sort=sort)[key], result)
         partial = OrbitMap(sort=sort)

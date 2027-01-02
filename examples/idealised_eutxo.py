@@ -101,25 +101,31 @@ def increment(datum: object, context: e.Context) -> bool:
 
 
 def main() -> dict[str, object]:
-    print("A counter reads 7. Someone claims the next value is 9. Who checks?")
-    print("Each transaction records a change. It can create a record called an")
-    print("output. A later transaction can spend that record once, using an input.")
-    print("EUTxO means extended unspent transaction output. Here the extra features")
-    print("are stored data and a rule for spending. This is a teaching model.")
+    print(
+        "A counter reads 7. Someone claims the next value is 9. Who checks?",
+        "Each transaction records a change. It can create a record called an",
+        "output. A later transaction can spend that record once, using an input.",
+        "EUTxO means extended unspent transaction output. Here the extra features",
+        "are stored data and a rule for spending. This is a teaching model.",
+        sep="\n",
+    )
 
     print("\n1. Store 7 and its spending rule together.")
     old, new = e.position("old"), e.position("new")
     rule = e.Val(increment)
     entry = e.Output(old, 7, rule)
     start = e.Chunk.singleton(e.Transaction(outputs=(entry,)))
-    print("The function increment in this file checks a proposed change. This")
-    print("kind of function is a validator. Val wraps it for use on an output.")
-    print("from nominal_sets import eutxo as e, support")
-    print('old, new = e.position("old"), e.position("new")')
-    print("rule = e.Val(increment)")
-    print("entry = e.Output(old, 7, rule)")
-    print("start = e.Chunk.singleton(e.Transaction(outputs=(entry,)))")
-    print("A position is a Name that identifies an output. Reusing its label")
+    print(
+        "The function increment in this file checks a proposed change. This",
+        "kind of function is a validator. Val wraps it for use on an output.",
+        "from nominal_sets import eutxo as e, support",
+        'old, new = e.position("old"), e.position("new")',
+        "rule = e.Val(increment)",
+        "entry = e.Output(old, 7, rule)",
+        "start = e.Chunk.singleton(e.Transaction(outputs=(entry,)))",
+        "A position is a Name that identifies an output. Reusing its label",
+        sep="\n",
+    )
     print('creates a different name. old == e.position("old") gives', old == e.position("old"))
     print("A Chunk holds a piece of history. singleton puts one transaction in it.")
 
@@ -141,10 +147,13 @@ def main() -> dict[str, object]:
     print("Before funding, the spend has", len(later.utxis), "pending input.")
     print("Where is the rule? On the earlier output, so we need to join the pieces.")
 
-    print("\n3. Try the join. Which changes will increment allow?")
-    print("start.then(...) links matching positions and calls the validator.")
-    print("It requires one input asking to increment, and one output with the")
-    print("next integer and the same rule. A failed check raises ValidationError.")
+    print(
+        "\n3. Try the join. Which changes will increment allow?",
+        "start.then(...) links matching positions and calls the validator.",
+        "It requires one input asking to increment, and one output with the",
+        "next integer and the same rule. A failed check raises ValidationError.",
+        sep="\n",
+    )
     # These proposals make sense as separate fragments. As soon as the old
     # position matches, a failed check raises ValidationError.
     for label, fragment in (
@@ -160,9 +169,12 @@ def main() -> dict[str, object]:
         else:
             raise AssertionError("invalid transition accepted")
 
-    print('To see the error in Python, try start.then(update("increment", 9)).')
-    print("What about the step to 8?")
-    print("history = start.then(later)")
+    print(
+        'To see the error in Python, try start.then(update("increment", 9)).',
+        "What about the step to 8?",
+        "history = start.then(later)",
+        sep="\n",
+    )
     history = start.then(later)
     print("history.utxos lists unspent outputs. The datum is the stored value.")
     print("Accepted increment from 7 to", history.utxos[0].datum)
@@ -181,10 +193,13 @@ def main() -> dict[str, object]:
     print("issue.then(spend) == history gives", issue.then(spend) == history)
     print("The private name can change as long as both ends change together.")
 
-    print("\n5. Check the linking rules with the example_ch functions.")
-    print("Here a blockchain is a valid history with no pending inputs.")
-    print("The Haskell example allows a transaction with no inputs or outputs.")
-    print("The paper excludes this case. Here we follow the Haskell program.")
+    print(
+        "\n5. Check the linking rules with the example_ch functions.",
+        "Here a blockchain is a valid history with no pending inputs.",
+        "The Haskell example allows a transaction with no inputs or outputs.",
+        "The paper excludes this case. Here we follow the Haskell program.",
+        sep="\n",
+    )
     print("e.is_blockchain(example_ch0()) gives", e.is_blockchain(example_ch0()))
     print("Can we hide two unrelated positions to make a pending input disappear?")
     print("e.is_chunk(example_ch12()) gives", e.is_chunk(example_ch12()))

@@ -79,7 +79,9 @@ The register still holds `x`. In the third row `y` stands for **any** letter dis
 
 **Would keeping only the second ID fix it?** Try `[x, y, x]`. Keeping only `y` now loses a match. The full checker needs to handle both ways to repeat an ID.
 
-The transition table uses [`OrbitMap`](../src/nominal_sets/_orbit.py) to transport the result to the actual input names. A transition can only store letters it reads or already remembers. The constructor rejects duplicate patterns, even if the placeholders have different names. A missing transition enters a permanent rejecting state, shown by `run` as `None`. The initial state must have no registers. Each accepting state stands for its entire orbit.
+The transition table specialises the idea behind [`OrbitMap`](../src/nominal_sets/_orbit.py). Number the distinct IDs in the registers and the new input in order of first use. For example, registers `(x, x)` and input `y` give the pattern `(0, 0, 1)`. To store `(y, x)`, copy slots `(1, 0)`. The same rule on `(a, a)` and `b` stores `(b, a)` whenever `a != b`.
+
+A transition can only store letters it reads or already remembers. The constructor rejects duplicate patterns, even if the placeholders have different names. A missing transition enters a permanent rejecting state, shown by `run` as `None`. The initial state must have no registers. Each accepting state stands for its entire orbit.
 
 To give IDs their own category, called a **sort**, pass `sort="session"` to `Automaton` or `build_checker` and create every letter with `Name(sort="session")`. Both machines in a comparison must use the same sort.
 

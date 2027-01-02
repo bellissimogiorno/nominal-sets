@@ -61,18 +61,15 @@ class RotationTests(unittest.TestCase):
 
     def test_requires_two_complete_recordings_of_names(self):
         a = Name()
-        with self.assertRaisesRegex(TypeError, "distinct"):
-            accepts((a,) * 6, distinct=1)
+        self.assertRaisesRegex(TypeError, "distinct", accepts, (a,) * 6, distinct=1)
         for size in (0, 1, 2, 3, 4, 5, 7, 9):
             self.assertFalse(accepts([a] * size))
         for size in (0, 2, 4):
-            with self.assertRaisesRegex(ValueError, "three names"):
-                cycle([a] * size)
+            self.assertRaisesRegex(ValueError, "three names", cycle, [a] * size)
         for index in range(6):
             word = [a] * 6
             word[index] = "red"
-            with self.assertRaisesRegex(TypeError, f"index {index}.*Name"):
-                accepts(word)
+            self.assertRaisesRegex(TypeError, f"index {index}.*Name", accepts, word)
 
     def test_both_entry_points_reject_unordered_or_text_recordings(self):
         for check, size in ((cycle, 3), (accepts, 6)):
@@ -80,9 +77,7 @@ class RotationTests(unittest.TestCase):
             for bad in (set(names), frozenset(names), dict.fromkeys(names), iter(names),
                         "a" * size, b"a" * size, bytearray(size), "", set()):
                 with self.subTest(check=check.__name__, value=bad):
-                    with self.assertRaisesRegex(TypeError, "in order"):
-                        check(bad)
-            with self.assertRaisesRegex(TypeError, "Name"):
-                check(["red"] * size)
+                    self.assertRaisesRegex(TypeError, "in order", check, bad)
+            self.assertRaisesRegex(TypeError, "Name", check, ["red"] * size)
             with self.assertRaisesRegex(ValueError, f"one sort.*'default'.*index {size-1}.*'number'"):
                 check((*names[:-1], Name(sort="number")))

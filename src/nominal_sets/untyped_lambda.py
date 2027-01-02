@@ -27,12 +27,11 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROGRAMS.md#unty
 from __future__ import annotations
 
 from dataclasses import dataclass
-from itertools import count
 from typing import TypeAlias
 
 from nominal_sets import Abs, Name
 from nominal_sets._core import _natural, _syntax
-from nominal_sets._tree import _outer_frames
+from nominal_sets._tree import _head
 
 __all__ = ["Term", "Var", "App", "Lam", "lam", "variable", "whnf"]
 
@@ -101,30 +100,13 @@ def whnf(term: Term, *, max_steps: int = 100) -> Term:
             raise TypeError("whnf requires an untyped lambda term")
         return term
 
-    pending: list[App] = []
-    # With no steps left, still check whether we have reached a normal head.
-    for used in count():
-        # For (f u) v, save the outer call and then the inner one.
-        # A lambda consumes the innermost pending call first.
-        head = term
-        while isinstance(head, App):
-            pending.append(head)
-            head = head.function
-        if not pending:
-            return term
-        if not isinstance(head, Lam):
-            # The calls just inspected are already part of term.
-            # Reapply only arguments left over from earlier reductions.
-            if pending[0] is not term:
-                for call in _outer_frames(pending, term, App):
-                    term = App(term, call.argument)
-            return term
-        if used == max_steps:
-            raise RuntimeError("beta reduction step limit reached")
-        binding, argument = head.binding, pending.pop().argument
-        if isinstance(body := binding._body, Var):
-            # No intervening binder can capture anything. In particular,
-            # a chain of identities need never scan its remaining argument.
-            term = argument if body.name is binding._name else body
-        else:
-            term = binding.instantiate(argument, variable=variable)
+    return _head(term, max_steps, App, Lam, _beta, limit="beta reduction step limit reached")
+
+
+def _beta(function: Lam, call: App) -> Term:
+    binding, argument = function.binding, call.argument
+    if isinstance(body := binding._body, Var):
+        # No intervening binder can capture anything. A chain of
+        # identities need never scan its remaining argument.
+        return argument if body.name is binding._name else body
+    return binding.instantiate(argument, variable=variable)

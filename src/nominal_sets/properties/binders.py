@@ -19,13 +19,12 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md
 from __future__ import annotations
 
 if __name__ == "__main__":
-    if __package__:
-        from .__main__ import run_file
-    else:
-        from pathlib import Path
-        from runpy import run_path
-        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
-    raise SystemExit(run_file(__file__, __doc__))
+    from pathlib import Path
+    from runpy import run_module, run_path
+
+    runner = (run_module(f"{__package__}.__main__") if __package__
+              else run_path(str(Path(__file__).resolve().with_name("__main__.py"))))
+    raise SystemExit(runner["run_file"](__file__, __doc__))
 
 from dataclasses import dataclass
 from unittest import TestCase
@@ -37,16 +36,10 @@ from nominal_sets import (
     substitute_many, support, swap, unfuse, unify,
 )
 
-from .strategies import atom_pool, witness
+from .strategies import _binder_inputs, atom_pool, witness
 
-
-# Reusing the same pool for declarations and occurrences generates unused
-# parameters, repeated occurrences and names free in only one of two bodies.
 _pool = atom_pool(5)
-_atom = st.sampled_from(_pool)
-_atoms = st.lists(_atom, max_size=8)
-_locals = st.lists(_atom, unique=True)
-_labelled = st.lists(st.builds(Labelled, _atom, st.integers()), max_size=8)
+_atom, _atoms, _locals, _labelled = _binder_inputs(_pool)
 _label_and_body = st.tuples(st.integers(), _labelled)
 _labelled_abs = st.builds(Abs, _atom, _label_and_body)
 
@@ -68,8 +61,7 @@ class BinderRecords(TestCase):
             self.assertEqual(support(outside), (set(body) - {x}) | set(note))
             self.assertEqual(support(inside), (set(body) | set(note)) - {x})
             if x in note:
-                with self.assertRaises(CaptureError):
-                    Nom([x], outside).release()
+                self.assertRaises(CaptureError, Nom([x], outside).release)
             fresh = x.fresh()
             moved = [fresh if n is x else n for n in note]
             self.assertEqual(swap(outside, x, fresh), _Annotated(outside.term, moved))
@@ -184,8 +176,7 @@ class AbstractionLaws(TestCase):
         # Python's public conversion must also preserve the *closed* scope.
         # Capturing a public parameter or leaking another local is an error.
         if name not in locals_ or (support(body) & set(locals_)) - {name}:
-            with self.assertRaises(CaptureError):
-                nom_to_abs(private)
+            self.assertRaises(CaptureError, nom_to_abs, private)
         else:
             scope = nom_to_abs(private)
             self.assertEqual(scope, Abs(name, body))

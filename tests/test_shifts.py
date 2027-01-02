@@ -84,17 +84,23 @@ class ShiftTests(unittest.TestCase):
         for length in range(5):
             for shifts in product(staff, repeat=length):
                 self.assertEqual(checker.accepts(iter(shifts)), valid_rota(shifts))
-        with self.assertRaisesRegex(ValueError, "sort"):
-            checker.accepts([Name()])
+        self.assertRaisesRegex(ValueError, "sort", checker.accepts, [Name()])
+
+    def test_rejected_log_does_not_affect_a_later_run(self):
+        staff = [Name("id") for _ in range(6)]
+        reported = [staff[i] for i in (0, 3, 5, 5, 1, 4, 3, 1, 1, 1)]
+        long_word = (staff * 17)[:100]
+        triples, adjacent = rota_checker(), adjacent_checker()
+        for word, expected in ((reported, False), (long_word, True),
+                               (long_word[:-1] + [long_word[-2]], False), ([], True)):
+            self.assertEqual(valid_rota(word), expected)
+            self.assertEqual(triples.accepts(iter(word)), expected)
+            self.assertEqual(adjacent.accepts(iter(word)), expected)
 
     def test_input_errors_identify_the_problem(self):
         a, b = Name(), Name(sort="other")
         for bad in (None, "aa", {a}, (a, 0), (a, "a")):
-            with self.assertRaisesRegex(TypeError, "Name"):
-                shortest_rota((a, a), bad)
-        with self.assertRaisesRegex(ValueError, "two"):
-            shortest_rota([], (a, a))
-        with self.assertRaisesRegex(ValueError, "sort"):
-            shortest_rota((a, a), (b, b))
-        with self.assertRaisesRegex(ValueError, "sort"):
-            valid_rota([a, b])
+            self.assertRaisesRegex(TypeError, "Name", shortest_rota, (a, a), bad)
+        self.assertRaisesRegex(ValueError, "two", shortest_rota, [], (a, a))
+        self.assertRaisesRegex(ValueError, "sort", shortest_rota, (a, a), (b, b))
+        self.assertRaisesRegex(ValueError, "sort", valid_rota, [a, b])

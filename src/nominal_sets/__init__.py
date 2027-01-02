@@ -36,7 +36,7 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md
 """
 
 from ._core import (
-    Abs, CaptureError, Labelled, Name, Nom, Permutation, abs_to_nom, fuse, nom_to_abs,
+    Abs, CaptureError, Labelled, Name, Nom, Permutation, abs_to_nom, fuse, nom_to_abs, open_prefix,
     swap, unfuse,
 )
 from .functions import abs_func_out, closure, equivariant, supported
@@ -49,7 +49,7 @@ from ._tree import (
 __all__ = [
     "Abs", "CaptureError", "Labelled", "Name", "Nom", "OrbitMap", "Permutation",
     "abs_func_out", "abs_to_nom", "alpha_eq", "alpha_key", "apart", "closure", "equivariant",
-    "filter_apart", "fixed_point", "free_counts", "fresh_for", "freshen", "fuse", "nom_to_abs", "orbit_key",
-    "orbit_representatives", "point_at", "rewrite", "substitute", "substitute_many", "support",
-    "supported", "swap", "unfuse", "unify", "unify_prefix",
+    "filter_apart", "fixed_point", "free_counts", "fresh_for", "freshen", "fuse", "nom_to_abs",
+    "open_prefix", "orbit_key", "orbit_representatives", "point_at", "rewrite", "substitute",
+    "substitute_many", "support", "supported", "swap", "unfuse", "unify", "unify_prefix",
 ]

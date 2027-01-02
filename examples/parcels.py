@@ -109,22 +109,28 @@ def main() -> dict[str, object]:
     print("A van loads three parcels. Can you point to two that came out")
     print("in the opposite order, even if we replace their tracking IDs?")
 
-    print("\n1. Write down the scans in order.")
-    print("from nominal_sets import Name")
-    print('a, b, c = Name("a"), Name("b"), Name("c")')
-    print("loaded = [a, b, c]")
-    print("unloaded = [b, a, c]")
+    print(
+        "\n1. Write down the scans in order.",
+        "from nominal_sets import Name",
+        'a, b, c = Name("a"), Name("b"), Name("c")',
+        "loaded = [a, b, c]",
+        "unloaded = [b, a, c]",
+        sep="\n",
+    )
     a, b, c = Name("a"), Name("b"), Name("c")
     loaded = [a, b, c]
     unloaded = [b, a, c]
     print('Each Name is a unique ID. Reuse a for the same parcel.')
     print('Calling Name("a") again would give a different ID.')
 
-    print("\n2. Which pair changed order?")
-    print("This file's reversed_pair checks that each ID appears once per scan.")
-    print("A duplicate or missing ID raises ValueError. Fix the scans first.")
-    print("It looks up where each parcel came out, counting from zero.")
-    print("positions = {p: i for i, p in enumerate(unloaded)}")
+    print(
+        "\n2. Which pair changed order?",
+        "This file's reversed_pair checks that each ID appears once per scan.",
+        "A duplicate or missing ID raises ValueError. Fix the scans first.",
+        "It looks up where each parcel came out, counting from zero.",
+        "positions = {p: i for i, p in enumerate(unloaded)}",
+        sep="\n",
+    )
     positions = {p: i for i, p in enumerate(unloaded)}
     print("[positions[p] for p in loaded] gives", [positions[p] for p in loaded])
     print("The drop from 1 to 0 means that a went in before b but came out later.")
@@ -135,24 +141,33 @@ def main() -> dict[str, object]:
     print("If the order stays the same, there is no pair to return.")
     print("reversed_pair(loaded, loaded) is None gives", reversed_pair(loaded, loaded) is None)
 
-    print("\n3. What goes wrong if we ignore IDs separately in each list?")
-    print("from nominal_sets import orbit_key")
-    print("orbit_key records a pattern of first appearances and repeats.")
+    print(
+        "\n3. What goes wrong if we ignore IDs separately in each list?",
+        "from nominal_sets import orbit_key",
+        "orbit_key records a pattern of first appearances and repeats.",
+        sep="\n",
+    )
     print("orbit_key(loaded) == orbit_key(unloaded) gives",
           orbit_key(loaded) == orbit_key(unloaded))
-    print("Each scan on its own shows three distinct IDs. Put them together")
-    print("and the pattern remembers which parcel turned up where.")
-    print("scans = (loaded, unloaded)")
-    print("The first ID to come out matches the second ID that went in.")
-    print("Would the pattern match if we replayed the loading list instead?")
+    print(
+        "Each scan on its own shows three distinct IDs. Put them together",
+        "and the pattern remembers which parcel turned up where.",
+        "scans = (loaded, unloaded)",
+        "The first ID to come out matches the second ID that went in.",
+        "Would the pattern match if we replayed the loading list instead?",
+        sep="\n",
+    )
     scans = (loaded, unloaded)
     print("orbit_key(scans) == orbit_key((loaded, loaded)) gives",
           orbit_key(scans) == orbit_key((loaded, loaded)))
 
-    print("\n4. Replace a with x in both lists. Which pair comes back?")
-    print("from nominal_sets import swap")
-    print('x = Name("x")')
-    print("renamed = swap(scans, a, x)")
+    print(
+        "\n4. Replace a with x in both lists. Which pair comes back?",
+        "from nominal_sets import swap",
+        'x = Name("x")',
+        "renamed = swap(scans, a, x)",
+        sep="\n",
+    )
     x = Name("x")
     renamed = swap(scans, a, x)
     print("swap exchanges a and x everywhere. The lists keep their shared IDs.")
@@ -160,15 +175,22 @@ def main() -> dict[str, object]:
           orbit_key(renamed) == orbit_key(scans))
     print("The star passes the two lists as separate arguments.")
     print("reversed_pair(*renamed) == (x, b) gives", reversed_pair(*renamed) == (x, b))
-    print("The same parcels changed order. The answer follows the new ID.")
-    print("\n5. What if only some of the parcels match?")
-    print("Example 11 in the July book allows two lists with partial overlap.")
-    print("partial = [c, a, x]")
+    print(
+        "The same parcels changed order. The answer follows the new ID.",
+        "",
+        "5. What if only some of the parcels match?",
+        "Example 11 in the July book allows two lists with partial overlap.",
+        "partial = [c, a, x]",
+        sep="\n",
+    )
     partial = [c, a, x]
     print("scan_pattern(loaded, partial) gives", scan_pattern(loaded, partial))
-    print("Read across the second list. The first scan saw c at 2 and a at 0.")
-    print("None marks a new parcel. Each list must use each of its IDs only once.")
-    print("This describes the overlap. The stricter reversed_pair would raise")
-    print("ValueError because b is missing and x has appeared in its place.")
+    print(
+        "Read across the second list. The first scan saw c at 2 and a at 0.",
+        "None marks a new parcel. Each list must use each of its IDs only once.",
+        "This describes the overlap. The stricter reversed_pair would raise",
+        "ValueError because b is missing and x has appeared in its place.",
+        sep="\n",
+    )
     return {"a": a, "b": b, "c": c, "loaded": loaded, "unloaded": unloaded, "partial": partial,
             "positions": positions, "pair": pair, "scans": scans, "x": x, "renamed": renamed}

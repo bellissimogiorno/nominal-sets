@@ -21,6 +21,26 @@ class LambdaTests(unittest.TestCase):
         self.x, self.y, self.z = x, y, z
         self.ix, self.iy = lam(x, Var(x)), lam(y, Var(y))
 
+    def test_head_reads_binding_before_argument(self):
+        observed = []
+
+        class Function(Lam):
+            def __getattribute__(self, field):
+                if field == "binding":
+                    observed.append(field)
+                return super().__getattribute__(field)
+
+        class Call(App):
+            def __getattribute__(self, field):
+                if field == "argument":
+                    observed.append(field)
+                return super().__getattribute__(field)
+
+        term = Call(Function(self.ix.binding), self.iy)
+        observed.clear()  # Ignore reads made by constructor validation.
+        self.assertIs(whnf(term), self.iy)
+        self.assertEqual(observed, ["binding", "argument"])
+
     def test_identity_ignores_bound_spelling(self):
         self.assertEqual(self.ix, self.iy)
         self.assertFalse(alpha_eq(self.ix, lam(self.x, Var(self.y))))
@@ -34,8 +54,7 @@ class LambdaTests(unittest.TestCase):
     def test_nested_function_position(self):
         term = App(App(self.ix, self.iy), Var(self.z))
         self.assertEqual(whnf(term, max_steps=2), Var(self.z))
-        with self.assertRaises(RuntimeError):
-            whnf(term, max_steps=1)
+        self.assertRaises(RuntimeError, whnf, term, max_steps=1)
 
     def test_neutral_head_preserves_argument_order_and_redexes(self):
         term = App(App(Var(self.z), App(self.ix, Var(self.y))), Var(self.x))
@@ -56,8 +75,7 @@ class LambdaTests(unittest.TestCase):
         term = value
         for _ in range(1200):
             term = App(self.ix, term)
-        with self.assertRaises(RuntimeError):
-            whnf(term, max_steps=1199)
+        self.assertRaises(RuntimeError, whnf, term, max_steps=1199)
         self.assertIs(whnf(term, max_steps=1200), value)
 
     def test_a_neutral_result_keeps_all_surrounding_arguments_in_order(self):
@@ -91,26 +109,19 @@ class LambdaTests(unittest.TestCase):
     def test_divergence_and_unused_argument(self):
         duplicate = lam(self.x, App(Var(self.x), Var(self.x)))
         omega = App(duplicate, duplicate)
-        with self.assertRaises(RuntimeError):
-            whnf(omega, max_steps=5)
+        self.assertRaises(RuntimeError, whnf, omega, max_steps=5)
         constant = lam(self.x, Var(self.z))
         self.assertEqual(whnf(App(constant, omega), max_steps=1), Var(self.z))
 
     def test_malformed_terms_have_syntax_diagnostics(self):
-        with self.assertRaisesRegex(TypeError, "Name"):
-            Var("x")
-        with self.assertRaisesRegex(TypeError, "abstraction"):
-            Lam(None)
-        with self.assertRaisesRegex(TypeError, "abstraction"):
-            lam(self.x, self.x)
-        with self.assertRaisesRegex(TypeError, "two terms"):
-            App(self.ix, self.x)
-        with self.assertRaisesRegex(TypeError, "term"):
-            whnf(None)
+        self.assertRaisesRegex(TypeError, "Name", Var, "x")
+        self.assertRaisesRegex(TypeError, "abstraction", Lam, None)
+        self.assertRaisesRegex(TypeError, "abstraction", lam, self.x, self.x)
+        self.assertRaisesRegex(TypeError, "two terms", App, self.ix, self.x)
+        self.assertRaisesRegex(TypeError, "term", whnf, None)
 
     def test_invalid_budget(self):
-        with self.assertRaises(ValueError):
-            whnf(self.ix, max_steps=-1)
+        self.assertRaises(ValueError, whnf, self.ix, max_steps=-1)
         for budget in (True, False, 1.5):
             with self.subTest(budget=budget), self.assertRaises(TypeError):
                 whnf(self.ix, max_steps=budget)

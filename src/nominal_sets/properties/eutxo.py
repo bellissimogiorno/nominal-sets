@@ -22,16 +22,14 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROPERTIES.md
 Check a spend in ../../../docs/EUTXO.md
 https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/EUTXO.md
 """
-from __future__ import annotations
 
 if __name__ == "__main__":
-    if __package__:
-        from .__main__ import run_file
-    else:
-        from pathlib import Path
-        from runpy import run_path
-        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
-    raise SystemExit(run_file(__file__, __doc__))
+    from pathlib import Path
+    from runpy import run_module, run_path
+
+    runner = (run_module(f"{__package__}.__main__") if __package__
+              else run_path(str(Path(__file__).resolve().with_name("__main__.py"))))
+    raise SystemExit(runner["run_file"](__file__, __doc__))
 
 import unittest
 
@@ -141,6 +139,14 @@ def blockchains(draw, *, min_size=0):
     return e.Blockchain(_history(draw, min_size, 15, e.ValFin, fund_pending=True))
 
 
+def _add_payload(inputs, outputs, row, payload, *, redeemer):
+    """Attach a reference to a fresh endpoint without adding a link."""
+    if redeemer:
+        inputs[row].append(e.Input(e.position(), payload))
+    else:
+        outputs[row].append(e.Output(e.position(), payload))
+
+
 @st.composite
 def payload_histories(draw, *, outside=None):
     """Draw three to six raw transactions in chronological order.
@@ -180,10 +186,7 @@ def payload_histories(draw, *, outside=None):
 
     for i, refs in enumerate(references):
         payload = (tag, tuple(refs))
-        if draw(st.booleans()):
-            inputs[i].append(e.Input(e.position(), payload))
-        else:
-            outputs[i].append(e.Output(e.position(), payload))
+        _add_payload(inputs, outputs, i, payload, redeemer=draw(st.booleans()))
     return tuple(e.Transaction(tuple(ins), tuple(outs)) for ins, outs in zip(inputs, outputs))
 
 
@@ -199,12 +202,15 @@ def _observe(chunk, observer):
             e.concat_chunk(chunk, observer) is not None)
 
 
+def _payment(output, spend):
+    """Two successive rows, keeping the supplied endpoint objects shared."""
+    return e.Transaction(outputs=(output,)), e.Transaction(inputs=(spend,))
+
+
 def _issue_and_spend():
     """A closed history where removing the producer leaves an unfunded input."""
     p = e.position()
-    issue = e.Transaction(outputs=(e.Output(p, 0),))
-    spend = e.Transaction(inputs=(e.Input(p, 0),))
-    return e.Chunk.from_transactions((issue, spend))
+    return e.Chunk.from_transactions(_payment(e.Output(p, 0), e.Input(p, 0)))
 
 
 def _two_issuances():
@@ -245,17 +251,19 @@ class GeneratedValues(unittest.TestCase):
         self.assertEqual(chunk, chunk)
         self.assertEqual(chunk, e.Chunk(Nom(*chunk.transactions.open())))
 
+    def assert_reflexive(self, chunk):
+        self.assertTrue(chunk == chunk)
+        self.assertEqual(chunk, e.Chunk(chunk.transactions.map(tuple)))
+
     @given(chunks(validator=e.ValFin))
     def test_reflexivity_finite(self, chunk):
         """prop_chunkrefl atValFin"""
-        self.assertTrue(chunk == chunk)
-        self.assertEqual(chunk, e.Chunk(chunk.transactions.map(tuple)))
+        self.assert_reflexive(chunk)
 
     @given(chunks(validator=e.ValTriv))
     def test_reflexivity_trivial(self, chunk):
         """prop_chunkrefl atValTriv"""
-        self.assertTrue(chunk == chunk)
-        self.assertEqual(chunk, e.Chunk(chunk.transactions.map(tuple)))
+        self.assert_reflexive(chunk)
 
     @_chain_settings
     @given(blockchains())
@@ -431,8 +439,7 @@ class PayloadScopes(unittest.TestCase):
     def test_outside_references_prevent_lossless_cuts(self, before, after):
         """Both raw batches and joins reject a reference that a cut would lose."""
         for rows, outside in ((before, before[0]), (after, after[-1])):
-            with self.assertRaisesRegex(e.ValidationError, "lifetime"):
-                e.Chunk.from_transactions(rows)
+            self.assertRaisesRegex(e.ValidationError, "lifetime", e.Chunk.from_transactions, rows)
 
             # Split immediately after the offending link's issue. Its
             # endpoints stay public in both fragments until we join them.
@@ -441,8 +448,7 @@ class PayloadScopes(unittest.TestCase):
             cut = next(i for i, tx in enumerate(rows, 1) if p in e.output_positions(tx))
             older = e.Chunk.from_transactions(rows[:cut])
             newer = e.Chunk.from_transactions(rows[cut:])
-            with self.assertRaisesRegex(e.ValidationError, "lifetime"):
-                older.then(newer)
+            self.assertRaisesRegex(e.ValidationError, "lifetime", older.then, newer)
             self.assertFalse(e.is_chunk(e.Chunk(Nom(links, rows[::-1]))))
 
 
@@ -606,8 +612,8 @@ class VisiblePositions(unittest.TestCase):
         # A single wrong datum on the last output must defeat the whole join.
         last = funding[-1]
         funding[-1] = e.Output(last.position, None, last.validator)
-        with self.assertRaisesRegex(e.ValidationError, f"input {count} rejected"):
-            e.Chunk.singleton(e.Transaction(outputs=funding)).append(spend)
+        wrong = e.Chunk.singleton(e.Transaction(outputs=funding))
+        self.assertRaisesRegex(e.ValidationError, f"input {count} rejected", wrong.append, spend)
 
 
 def _spending_case(rule, datum, before, index):
@@ -633,12 +639,10 @@ class ValidatorDecisions(unittest.TestCase):
         predicate = closure(lambda keys, d, ctx: all(k == ctx.position for k in keys.instantiate(d)),
                             captured)
         if any(slots):
-            with self.assertRaises(ValueError):
-                e.Val(predicate)
+            self.assertRaises(ValueError, e.Val, predicate)
         else:
-            produce = e.Transaction(outputs=(e.Output(p, p, e.Val(predicate)),))
-            spend = e.Transaction(inputs=(e.Input(p),))
-            chunk = e.Chunk.from_transactions([produce, spend])
+            rows = _payment(e.Output(p, p, e.Val(predicate)), e.Input(p))
+            chunk = e.Chunk.from_transactions(list(rows))
             self.assertTrue(e.is_blockchain(chunk))
             self.assertTrue(e.is_blockchain(swap(chunk, p, other)))
 
@@ -660,8 +664,7 @@ class ValidatorDecisions(unittest.TestCase):
                 continue
             reason = "rejected" if result is False else "validator must return a bool"
             where = f"transaction {before + 2}, input {index + 1}"
-            with self.assertRaisesRegex(e.ValidationError, f"{where} {reason}"):
-                prefix.append(spend)
+            self.assertRaisesRegex(e.ValidationError, f"{where} {reason}", prefix.append, spend)
             self.assertIsNone(e.append_tx_chunk(spend, prefix))
 
     @given(st.integers(0, 3), st.integers(0, 4), st.sampled_from([LookupError, ValueError]))
@@ -691,9 +694,8 @@ class ValidatorDecisions(unittest.TestCase):
         datum, redeemer = values.copy(), values.copy()
         p = e.position()
         rule = e.Val(lambda d, ctx: d == ctx.focus.redeemer)
-        issue = e.Transaction(outputs=(e.Output(p, datum, rule),))
-        spend = e.Transaction(inputs=(e.Input(p, redeemer),))
-        chain = e.Blockchain(e.Chunk.from_transactions((issue, spend)))
+        rows = _payment(e.Output(p, datum, rule), e.Input(p, redeemer))
+        chain = e.Blockchain(e.Chunk.from_transactions(rows))
 
         # Frozen records can still share a mutable list with the caller.
         payload = datum if change_datum else redeemer
@@ -751,10 +753,7 @@ class IncrementalHistories(unittest.TestCase):
         inputs, outputs = [[] for _ in range(5)], [[] for _ in range(5)]
         outputs[issue].append(e.Output(p))
         inputs[spend].append(e.Input(p))
-        if redeemer:
-            inputs[reference].append(e.Input(e.position(), payload))
-        else:
-            outputs[reference].append(e.Output(e.position(), payload))
+        _add_payload(inputs, outputs, reference, payload, redeemer=redeemer)
 
         rows = tuple(e.Transaction(ins, outs) for ins, outs in zip(inputs, outputs))
         older = e.Chunk.from_transactions(rows[:cut])
@@ -765,10 +764,8 @@ class IncrementalHistories(unittest.TestCase):
             self.assertEqual(older.extend(rows[cut:]), whole)
             self.assertEqual(e.concat_chunk(newer, older), whole)
         else:
-            with self.assertRaisesRegex(e.ValidationError, "lifetime"):
-                older.then(newer)
-            with self.assertRaisesRegex(e.ValidationError, "lifetime"):
-                older.extend(rows[cut:])
+            self.assertRaisesRegex(e.ValidationError, "lifetime", older.then, newer)
+            self.assertRaisesRegex(e.ValidationError, "lifetime", older.extend, rows[cut:])
             self.assertIsNone(e.concat_chunk(newer, older))
 
 

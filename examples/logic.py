@@ -41,14 +41,18 @@ def different(x: Name):
 
 
 def main() -> dict[str, object]:
-    print("Two badges are reserved. Can we describe every badge still available,")
-    print("including badges that have yet to be made?")
-    print("\n1. Reserve two specific badges.")
-    print("from nominal_sets import Name, closure, supported, equivariant")
-    print("from nominal_sets.logic import answers, forall, exists, for_fresh")
-    print('guest, admin = Name("guest"), Name("admin")')
-    print("reserved = (guest, admin)")
-    print("available = closure(lambda taken, x: x not in taken, reserved)")
+    print(
+        "Two badges are reserved. Can we describe every badge still available,",
+        "including badges that have yet to be made?",
+        "",
+        "1. Reserve two specific badges.",
+        "from nominal_sets import Name, closure, supported, equivariant",
+        "from nominal_sets.logic import answers, forall, exists, for_fresh",
+        'guest, admin = Name("guest"), Name("admin")',
+        "reserved = (guest, admin)",
+        "available = closure(lambda taken, x: x not in taken, reserved)",
+        sep="\n",
+    )
     guest, admin = Name("guest"), Name("admin")
     reserved = (guest, admin)
     available = closure(lambda taken, x: x not in taken, reserved)
@@ -61,30 +65,42 @@ def main() -> dict[str, object]:
     print("\n2. Cover infinitely many badges with three checks.")
     print("result = answers(available)")
     result = answers(available)
-    print("The answers function checks guest, admin and one fresh badge.")
-    print("Fresh here means different from both badges the test remembers.")
-    print("Every such badge passes the same membership test, so one covers them all.")
-    print("The Answers object stores a default answer and the exceptions.")
-    print("A set is cofinite if it includes all but finitely many badges.")
+    print(
+        "The answers function checks guest, admin and one fresh badge.",
+        "Fresh here means different from both badges the test remembers.",
+        "Every such badge passes the same membership test, so one covers them all.",
+        "The Answers object stores a default answer and the exceptions.",
+        "A set is cofinite if it includes all but finitely many badges.",
+        sep="\n",
+    )
     print("result.cofinite gives", result.cofinite)
     print("Labels of the exceptions =", sorted(x.hint for x in result.exceptions))
     print("forall(available)     Is every name available?", forall(available))
     print("exists(available)     Is any name available?", exists(available))
     print("for_fresh(available)  Is every fresh name available?", for_fresh(available))
 
-    print("\n3. Play a game. Can you always pick a badge different from mine?")
-    print("def different(x):\n"
-          "    return supported(lambda y: y != x, x)\n")
-    print("supported tells the search that the test depends on the badge x.")
-    print("equivariant says the whole game singles out no badge in advance.")
-    print("Both are promises. Hiding a dependency can give the wrong answer.")
-    print("Read forall (∀) as 'for every choice' and exists (∃) as 'there is a choice'.")
-    print("\n∀x ∃y   I choose x first. Can you then find a different y?")
-    print("forall(equivariant(lambda x: exists(different(x))))")
+    print(
+        "\n3. Play a game. Can you always pick a badge different from mine?",
+        "def different(x):",
+        "    return supported(lambda y: y != x, x)",
+        "",
+        "supported tells the search that the test depends on the badge x.",
+        "equivariant says the whole game singles out no badge in advance.",
+        "Both are promises. Hiding a dependency can give the wrong answer.",
+        "Read forall (∀) as 'for every choice' and exists (∃) as 'there is a choice'.",
+        "",
+        "∀x ∃y   I choose x first. Can you then find a different y?",
+        "forall(equivariant(lambda x: exists(different(x))))",
+        sep="\n",
+    )
     print(forall(equivariant(lambda x: exists(different(x)))))
-    print("You can always make another badge.")
-    print("\n∃y ∀x   You pick y first. Can it differ from every x I could choose?")
-    print("exists(equivariant(lambda y: forall(different(y))))")
+    print(
+        "You can always make another badge.",
+        "",
+        "∃y ∀x   You pick y first. Can it differ from every x I could choose?",
+        "exists(equivariant(lambda y: forall(different(y))))",
+        sep="\n",
+    )
     print(exists(equivariant(lambda y: forall(different(y)))))
     print("I can choose your very same badge. The order of the choices matters.")
     return {"guest": guest, "admin": admin, "reserved": reserved,

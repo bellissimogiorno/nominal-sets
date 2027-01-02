@@ -18,11 +18,9 @@ from nominal_sets import system_f as f
 
 class TypingScopes(unittest.TestCase):
     def assert_rejected(self, term):
-        with self.assertRaises(f.TypingError):
-            f.type_of(term)
+        self.assertRaises(f.TypingError, f.type_of, term)
         self.assertIsNone(f.try_type_of(term))
-        with self.assertRaises(f.TypingError):
-            f.normalise(term)
+        self.assertRaises(f.TypingError, f.normalise, term)
 
     def test_cannot_generalise_the_type_of_a_free_variable(self):
         # Allowing this would let us instantiate the same x at any type.

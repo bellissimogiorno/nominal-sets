@@ -85,13 +85,16 @@ def main() -> dict[str, object]:
     print("System F is a small language where we can give a function a type")
     print("before giving it a value. Let's build the same idea as Python data.")
 
-    print("\n2. Give the identity function two parameters.")
-    print("from nominal_sets.system_f import tlam, lam, pretty, type_of, TApp, App")
-    print('id_trm2 = tlam("X", lambda a: lam("x", a, lambda x: x))')
-    print("tlam builds a TLam for the type parameter X. In Python, a stands for X.")
-    print("lam builds a Lam for a value x of that type. Its body returns x.")
-    print("Each builder uses an Abs object to link a parameter to its uses.")
-    print("Read ΛX. as ‘choose a type X’ and λx:X. as ‘take an x of type X’.")
+    print(
+        "\n2. Give the identity function two parameters.",
+        "from nominal_sets.system_f import tlam, lam, pretty, type_of, TApp, App",
+        'id_trm2 = tlam("X", lambda a: lam("x", a, lambda x: x))',
+        "tlam builds a TLam for the type parameter X. In Python, a stands for X.",
+        "lam builds a Lam for a value x of that type. Its body returns x.",
+        "Each builder uses an Abs object to link a parameter to its uses.",
+        "Read ΛX. as ‘choose a type X’ and λx:X. as ‘take an x of type X’.",
+        sep="\n",
+    )
     print("pretty(id_trm2) gives", pretty(id_trm2))
     print("Read ∀ as ‘for any’ and X → X as ‘take an X, return an X’.")
     print("transform = type_of(id_trm2)    #", pretty(type_of(id_trm2)))
@@ -102,33 +105,45 @@ def main() -> dict[str, object]:
 
     # Check that the general self-application also has the promised type.
     check(selfapp, Arrow(transform, transform))
-    print("\n3. Supply the function's own type, then the function itself.")
-    print("TApp builds a type choice, written in brackets. App builds a call,")
-    print("written with a space. Read f[A] x as choosing A and then calling with x.")
+    print(
+        "\n3. Supply the function's own type, then the function itself.",
+        "TApp builds a type choice, written in brackets. App builds a call,",
+        "written with a space. Read f[A] x as choosing A and then calling with x.",
+        sep="\n",
+    )
     example = App(TApp(id_trm2, transform), id_trm2)
-    print("example = App(TApp(id_trm2, transform), id_trm2)")
-    print("from nominal_sets.system_f import reductions")
-    print("reductions(example) shows what is left after each step.")
+    print(
+        "example = App(TApp(id_trm2, transform), id_trm2)",
+        "from nominal_sets.system_f import reductions",
+        "reductions(example) shows what is left after each step.",
+        sep="\n",
+    )
     for label, term in zip(("Initial term", "Type step", "Term step"),
                            reductions(example), strict=True):
         check(term, transform)
         print(f"{label:<14}{pretty(term)}")
-    print("The type step fills in X. The term step fills in x, returning the identity.")
-    print("Polymorphic means usable at many types. Can we leave the type unspecified?")
-    print("type_of(App(id_trm2, id_trm2))")
+    print(
+        "The type step fills in X. The term step fills in x, returning the identity.",
+        "Polymorphic means usable at many types. Can we leave the type unspecified?",
+        "type_of(App(id_trm2, id_trm2))",
+        sep="\n",
+    )
     try:
         type_of(App(id_trm2, id_trm2))
     except TypingError as error:
         print(f"Rejected because the {error}")
 
-    print("\n4. Can a function stand for a number?")
-    print("A Church numeral takes a type X, a step function s and a starting")
-    print("value z of type X. One step gives s(z). The answer also has type X.")
-    print("For three, expect s(s(s(z))). In System F we write that as s (s (s z)).")
-    print("from nominal_sets.system_f import church, normalise, decode_church")
-    print("three = church(3)    # build a program from a Python integer")
-    print("normalise simplifies the program fully. decode_church counts calls to s.")
-    print("In this file add(m, n) repeats the step ‘add one’ m times, starting at n.")
+    print(
+        "\n4. Can a function stand for a number?",
+        "A Church numeral takes a type X, a step function s and a starting",
+        "value z of type X. One step gives s(z). The answer also has type X.",
+        "For three, expect s(s(s(z))). In System F we write that as s (s (s z)).",
+        "from nominal_sets.system_f import church, normalise, decode_church",
+        "three = church(3)    # build a program from a Python integer",
+        "normalise simplifies the program fully. decode_church counts calls to s.",
+        "In this file add(m, n) repeats the step ‘add one’ m times, starting at n.",
+        sep="\n",
+    )
     three = church(3)
     total = add(church(2), three)
     for label, name, expression in (

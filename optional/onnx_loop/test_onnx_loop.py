@@ -17,10 +17,19 @@ ROOT = HERE.parents[1]
 AVAILABLE = find_spec("onnx") is not None and find_spec("numpy") is not None
 
 if AVAILABLE:
-    from onnx import TensorProto, checker, compose, helper
+    try:
+        from onnx import TensorProto, checker, compose, helper
+    except ImportError as error:
+        if __name__ != "__main__":
+            raise
+        raise SystemExit(
+            f"Could not import ONNX for the optional model tests. {error}\n"
+            "In the test environment run python -m pip install onnx==1.24.0 numpy\n"
+            "For the standalone lesson run python -m examples loop beside pyproject.toml."
+        ) from None
 
     with patch.object(sys, "path", [str(ROOT / "src"), str(ROOT), *sys.path]):
-        from nominal_sets import alpha_eq
+        from nominal_sets import alpha_eq, open_prefix, support
         from optional.onnx_loop.loop_check import loop_nodes, make_loop
         from optional.onnx_loop.nominal_onnx import assert_same_bindings, bindings
         from optional.onnx_loop.with_onnx import make_models, results
@@ -106,6 +115,15 @@ class LoopBindings(unittest.TestCase):
             cwd=ROOT, capture_output=True, encoding="utf-8",
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_open_main_graph_and_follow_the_third_input(self):
+        for model, expected in zip(make_models(), (False, False, True)):
+            declarations, graph = open_prefix(bindings(model))
+            inputs, _, _, nodes, outputs, _ = graph
+            self.assertEqual(declarations, inputs + outputs)
+            self.assertEqual(len(inputs), 3)
+            used = support(nodes)
+            self.assertEqual([name in used for name in inputs], [True, True, expected])
 
     def check_prefixed_names(self, model):
         # A skipped or doubled prefix can preserve all bindings. Each

@@ -10,16 +10,14 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROPERTIES.md
 Explore closures in ../../../docs/FUNCTIONS.md
 https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/FUNCTIONS.md
 """
-from __future__ import annotations
 
 if __name__ == "__main__":
-    if __package__:
-        from .__main__ import run_file
-    else:
-        from pathlib import Path
-        from runpy import run_path
-        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
-    raise SystemExit(run_file(__file__, __doc__))
+    from pathlib import Path
+    from runpy import run_module, run_path
+
+    runner = (run_module(f"{__package__}.__main__") if __package__
+              else run_path(str(Path(__file__).resolve().with_name("__main__.py"))))
+    raise SystemExit(runner["run_file"](__file__, __doc__))
 
 from unittest import TestCase
 
@@ -45,6 +43,11 @@ _table = st.lists(_number, min_size=len(_pool), max_size=len(_pool))
 
 def _permutation(order):
     return Permutation(dict(zip(_pool, order)))
+
+
+def _opened_value(x, captures, local, arg):
+    """Only captured occurrences of x follow the binder. The argument stays put."""
+    return local, [local if n == x else n for n in captures], arg
 
 
 class FunctionActions(TestCase):
@@ -100,8 +103,7 @@ class FunctionActions(TestCase):
         changed = move.apply(fn)
         self.assertEqual(support(changed, sort="fixed"), set())
         self.assertEqual(changed(arg, u), (move.apply(captured), arg, u))
-        with self.assertRaises(TypeError):
-            support(changed)
+        self.assertRaises(TypeError, support, changed)
 
 
 class CapturedNames(TestCase):
@@ -234,8 +236,7 @@ class ClosureScopes(TestCase):
         self.assertEqual((first, second), (local, hidden))
         for arg in (local, hidden, probe):
             self.assertEqual(record["fn"](arg), (x, y, extra, arg))
-        with self.assertRaises(TypeError):
-            support(result)
+        self.assertRaises(TypeError, support, result)
 
     @given(_atom, _word, _order)
     @example(_a, [_a, _b, _a], [_b, _c, _a, _d])
@@ -264,19 +265,16 @@ class ClosureScopes(TestCase):
         others = rest[:count]
         names = [*others, x]  # The parameter need not be the first local.
         raw = lambda arg: (x, captures, arg)
-        with self.assertRaises(TypeError):
-            nom_to_abs(Nom(names, (x, raw)))
+        self.assertRaises(TypeError, nom_to_abs, Nom(names, (x, raw)))
         declared = supported(raw, x, *captures)
         explicit = closure(lambda key, xs, arg: (key, xs, arg), x, captures)
         for fn in (declared, explicit):
             scope = Nom(names, (x, fn))
             if set(others).intersection(captures):
-                with self.assertRaises(CaptureError):
-                    nom_to_abs(scope)
+                self.assertRaises(CaptureError, nom_to_abs, scope)
             else:
                 local, opened = nom_to_abs(scope).open()
-                expected = [local if n == x else n for n in captures]
-                self.assertEqual(opened(x), (local, expected, x))
+                self.assertEqual(_opened_value(x, captures, local, x), opened(x))
 
     @given(_order, _word, st.integers(1, 3))
     def test_check_only_the_sorts_of_discarded_locals(self, order, captures, count):
@@ -285,11 +283,9 @@ class ClosureScopes(TestCase):
         terms = atom_pool(count, sort="term")
         fn = equivariant(lambda arg: (x, captures, arg), sort="term")
         local, opened = nom_to_abs(Nom((x, *terms), (x, fn))).open()
-        expected = [local if n == x else n for n in captures]
-        self.assertEqual(opened(terms), (local, expected, terms))
+        self.assertEqual(_opened_value(x, captures, local, terms), opened(terms))
         # Dropping y as well would need support for the other sort.
-        with self.assertRaises(TypeError):
-            nom_to_abs(Nom((x, *terms, y), (x, fn)))
+        self.assertRaises(TypeError, nom_to_abs, Nom((x, *terms, y), (x, fn)))
 
     @given(_atom, _word, _word)
     @example(_a, [_a, _b, _a], [_a])
@@ -299,9 +295,8 @@ class ClosureScopes(TestCase):
         body = (x, Abs(x, fn), x)
         before, inner, after = Abs(x, body).instantiate(incoming)
         local, opened = inner.open()
-        expected = [local if n == x else n for n in captures]
         self.assertEqual((before, after), (incoming, incoming))
-        self.assertEqual(opened(x), (local, expected, x))
+        self.assertEqual(_opened_value(x, captures, local, x), opened(x))
         self.assertEqual(fn(x), (x, captures, x))
 
     @given(_order, _word)
@@ -318,8 +313,7 @@ class ClosureScopes(TestCase):
         self.assertEqual(len({a, b, c}), 3)
         self.assertEqual(nested(args), (c, b, args))
         self.assertEqual(outer(args), (a, b, args))
-        with self.assertRaises(TypeError):
-            substitute_many(body, {**changes, z: args})
+        self.assertRaises(TypeError, substitute_many, body, {**changes, z: args})
 
     @given(_order, _word, _atom)
     def test_one_sort_and_a_shadowed_target(self, order, captures, probe):
@@ -330,12 +324,10 @@ class ClosureScopes(TestCase):
         body = Abs(x, (term, fn))
         changes = {term: x, x: probe}
         local, (inserted, opened) = substitute_many(body, changes).open()
-        expected = [local if n == x else n for n in captures]
         self.assertIs(inserted, x)  # Simultaneous substitution stops at the inserted x.
-        self.assertEqual(opened(probe), (local, expected, probe))
+        self.assertEqual(_opened_value(x, captures, local, probe), opened(probe))
         self.assertFalse(support(opened, sort=term.sort))
-        with self.assertRaises(TypeError):
-            substitute_many(body, {**changes, y: probe})
+        self.assertRaises(TypeError, substitute_many, body, {**changes, y: probe})
 
     @given(_word, st.lists(_atom, min_size=len(_pool), max_size=len(_pool)), _atom)
     @example([_a, _b, _a], [_b, _b, _c, _d], _a)
@@ -348,8 +340,7 @@ class ClosureScopes(TestCase):
         declared = supported(lambda arg: (captures, arg), *captures)
         self.assertEqual(substitute_many(explicit, changes)(probe), (expected, probe))
         if len(set(expected)) < len(set(captures)):
-            with self.assertRaises(ValueError):
-                substitute_many(declared, changes)
+            self.assertRaises(ValueError, substitute_many, declared, changes)
         else:
             renamed = substitute_many(declared, changes)
             self.assertEqual(renamed(probe), (expected, probe))
@@ -361,8 +352,7 @@ class ClosureScopes(TestCase):
         tree = {"values": [number, x, *names]}
         raw = lambda arg: (x, arg)
         for fn in (raw, supported(raw, x)):
-            with self.assertRaises(TypeError):
-                Abs(x, fn).instantiate(tree)
+            self.assertRaises(TypeError, Abs(x, fn).instantiate, tree)
         explicit = closure(lambda captured, arg: (captured, arg), x)
         result = Abs(x, explicit).instantiate(tree)
         self.assertEqual(result(x), (tree, x))
@@ -411,15 +401,13 @@ class FunctionArguments(TestCase):
         fn = lambda v: (x, y, extra, v)
         scope = Abs(slot, Nom((y, x), [slot, (slot, y)])).instantiate(fn)
         self.assertFalse(scope.is_trivial())
-        with self.assertRaises(CaptureError):
-            scope.release()
+        self.assertRaises(CaptureError, scope.release)
         unused, used = scope.distribute()
         self.assertEqual(unused.release()(probe), fn(probe))
         (local,), (call, reference) = used.open()
         self.assertIs(local, reference)
         self.assertEqual(call(local), fn(local))
-        with self.assertRaises(TypeError):
-            Nom((x,), call).release()
+        self.assertRaises(TypeError, Nom((x,), call).release)
 
         # A visible use settles the yes/no question even when the
         # callback may use another local. Distribution needs both answers.
@@ -427,8 +415,7 @@ class FunctionArguments(TestCase):
         mixed = (fn, x)
         self.assertFalse(Nom(names, mixed).is_trivial())
         self.assertEqual(filter_apart(names, [mixed, Abs(x, x)]), [Abs(x, x)])
-        with self.assertRaises(TypeError):
-            Nom(names, [mixed]).distribute()
+        self.assertRaises(TypeError, Nom(names, [mixed]).distribute)
 
     @given(_order, _atom, st.booleans())
     def test_move_freshness_with_a_cycle(self, order, probe, reverse):
@@ -442,12 +429,10 @@ class FunctionArguments(TestCase):
         unused, captured = cycle.apply((name, x))
         self.assertTrue(fresh_for(unused, moved))
         self.assertEqual(Abs(unused, moved).instantiate(0)(probe), (captured, probe))
-        with self.assertRaises(TypeError):
-            Abs(captured, moved).instantiate(0)
+        self.assertRaises(TypeError, Abs(captured, moved).instantiate, 0)
         restored = cycle.inverse().apply(moved)
         self.assertTrue(fresh_for(name, restored))
-        with self.assertRaises(TypeError):
-            support(restored)
+        self.assertRaises(TypeError, support, restored)
 
     @given(_order, _word, _number)
     def test_evidence_is_local_to_the_insertion(self, order, probes, value):
@@ -460,8 +445,7 @@ class FunctionArguments(TestCase):
         self.assertEqual((call(probes), number), (same(probes), value))
         local, bound = original.open()
         self.assertEqual(bound(probes), (local, x, probes))
-        with self.assertRaises(TypeError):
-            original.instantiate(value)
+        self.assertRaises(TypeError, original.instantiate, value)
 
     @given(_atom, _word, _number, st.booleans())
     def test_freshening_preserves_shadowing_of_existing_code(self, x, probes, value, raw):
@@ -471,10 +455,8 @@ class FunctionArguments(TestCase):
         template = Abs(x, Abs(x, Abs(x, fn)))
         inner = template.instantiate(argument).instantiate(value)
         local, opened = inner.open()
-        expected = [local if name == x else name for name in probes]
-        self.assertEqual(opened(x), (local, expected, x))
-        with self.assertRaises(TypeError):
-            inner.instantiate(value)
+        self.assertEqual(_opened_value(x, probes, local, x), opened(x))
+        self.assertRaises(TypeError, inner.instantiate, value)
 
         # When this same function arrives from outside, both scopes
         # must stay fresh even after opening the inner one independently.
@@ -498,8 +480,7 @@ class FunctionArguments(TestCase):
         public = Nom((a, b), both).release()
         call = substitute_many(public, {a: value, b: probes})
         self.assertEqual(call(probes), (dict(zip(_pool, order))[x], probes))
-        with self.assertRaises(TypeError):
-            support(call, sort=x.sort)
+        self.assertRaises(TypeError, support, call, sort=x.sort)
 
     @given(_order, _atom, _word, _order)
     def test_higher_order_calls_inside_an_explicit_environment(self, names, probe, args, order):
@@ -613,8 +594,7 @@ class DeepFunctions(TestCase):
         local, opened = Abs(x, Abs(x, body)).instantiate(x).open()
         for _ in range(depth):
             opened, = opened
-        expected = [local if n == x else n for n in names]
-        self.assertEqual(opened(probe), (local, expected, probe))
+        self.assertEqual(_opened_value(x, names, local, probe), opened(probe))
 
     @settings(max_examples=12, deadline=None)
     @given(st.integers(1000, 1800), _number, _number)

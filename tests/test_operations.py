@@ -15,11 +15,40 @@ from unittest.mock import patch
 
 from nominal_sets import (
     Abs, CaptureError, Name, Nom, _tree, abs_to_nom, apart, freshen, fuse,
-    nom_to_abs, rewrite, support, unfuse,
+    nom_to_abs, rewrite, substitute, support, swap, unfuse,
 )
 
 
 class BindingOperations(unittest.TestCase):
+    def test_recogniser_can_select_a_sequence_or_its_scalar_child(self):
+        x, y = Name(), Name()
+        marker = ("variable", x)
+        source = [marker, [[1, marker]], Abs(x, [1, marker])]
+
+        def variable(node):
+            return x if node is marker or type(node) is int else None
+
+        result = substitute(source, x, y, variable=variable)
+        self.assertEqual(result, [y, [[y, y]], Abs(x, [1, marker])])
+
+    def test_abs_restores_a_shadowed_nom_slot(self):
+        x, y, z, a, b, c = (Name() for _ in range(6))
+        original = Nom((x, y), (y, Abs(x, (x, y)), x, y))
+        # y has already claimed slot zero before x enters the inner scope.
+        self.assertEqual(original, Nom((b, a), (a, Abs(c, (c, a)), b, a)))
+        self.assertNotEqual(original, Nom((b, a), (a, Abs(c, (b, a)), b, a)))
+        self.assertEqual(swap(original, x, z)._names, (z, y))
+
+    def test_substitution_restores_a_fresh_outer_spelling(self):
+        x, y, a, b = (Name() for _ in range(4))
+        shared = [x, y]
+        original = Abs(x, (Abs(x, shared), shared))
+        result = substitute(original, y, x)
+        inner, outer = result.open_at(a)
+        self.assertEqual(inner.open_at(b), [b, x])
+        self.assertEqual(outer, [a, x])
+        self.assertEqual(shared, [x, y])
+
     def test_a_rule_accidentally_introduces_a_cycle(self):
         original = []
         def append_self(items):
@@ -28,8 +57,7 @@ class BindingOperations(unittest.TestCase):
                 self.fail("the walker followed a back edge")
             items.append(items)
             return NotImplemented
-        with self.assertRaisesRegex(ValueError, "cyclic"):
-            rewrite(original, list, append_self)
+        self.assertRaisesRegex(ValueError, "cyclic", rewrite, original, list, append_self)
         self.assertEqual(original, [])
 
     def test_failed_rule_uses_just_the_prepared_copy(self):
@@ -62,15 +90,21 @@ class BindingOperations(unittest.TestCase):
                 unfuse(Abs(x, body))
             with self.subTest(body=body), self.assertRaisesRegex(TypeError, "pair"):
                 nom_to_abs(Nom((x,), body))
-        with self.assertRaisesRegex(TypeError, "Name"):
-            nom_to_abs(Nom((x,), (42, x)))
+        self.assertRaisesRegex(TypeError, "Name", nom_to_abs, Nom((x,), (42, x)))
+
+    def test_conversions_identify_the_expected_binder_before_opening(self):
+        x = Name()
+        pair = (x, x)
+        for wrong in (pair, Nom((x,), pair)):
+            self.assertRaisesRegex(TypeError, "expects an Abs", abs_to_nom, wrong)
+            self.assertRaisesRegex(TypeError, "expects an Abs", unfuse, wrong)
+        for wrong in (pair, Abs(x, pair)):
+            self.assertRaisesRegex(TypeError, "expects a Nom", nom_to_abs, wrong)
 
     def test_conversion_cannot_change_which_names_are_public(self):
         x, y = Name(), Name()
-        with self.assertRaises(CaptureError):
-            nom_to_abs(Nom.pure((x, x)))
-        with self.assertRaises(CaptureError):
-            nom_to_abs(Nom((x, y), (x, (y, x))))
+        self.assertRaises(CaptureError, nom_to_abs, Nom.pure((x, x)))
+        self.assertRaises(CaptureError, nom_to_abs, Nom((x, y), (x, (y, x))))
         scope = Nom((y, x), (x, (Abs(y, y), x)))
         self.assertEqual(abs_to_nom(nom_to_abs(scope)), scope)
 
@@ -110,17 +144,13 @@ class ScalarRewrite(unittest.TestCase):
         for value in (x, True, 1.0, [1]):
             with self.subTest(value=value), self.assertRaisesRegex(TypeError, "type"):
                 rewrite(Abs(x, 1), int, lambda _: value)
-        with self.assertRaisesRegex(TypeError, "type"):
-            rewrite((), (), lambda _: x)
-        with self.assertRaisesRegex(TypeError, "callable"):
-            rewrite((), int, None)
-        with self.assertRaisesRegex(ValueError, "NaN"):
-            rewrite(1.0, float, lambda _: float("nan"))
+        self.assertRaisesRegex(TypeError, "type", rewrite, (), (), lambda _: x)
+        self.assertRaisesRegex(TypeError, "callable", rewrite, (), int, None)
+        self.assertRaisesRegex(ValueError, "NaN", rewrite, 1.0, float, lambda _: float("nan"))
 
     def test_rewrite_rejects_cycles_but_allows_shared_subtrees(self):
         shared = [2]
         self.assertEqual(rewrite((shared, shared), int, lambda n: n * 2), ([4], [4]))
         self.assertEqual(shared, [2])
         shared.append(shared)
-        with self.assertRaisesRegex(ValueError, "cyclic"):
-            rewrite(shared, int, lambda n: 0)
+        self.assertRaisesRegex(ValueError, "cyclic", rewrite, shared, int, lambda n: 0)

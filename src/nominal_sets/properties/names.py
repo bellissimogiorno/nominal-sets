@@ -18,16 +18,14 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROPERTIES.md
 Explore the operations in ../../../docs/CORE.md#names-in-python-data
 https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/CORE.md#names-in-python-data
 """
-from __future__ import annotations
 
 if __name__ == "__main__":
-    if __package__:
-        from .__main__ import run_file
-    else:
-        from pathlib import Path
-        from runpy import run_path
-        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
-    raise SystemExit(run_file(__file__, __doc__))
+    from pathlib import Path
+    from runpy import run_module, run_path
+
+    runner = (run_module(f"{__package__}.__main__") if __package__
+              else run_path(str(Path(__file__).resolve().with_name("__main__.py"))))
+    raise SystemExit(runner["run_file"](__file__, __doc__))
 
 from unittest import TestCase
 
@@ -129,9 +127,8 @@ class OrbitLaws(TestCase):
         for a, b in pairs:
             first.setdefault(a == b, (a, b))
         self.assertEqual(list(orbit_representatives(pairs)), list(first.values()))
-        kinds = set(first)
-        self.assertEqual(len(table), len(kinds))
-        self.assertEqual(len({orbit_key(pair) for pair in pairs}), len(kinds))
+        self.assertEqual(len(table), len(first))
+        self.assertEqual(len({orbit_key(pair) for pair in pairs}), len(first))
         for a, b in pairs:
             self.assertIs(table[a, b], b)
 

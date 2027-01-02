@@ -39,22 +39,29 @@ TRY = (
 
 
 def main() -> dict[str, object]:
-    print("How can a client tell a server where to reply?")
-    print("The pi-calculus models messages. A channel is like a mailbox address.")
-    print("A message can itself be an address. The objects here describe plans.")
-    print("\n1. Give the server a public mailbox.")
+    print(
+        "How can a client tell a server where to reply?",
+        "The pi-calculus models messages. A channel is like a mailbox address.",
+        "A message can itself be an address. The objects here describe plans.",
+        "",
+        "1. Give the server a public mailbox.",
+        sep="\n",
+    )
     request, report, value = Name("request"), Name("report"), Name("answer")
     server = receive(request, lambda address: Send(address, value))
-    print("from nominal_sets import Name, support")
-    print("from nominal_sets.pi import Parallel, Send, Stop, new, receive")
-    print("from nominal_sets.pi import steps, outcomes")
-    print('request, report, value = Name("request"), Name("report"), Name("answer")')
-    print('server = receive(request, lambda address: Send(address, value))')
-    print("Each Name has its own identity. The text is a label.")
-    print("receive builds a plan to wait on request. Its lambda describes what")
-    print("to do with the address that arrives. Send(channel, message) waits")
-    print("for someone to read that message on the same channel.")
-    print("steps lists possible next states. Can the server move alone?")
+    print(
+        "from nominal_sets import Name, support",
+        "from nominal_sets.pi import Parallel, Send, Stop, new, receive",
+        "from nominal_sets.pi import steps, outcomes",
+        'request, report, value = Name("request"), Name("report"), Name("answer")',
+        "server = receive(request, lambda address: Send(address, value))",
+        "Each Name has its own identity. The text is a label.",
+        "receive builds a plan to wait on request. Its lambda describes what",
+        "to do with the address that arrives. Send(channel, message) waits",
+        "for someone to read that message on the same channel.",
+        "steps lists possible next states. Can the server move alone?",
+        sep="\n",
+    )
     print("steps(server) gives", steps(server))
     print("The empty tuple means no move is possible yet.")
 
@@ -64,15 +71,22 @@ def main() -> dict[str, object]:
         wait = receive(reply, lambda answer: Send(report, answer))
         return Send(request, reply, wait)
 
-    print("\n2. Make a private reply address for the client.")
-    print("def request_reply(reply):\n"
-          "    wait = receive(reply, lambda answer: Send(report, answer))\n"
-          "    return Send(request, reply, wait)\n")
-    print("client = new(request_reply)")
+    print(
+        "\n2. Make a private reply address for the client.",
+        "def request_reply(reply):",
+        "    wait = receive(reply, lambda answer: Send(report, answer))",
+        "    return Send(request, reply, wait)",
+        "",
+        "client = new(request_reply)",
+        sep="\n",
+    )
     client = new(request_reply)
-    print("new gives the function a fresh Name that starts out private.")
-    print("The third argument to Send is what happens next. After sending its")
-    print("address, the client waits there and forwards the answer to report.")
+    print(
+        "new gives the function a fresh Name that starts out private.",
+        "The third argument to Send is what happens next. After sending its",
+        "address, the client waits there and forwards the answer to report.",
+        sep="\n",
+    )
 
     print("\n3. Put the two plans side by side with Parallel. Who knows the address?")
     waiting, = steps(Parallel(client, server))
@@ -102,12 +116,15 @@ def main() -> dict[str, object]:
     offers = Parallel(Send(request, a), Send(request, b))
     reader = receive(request, lambda _: Stop())
     race = Parallel(offers, reader)
-    print('a, b = Name("a"), Name("b")')
-    print("offers = Parallel(Send(request, a), Send(request, b))")
-    print("reader = receive(request, lambda _: Stop())")
-    print("race = Parallel(offers, reader)")
-    print("The reader ignores its one message. Stop() means it has finished.")
-    print("outcomes(race) explores both possibilities. Read off the unsent message.")
+    print(
+        'a, b = Name("a"), Name("b")',
+        "offers = Parallel(Send(request, a), Send(request, b))",
+        "reader = receive(request, lambda _: Stop())",
+        "race = Parallel(offers, reader)",
+        "The reader ignores its one message. Stop() means it has finished.",
+        "outcomes(race) explores both possibilities. Read off the unsent message.",
+        sep="\n",
+    )
     for index, pending in enumerate(outcomes(race), 1):
         print(f"Outcome {index} leaves message {pending.message.hint} waiting.")
     print("The reader may take a or b. Whoever wins, the other sender stays blocked.")

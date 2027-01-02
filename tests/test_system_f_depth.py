@@ -15,6 +15,15 @@ from nominal_sets import Abs, alpha_eq, support, system_f as f
 
 
 class DepthTests(unittest.TestCase):
+    def test_invalid_head_is_reported_before_reading_an_argument(self):
+        class Delayed(f.App):
+            def __getattribute__(self, name):
+                if name == "argument":
+                    raise AssertionError("argument read before the head")
+                return super().__getattribute__(name)
+
+        self.assertRaises(f.TypingError, f.pretty, Delayed(f.App(None, None), None))
+
     def test_irrelevant_quantifiers_do_not_duplicate_a_shared_type(self):
         a, b, y = f.tvar("A"), f.tvar("B"), f.tvar("Y")
         typ = a
@@ -62,8 +71,7 @@ class DepthTests(unittest.TestCase):
         first = f.Lam(a, Abs(x.name, use))
         second = f.Lam(b, Abs(x.name, use))
         k = f.var("k", f.Arrow(f.Arrow(a, a), f.Arrow(f.Arrow(b, a), a)))
-        with self.assertRaisesRegex(f.TypingError, "variable 'x'"):
-            f.type_of(f.App(f.App(k, first), second))
+        self.assertRaisesRegex(f.TypingError, "variable 'x'", f.type_of, f.App(f.App(k, first), second))
 
     def test_sharing_changes_no_reduction_steps(self):
         a = f.tvar("A")
@@ -81,8 +89,7 @@ class DepthTests(unittest.TestCase):
         term = x = f.var("x", a)
         for _ in range(1200):
             term = f.App(identity, term)
-        with self.assertRaises(f.StepLimitExceeded):
-            f.normalise(term, max_steps=1199)
+        self.assertRaises(f.StepLimitExceeded, f.normalise, term, max_steps=1199)
         self.assertIs(f.normalise(term, max_steps=1200), x)
 
     def test_left_associated_application_reduces_its_function_first(self):
@@ -99,8 +106,7 @@ class DepthTests(unittest.TestCase):
             term = f.App(term, x)
             expected = f.App(expected, x)
         self.assertEqual(f.type_of(term), a)
-        with self.assertRaises(f.StepLimitExceeded):
-            f.normalise(term, max_steps=0)
+        self.assertRaises(f.StepLimitExceeded, f.normalise, term, max_steps=0)
         normal = f.normalise(term, max_steps=1)
         self.assertEqual(f.pretty(normal), "k" + " x" * depth)
         self.assertIsNone(f._step(normal))
@@ -138,8 +144,7 @@ class DepthTests(unittest.TestCase):
             term = f.TLam(Abs(a.name, term))
         # The innermost A at the occurrence cannot refer to the A
         # in the outer declaration. The checker must reject this term.
-        with self.assertRaises(f.TypingError):
-            f.type_of(f.Lam(a, Abs(x.name, term)))
+        self.assertRaises(f.TypingError, f.type_of, f.Lam(a, Abs(x.name, term)))
 
     def test_a_suffix_is_reusable_after_a_colliding_hint_goes_out_of_scope(self):
         a = f.tvar("A")
@@ -147,6 +152,26 @@ class DepthTests(unittest.TestCase):
         left = f.lam("x1", a, lambda _: f.App(first, second))
         right = f.lam("x", a, lambda x: x)
         self.assertEqual(f.pretty(f.App(left, right)), "(λx1:A. x x2) (λx1:A. x1)")
+
+    def test_siblings_reuse_the_gap_above_occupied_spellings(self):
+        a = f.tvar("A")
+        term = f.var("x", a)
+        labels = ["x"]
+        for i in range(1, 501):
+            labels.append(f"x{i}")
+            term = f.App(term, f.var(labels[-1], a))
+        # Releasing x501 must leave the occupied prefix behind the cursor.
+        # Each sibling introduces a different binder with the same hint.
+        for _ in range(100):
+            term = f.App(term, f.lam("x", a, lambda x: x))
+            labels.append("(λx501:A. x501)")
+        self.assertEqual(f.pretty(term), " ".join(labels))
+
+    def test_variable_arguments_still_require_term_names(self):
+        a = f.tvar("A")
+        bad = f.Var(a.name, a)
+        term = f.App(f.App(f.var("f", a), f.var("x", a)), bad)
+        self.assertRaisesRegex(f.TypingError, "expected a term name", f.pretty, term)
 
     def test_a_generated_spelling_can_itself_be_a_hint(self):
         a = f.tvar("A")

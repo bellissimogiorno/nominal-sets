@@ -80,20 +80,26 @@ def main() -> dict[str, object]:
 
     a, b, c = Name("red"), Name("blue"), Name("green")
     first = (a, b, c)
-    print("\n1. What would the second camera see if it started on blue?")
-    print("from nominal_sets import Name")
-    print('a, b, c = Name("red"), Name("blue"), Name("green")')
-    print("first = (a, b, c)")
-    print("Each Name stands for one colour. Reuse b every time blue flashes.")
-    print("After blue comes green, then the lamp returns to red.")
+    print(
+        "\n1. What would the second camera see if it started on blue?",
+        "from nominal_sets import Name",
+        'a, b, c = Name("red"), Name("blue"), Name("green")',
+        "first = (a, b, c)",
+        "Each Name stands for one colour. Reuse b every time blue flashes.",
+        "After blue comes green, then the lamp returns to red.",
+        sep="\n",
+    )
     print("first == (b, c, a)  gives", first == (b, c, a))
     print("Python compares tuples one position at a time. The start matters.")
 
     state = cycle(first)
-    print("\n2. What can we forget after the first recording?")
-    print("Open cycle() in examples/rotation.py. It tries all three starts and saves")
-    print("the possible second recordings in a frozenset, an immutable set.")
-    print("state = cycle(first)")
+    print(
+        "\n2. What can we forget after the first recording?",
+        "Open cycle() in examples/rotation.py. It tries all three starts and saves",
+        "the possible second recordings in a frozenset, an immutable set.",
+        "state = cycle(first)",
+        sep="\n",
+    )
     print("state == {(a, b, c), (b, c, a), (c, a, b)}  gives",
           state == {(a, b, c), (b, c, a), (c, a, b)})
     print("cycle((b, c, a)) == state  gives", cycle((b, c, a)) == state)
@@ -101,11 +107,14 @@ def main() -> dict[str, object]:
     print("remember just this set, called its state, and forget where it started.")
 
     reflected = (a, c, b)
-    print("\n3. Could we just remember which colours appeared?")
-    print("reflected = (a, c, b)")
-    print("from nominal_sets import support")
-    print("support collects the free names in a tuple. Here that means its colours.")
-    print("Use it on the recordings. The library cannot inspect a frozenset.")
+    print(
+        "\n3. Could we just remember which colours appeared?",
+        "reflected = (a, c, b)",
+        "from nominal_sets import support",
+        "support collects the free names in a tuple. Here that means its colours.",
+        "Use it on the recordings. The library cannot inspect a frozenset.",
+        sep="\n",
+    )
     print("support(first) == support(reflected)  gives",
           support(first) == support(reflected))
     print("reflected in state  gives", reflected in state)
@@ -114,21 +123,28 @@ def main() -> dict[str, object]:
     print("(a, b, b) in cycle((b, b, a))  gives", (a, b, b) in cycle((b, b, a)))
 
     word = first + (b, c, a)
-    print("\n4. What if we exchange blue and green on both cameras?")
-    print("The + joins two tuples. accepts() splits the six flashes in half")
-    print("and checks whether the second half is in the first half's set.")
-    print("word = first + (b, c, a)")
+    print(
+        "\n4. What if we exchange blue and green on both cameras?",
+        "The + joins two tuples. accepts() splits the six flashes in half",
+        "and checks whether the second half is in the first half's set.",
+        "word = first + (b, c, a)",
+        sep="\n",
+    )
     print("accepts(word)  gives", accepts(word))
     print("accepts(first + reflected)  gives", accepts(first + reflected))
     print("from nominal_sets import swap")
     print("swap exchanges b and c wherever they occur in its first argument.")
     print("swap(first, b, c) == reflected  gives", swap(first, b, c) == reflected)
     print("accepts(swap(word, b, c))  gives", accepts(swap(word, b, c)))
-    print("Changing both recordings together preserves the answer.")
-    print("\n5. What if the lamp must use three different colours?")
-    print("Example 27 in the July book uses this restriction. The paper also")
-    print("covers signals in which a colour repeats. Try both on the same input.")
-    print("repeated = (a, b, b) + (b, b, a)")
+    print(
+        "Changing both recordings together preserves the answer.",
+        "",
+        "5. What if the lamp must use three different colours?",
+        "Example 27 in the July book uses this restriction. The paper also",
+        "covers signals in which a colour repeats. Try both on the same input.",
+        "repeated = (a, b, b) + (b, b, a)",
+        sep="\n",
+    )
     repeated = (a, b, b) + (b, b, a)
     print("accepts(repeated) gives", accepts(repeated))
     print("accepts(repeated, distinct=True) gives", accepts(repeated, distinct=True))

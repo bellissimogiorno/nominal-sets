@@ -12,16 +12,14 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROPERTIES.md
 Compare names with indices in ../../../docs/NO_LF.md
 https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/NO_LF.md
 """
-from __future__ import annotations
 
 if __name__ == "__main__":
-    if __package__:
-        from .__main__ import run_file
-    else:
-        from pathlib import Path
-        from runpy import run_path
-        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
-    raise SystemExit(run_file(__file__, __doc__))
+    from pathlib import Path
+    from runpy import run_module, run_path
+
+    runner = (run_module(f"{__package__}.__main__") if __package__
+              else run_path(str(Path(__file__).resolve().with_name("__main__.py"))))
+    raise SystemExit(runner["run_file"](__file__, __doc__))
 
 from collections import Counter
 from unittest import TestCase
@@ -208,8 +206,7 @@ class EvidenceLaws(TestCase):
         proof = derive(term, context)
         self.assertEqual(free_counts(proof), {h: 1 for h in hs})
         moved = swap(proof, hs[0], hs[-1])
-        with self.assertRaises(TypingError):
-            verify(term, moved, context)
+        self.assertRaises(TypingError, verify, term, moved, context)
         # Exchange proof names independently of the term names.
         if move_inputs:
             term, names = swap((term, names), names[0], names[-1])

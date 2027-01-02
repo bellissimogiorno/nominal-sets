@@ -55,10 +55,8 @@ class CheckpointTests(unittest.TestCase):
     def test_unequal_legs_still_validate_both_scanners(self):
         a = Name(sort="station")
         self.assertIsNone(return_map((a,) * 10_000, [a]))
-        with self.assertRaisesRegex(ValueError, "sort"):
-            return_map((a, a), [Name(sort="product")])
-        with self.assertRaisesRegex(TypeError, "index 1"):
-            return_map([], [a, "typo"])
+        self.assertRaisesRegex(ValueError, "sort", return_map, (a, a), [Name(sort="product")])
+        self.assertRaisesRegex(TypeError, "index 1", return_map, [], [a, "typo"])
 
     def test_translation_preserves_every_occurrence_and_is_reversible(self):
         a, b, x, y = (Name("gate", sort="stop") for _ in range(4))
@@ -94,11 +92,7 @@ class CheckpointTests(unittest.TestCase):
         a, b = Name(), Name(sort="other")
         for check in (is_palindrome, lambda xs: return_map(xs, []), lambda xs: return_map([], xs)):
             for bad in ("", b"", bytearray(), {a}, frozenset(), {}, None, iter([a]), [a, 0]):
-                with self.assertRaisesRegex(TypeError, "Name"):
-                    check(bad)
-            with self.assertRaisesRegex(ValueError, "sort"):
-                check((a, b))
-        with self.assertRaisesRegex(ValueError, "sort"):
-            return_map([a], [b])
-        with self.assertRaisesRegex(TypeError, "middle_is_first"):
-            is_palindrome([a], middle_is_first=1)
+                self.assertRaisesRegex(TypeError, "Name", check, bad)
+            self.assertRaisesRegex(ValueError, "sort", check, (a, b))
+        self.assertRaisesRegex(ValueError, "sort", return_map, [a], [b])
+        self.assertRaisesRegex(TypeError, "middle_is_first", is_palindrome, [a], middle_is_first=1)

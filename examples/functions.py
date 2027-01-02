@@ -45,34 +45,44 @@ def main() -> dict[str, object]:
 
     x, y = Name("x"), Name("y")
     pair = remember(x)
-    print('\n1. Start with an ordinary Python lambda.')
-    print('from nominal_sets import Abs, Name, closure, support, supported, swap')
-    print('x, y = Name("x"), Name("y")')
-    print('def remember(sender):')
-    print('    return lambda recipient: (sender, recipient)\n')
-    print('pair = remember(x)')
-    print('Each Name is a distinct marker. The lambda keeps the sender supplied')
-    print('to remember. Here that sender is x. This function is a closure.')
+    print(
+        "\n1. Start with an ordinary Python lambda.",
+        "from nominal_sets import Abs, Name, closure, support, supported, swap",
+        'x, y = Name("x"), Name("y")',
+        "def remember(sender):",
+        "    return lambda recipient: (sender, recipient)",
+        "",
+        "pair = remember(x)",
+        "Each Name is a distinct marker. The lambda keeps the sender supplied",
+        "to remember. Here that sender is x. This function is a closure.",
+        sep="\n",
+    )
     print('pair(x) == (x, x)  gives', pair(x) == (x, x))
     print('Swapping the markers in the finished tuple would change both entries.')
     print('swap(pair(x), x, y) == (y, y)  gives', swap(pair(x), x, y) == (y, y))
 
     # Opening wraps the function. The original closure cell stays intact.
     fresh, opened = Abs(x, pair).open()
-    print('\n2. Change what the function remembers before you call it.')
-    print('fresh, opened = Abs(x, pair).open()')
-    print('Abs marks x as replaceable. open() gives us a new, unused name')
-    print('and a callable that uses it. The caller still controls the second slot.')
+    print(
+        "\n2. Change what the function remembers before you call it.",
+        "fresh, opened = Abs(x, pair).open()",
+        "Abs marks x as replaceable. open() gives us a new, unused name",
+        "and a callable that uses it. The caller still controls the second slot.",
+        sep="\n",
+    )
     print('opened(x) == (fresh, x)  gives', opened(x) == (fresh, x))
     print('pair(x) == (x, x)  gives', pair(x) == (x, x))
 
     # Declaring the complete dependency lets open_at check that y is safe.
     bound = Abs(x, supported(pair, x))
     renamed = bound.open_at(y)
-    print('\n3. Can we choose y ourselves?')
-    print('bound = Abs(x, supported(pair, x))')
-    print('supported is our promise that x is the only name pair depends on.')
-    print('After Abs binds x, support lists the remaining outside names.')
+    print(
+        "\n3. Can we choose y ourselves?",
+        "bound = Abs(x, supported(pair, x))",
+        "supported is our promise that x is the only name pair depends on.",
+        "After Abs binds x, support lists the remaining outside names.",
+        sep="\n",
+    )
     print('support(bound)  gives', support(bound), '  an empty set')
     print('No other name can be confused with y here, so open_at allows it.')
     print('renamed = bound.open_at(y)')
@@ -84,11 +94,14 @@ def main() -> dict[str, object]:
     # data separately so the library can replace it without rewriting code.
     explicit = closure(lambda saved, arg: (saved, arg), x)
     with_number = Abs(x, explicit).instantiate(42)
-    print('\n4. What if you want the number 42 in the first slot?')
-    print('Make the remembered value explicit. closure supplies saved for you.')
-    print('explicit = closure(lambda saved, arg: (saved, arg), x)')
-    print('with_number = Abs(x, explicit).instantiate(42)')
-    print('instantiate fills the slot with data. You supply only the second item.')
+    print(
+        "\n4. What if you want the number 42 in the first slot?",
+        "Make the remembered value explicit. closure supplies saved for you.",
+        "explicit = closure(lambda saved, arg: (saved, arg), x)",
+        "with_number = Abs(x, explicit).instantiate(42)",
+        "instantiate fills the slot with data. You supply only the second item.",
+        sep="\n",
+    )
     print('with_number("hello")  gives', with_number("hello"))
 
     # Deliberately reuse x in two roles. The inner binder owns the x
@@ -97,18 +110,21 @@ def main() -> dict[str, object]:
     form = Abs(field, Abs(x, (x, field)))
     filled_pair = form.instantiate(pair)
     ticket, (marker, incoming) = filled_pair.open()
-    print('\n5. Can a whole function fill a slot?')
-    print('A ticket system stores a ticket ID and a function to call later.')
-    print('The function pair already remembers x. What if we use that same')
-    print('x as the placeholder for the ticket ID?')
-    print('field = Name("callback")')
-    print('form = Abs(field, Abs(x, (x, field)))')
-    print('Read from the inside out. The tuple holds the ID and the function.')
-    print('The inner Abs binds x. The outer Abs lets us fill field first.')
-    print('filled_pair = form.instantiate(pair)')
-    print('We supplied pair without calling it. Now open the remaining Abs.')
-    print('ticket, (marker, incoming) = filled_pair.open()')
-    print('ticket is a fresh ID. marker is the first item in the tuple.')
+    print(
+        "\n5. Can a whole function fill a slot?",
+        "A ticket system stores a ticket ID and a function to call later.",
+        "The function pair already remembers x. What if we use that same",
+        "x as the placeholder for the ticket ID?",
+        'field = Name("callback")',
+        "form = Abs(field, Abs(x, (x, field)))",
+        "Read from the inside out. The tuple holds the ID and the function.",
+        "The inner Abs binds x. The outer Abs lets us fill field first.",
+        "filled_pair = form.instantiate(pair)",
+        "We supplied pair without calling it. Now open the remaining Abs.",
+        "ticket, (marker, incoming) = filled_pair.open()",
+        "ticket is a fresh ID. marker is the first item in the tuple.",
+        sep="\n",
+    )
     print('marker == ticket and ticket != x  gives', marker == ticket and ticket != x)
     print('Which ID does the incoming function remember? Call it to find out.')
     print('incoming(ticket) == (x, ticket)  gives', incoming(ticket) == (x, ticket))

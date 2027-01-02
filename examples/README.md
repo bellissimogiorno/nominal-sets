@@ -22,7 +22,9 @@ Open a terminal in the folder containing `pyproject.toml`. It is one level above
 | See the choices | `python3 -m examples --list` | `py -3 -m examples --list` |
 | Watch all twenty | `python3 -m examples --all` | `py -3 -m examples --all` |
 
-**Already installed Nominal Sets?** The wheel gives you the library. Try `python -m nominal_sets` and the [library recipes](../README.md#try-it-in-python). For these lessons use the repository or matching source archive, which includes the [examples package](__init__.py) and [lesson runner](__main__.py).
+Choose by name or number in the `--list` catalogue. For example, `python3 -m examples 2 --shell` opens the same lesson as `python3 -m examples functions --shell`.
+
+**Already installed Nominal Sets?** The wheel gives you the library. Try `python -m nominal_sets --demo` for a round trip, `python -m nominal_sets` for help and the [library recipes](../README.md#try-it-in-python). For these lessons use the repository or matching source archive, which includes the [examples package](__init__.py) and [lesson runner](__main__.py).
 
 ## Choose a script
 
@@ -612,6 +614,8 @@ Try `print(explain("bbba"))` to locate the remaining error. The assertion in `ch
 
 The command `python -m examples` runs [`examples/__main__.py`](__main__.py), which selects [route.py](route.py). Find `make_route()` in that file. It makes one marker called `start` and uses it twice. The spelling inside quotation marks on the button is an ordinary Python string.
 
+When you follow `main()`, look for two kinds of `print` call. In `print('route.instantiate("home")')` the quotes tell Python to display the code so you can try it. The next line, `print(route.instantiate("home"))`, runs the calculation and shows its result. Longer explanations use `sep="\n"` to display each string on a separate line.
+
 | In the program | What Python has | What to try |
 |---|---|---|
 | `start` | A `Name` object that marks a place to fill in | Compare it to another `Name("start")`. |
@@ -756,6 +760,20 @@ Both machines below accept `aba`. Changing just the last letter to `b` lets you 
 ```
 
 Type `exit()` to return to the terminal. Try `pi.py` and then `pi_fm.py` for two views of the same process language. The first explores internal communication. The second shows what an outside listener can observe.
+
+## Reuse a lesson in your own project
+
+With [the library installed](#install-for-your-own-programs), copy [route.py](route.py) into your project folder. Open the Python interpreter that has Nominal Sets installed, starting in that folder. If you used the handover’s installation commands, leave off `-I` for this step so that Python can find the local `route.py`. Import the function that builds the journey.
+
+```python
+from route import make_route
+marker, journey = make_route()
+print(journey.instantiate("library"))
+```
+
+You should see `{'hops': ['library', 'park', 'library'], 'button': 'start'}`. The import itself prints nothing. To watch the whole demonstration in the same session, type `import route` and then `objects = route.main()`.
+
+You can import 16 lessons this way. Keep the checkout for `shifts.py`, `rotation.py` and `checkpoints.py`, which share a name checker, and for `aliases.py`, which uses Binding Check. To launch any lesson as a script or use `--shell`, keep the [runner](__main__.py) and the rest of the checkout together.
 
 ## If a command fails
 

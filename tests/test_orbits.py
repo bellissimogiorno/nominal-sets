@@ -55,13 +55,30 @@ class Representatives(unittest.TestCase):
     def test_invalid_sort_is_rejected_even_without_rules(self):
         for sort, error in (("", ValueError), (0, TypeError)):
             with self.subTest(sort=sort):
-                with self.assertRaises(error):
-                    OrbitMap(sort=sort)
+                self.assertRaises(error, OrbitMap, sort=sort)
                 with self.assertRaises(error):
                     list(orbit_representatives([], sort=sort))
 
 
 class TotalOrbitMaps(unittest.TestCase):
+    def test_sequence_rules_keep_fixed_sorts_and_copy_mutable_answers(self):
+        from nominal_sets import Permutation, orbit_key
+
+        x, y, z = Name("x"), Name("x"), Name("x", sort="type")
+        for seq in (tuple, list):
+            key, query = seq((x, z, y, x)), seq((y, z, x, y))
+            self.assertEqual(orbit_key(key, sort="default"), (
+                ("variable", "default", 0), ("variable", "default", 1),
+                (seq, (0, z, 1, 0))))
+            rule = OrbitMap([(key, [y, z, y, x])], sort="default")
+            answer = rule[query]
+            self.assertEqual(answer, [x, z, x, y])
+            answer.clear()
+            self.assertEqual(rule[query], [x, z, x, y])
+            swapped = Permutation.from_partial({x: y, y: x}).apply(key)
+            self.assertEqual(swapped, query)
+            self.assertIs(type(swapped), seq)
+
     def test_never_unpack_strings_or_dictionary_keys_as_rules(self):
         x, y = Name(), Name()
         for bad in (["ab"], [{"x": True, "y": False}], {("a", 1)}, [[x]],
@@ -114,8 +131,7 @@ class TotalOrbitMaps(unittest.TestCase):
 
     def test_default_and_results_must_be_equivariant(self):
         x, y = Name(), Name()
-        with self.assertRaisesRegex(ValueError, "default"):
-            OrbitMap(default=Abs(x, y))
+        self.assertRaisesRegex(ValueError, "default", OrbitMap, default=Abs(x, y))
         fallback = Abs(x, x)
         table = OrbitMap([(x, x)], default=fallback)
         self.assertEqual(table["missing"], fallback)
@@ -142,8 +158,7 @@ class TotalOrbitMaps(unittest.TestCase):
         self.assertIs(table[y, b], a)
         with self.assertRaises(ValueError):
             table[x, b] = y
-        with self.assertRaises(ValueError):
-            OrbitMap(default=x, sort="term")
+        self.assertRaises(ValueError, OrbitMap, default=x, sort="term")
 
     def test_no_mutable_alias_to_a_rule_or_its_default(self):
         x, y = Name(), Name()

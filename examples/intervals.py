@@ -105,10 +105,13 @@ def main() -> dict[str, object]:
     print("A booking app already checked yesterday's timetable. Today the rooms")
     print("have new IDs and the times have changed. Can we reuse the result?")
 
-    print("\n1. Spot a double booking.")
-    print("from nominal_sets import Name")
-    print('hall, lab = Name("hall"), Name("lab")')
-    print("old = [(hall, 9, 11), (hall, 10, 12)]")
+    print(
+        "\n1. Spot a double booking.",
+        "from nominal_sets import Name",
+        'hall, lab = Name("hall"), Name("lab")',
+        "old = [(hall, 9, 11), (hall, 10, 12)]",
+        sep="\n",
+    )
     hall, lab = Name("hall"), Name("lab")
     old = [(hall, 9, 11), (hall, 10, 12)]
     print("Each tuple gives a room ID, a start and an end. Reuse the ID")
@@ -123,10 +126,13 @@ def main() -> dict[str, object]:
     print("Give them ranks 0, 1, 2, 3. The first booking spans ranks 0 to 2.")
     print("ranked(old) == ((hall, 0, 2), (hall, 1, 3)) gives",
           ranked(old) == ((hall, 0, 2), (hall, 1, 3)))
-    print("The new times 2, 4, 5, 8 give the same ranks. The room changed.")
-    print("from nominal_sets import orbit_key")
-    print("orbit_key compares IDs up to renaming and keeps ordinary numbers fixed.")
-    print("schedule_key uses orbit_key on the ranked bookings.")
+    print(
+        "The new times 2, 4, 5, 8 give the same ranks. The room changed.",
+        "from nominal_sets import orbit_key",
+        "orbit_key compares IDs up to renaming and keeps ordinary numbers fixed.",
+        "schedule_key uses orbit_key on the ranked bookings.",
+        sep="\n",
+    )
     print("schedule_key(old) == schedule_key(new) gives",
           schedule_key(old) == schedule_key(new))
 

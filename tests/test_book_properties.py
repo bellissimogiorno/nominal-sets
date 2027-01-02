@@ -33,7 +33,7 @@ def identities(count):
 
 
 if find_spec("hypothesis") is not None:
-    from hypothesis import given, strategies as st
+    from hypothesis import example, given, strategies as st
 
     # Shrink small integers rather than generated Name identities. A repeated
     # integer becomes the same object every time it occurs in this example.
@@ -41,6 +41,12 @@ if find_spec("hypothesis") is not None:
     triple = st.tuples(letter, letter, letter)
 
     class BookProperties(unittest.TestCase):
+        # The transition tables can be reused. Each run has its own state.
+        # Build them once and check that each word starts from the initial state.
+        triples = rota_checker()
+        adjacent = adjacent_checker()
+
+        @example(log=[0, 3, 5, 5, 1, 4, 3, 1, 1, 1])
         @given(st.lists(letter, max_size=100))
         def test_rule_agrees_with_every_triple_in_the_original_log(self, log):
             ids = identities(6)
@@ -48,8 +54,8 @@ if find_spec("hypothesis") is not None:
                            for x, y, z in zip(log, log[1:], log[2:]))
             rota = [ids[i] for i in log]
             self.assertEqual(valid_rota(rota), expected)
-            self.assertEqual(rota_checker().accepts(iter(rota)), expected)
-            self.assertEqual(adjacent_checker().accepts(iter(rota)),
+            self.assertEqual(self.triples.accepts(iter(rota)), expected)
+            self.assertEqual(self.adjacent.accepts(iter(rota)),
                              all(x != y for x, y in zip(log, log[1:])))
 
         @given(st.tuples(letter, letter, letter, letter), letter, letter)
@@ -105,11 +111,9 @@ if find_spec("hypothesis") is not None:
         def test_witness_cannot_hide_a_missing_or_duplicate_parcel(self, order, j):
             loaded = identities(len(order))
             unloaded = [loaded[i] for i in order]
-            with self.assertRaises(ValueError):
-                reversed_pair(loaded, unloaded + [unloaded[j]])
+            self.assertRaises(ValueError, reversed_pair, loaded, unloaded + [unloaded[j]])
             del unloaded[j]
-            with self.assertRaises(ValueError):
-                reversed_pair(loaded, unloaded)
+            self.assertRaises(ValueError, reversed_pair, loaded, unloaded)
 
         @given(st.lists(letter, max_size=60))
         def test_stack_and_middle_agree_with_reversing_the_trail(self, log):
@@ -149,8 +153,7 @@ if find_spec("hypothesis") is not None:
             moves = [(ids[i], ids[j], n) for i, j, n in rows]
             net = net_changes(moves)
             self.assertEqual(sum(n for _, n in net), 0)
-            with self.assertRaises(ValueError):
-                plan_transfers(net + ((ids[0], -1),))
+            self.assertRaises(ValueError, plan_transfers, net + ((ids[0], -1),))
 
         @given(st.lists(st.tuples(letter, st.integers(-20, 20), st.integers(1, 20)), max_size=12))
         def test_overlaps_survive_room_renaming_and_nonlinear_retiming(self, rows):

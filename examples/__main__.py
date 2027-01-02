@@ -16,39 +16,45 @@ import sys
 HERE = Path(__file__).resolve().parent
 PYTHON = "py -3" if sys.platform == "win32" else "python3"
 DEMOS = {
-    "route": "Start here. Change two stops in a list and leave a button label alone.",
+    "route": "Start here. Change two stops. Keep the button label.",
     "functions": "Change a value remembered by a Python function.",
-    "private_graph": "Reuse a path twice. Which stops should the two paths share?",
-    "assembly": "Trace a tiny program that stores two numbers and swaps their names.",
+    "private_graph": "Reuse a path twice. Which stops should stay shared?",
+    "assembly": "Store two numbers, then swap their register names.",
     "automata": "Which session ID did a log checker forget?",
     "shifts": "How soon can two workers return in the opposite order?",
     "rotation": "Do two cameras see the same repeating signal?",
     "parcels": "Which pair of parcels came out in the opposite order?",
     "checkpoints": "Did the hikers retrace their steps? Compare two scanners.",
     "balances": "Move crates between depots and check that none disappear.",
-    "intervals": "Can a booking app reuse an earlier check for room clashes?",
+    "intervals": "Can a booking app reuse a check for room clashes?",
     "logic": "Test a rule for infinitely many possible names.",
     "idealised_eutxo": "A counter reads 7. Can a transaction change it to 9?",
-    "pi": "Send a private reply, then let two senders race for one receiver.",
+    "pi": "Send a private reply. Race two senders for one receiver.",
     "pi_fm": "Can a listener tell whether a sender reused an address?",
-    "untyped_lambda": "Give a function two inputs and see how it keeps the first.",
+    "untyped_lambda": "Give a function two inputs. How does it keep the first?",
     "system_f": "Check what a function can accept, then calculate 2 + 3.",
-    "no_lf": "Count back to a variable with de Bruijn indices. Use a ticket once.",
-    "loop": "Which 2 stops the loop? Why can one edit give 8, 16 or 32?",
-    "aliases": "Who manages whom? Swap two SQL aliases and try all 16 ways to reconnect four reads.",
+    "no_lf": "Find a variable by de Bruijn index. Use a ticket once.",
+    "loop": "Which 2 stops the loop? Can one edit give 8, 16 or 32?",
+    "aliases": "Who manages whom? Swap SQL aliases. Try all 16 choices.",
 }
 
 
+# Insertion order defines lesson numbers for both launchers.
+BY_NUMBER = {str(n): name for n, name in enumerate(DEMOS, 1)}
+SHORTCUTS = {"sql": "aliases", "who manages whom": "aliases", "which 2 stops the loop": "loop"}
+
+
 def lesson_name(value):
-    """Use the same name lookup in the source catalogue and handover."""
+    """Accept names, script filenames, lesson numbers and the two puzzle titles."""
     if value is None:
         return "route"
-    name = value.removesuffix(".py").replace("-", "_")
-    if name.lower() in {"aliases", "sql", "20", "lesson 20", "who manages whom", "who manages whom?"}:
-        return "aliases"
-    if name.lower() in {"loop", "19", "lesson 19", "which 2 stops the loop", "which 2 stops the loop?"}:
-        return "loop"
-    return name
+    name = value.strip().lower().removesuffix(".py").replace("-", "_")
+    key = name.removeprefix("lesson ")
+    return BY_NUMBER.get(key) or SHORTCUTS.get(name.removesuffix("?"), name)
+
+
+def catalogue():
+    return "\n".join(f"{name:18} {n:>2}  {DEMOS[name]}" for n, name in BY_NUMBER.items())
 
 
 def shell(lesson, objects):
@@ -94,9 +100,10 @@ def _parser(**options):
     return parser, action
 
 
-def _run_lesson(lesson, *, interactive, directory, program=None):
+def _run_lesson(name, *, interactive, directory, program=None):
     """Run main exactly once, with the same signposts for every way in."""
-    name = Path(lesson["__file__"]).stem
+    # A later import at the prompt must reuse these same objects.
+    lesson = vars(import_module(f"examples.{name}"))
     print(f"\n--- {name} ---")
     print(f"Running {directory}/{name}.py")
     print("Open that file at main() to follow along.\n")
@@ -148,46 +155,32 @@ def _check_loaded_package(expected, filename, package="nominal_sets"):
                                       str(filename), *sys.argv[1:]]))
 
 
-def _check_sql_imports(filename):
-    """Keep the SQL exercise and its source-only checker in the same checkout."""
-    for package, relative in (
-        ("optional", "optional/__init__.py"),
-        ("optional.bindingcheck", "optional/bindingcheck/__init__.py"),
-        ("optional.bindingcheck.core", "optional/bindingcheck/core.py"),
-        ("optional.bindingcheck.sql", "optional/bindingcheck/sql.py"),
-    ):
-        expected = HERE.parent / relative
-        if not expected.is_file():
-            raise SystemExit(f"Incomplete source tree. Restore {expected}.")
-        _check_loaded_package(expected, filename, package)
+def _local_module(filename, name, path):
+    if not path.is_file():
+        raise SystemExit(f"Incomplete source tree. Restore {path}.")
+    _check_loaded_package(path, filename, name)
 
 
 def _use_source(filename):
     """Keep a partial checkout from silently falling back to an older installation."""
     source = HERE.parent / "src"
-    expected = source / "nominal_sets" / "__init__.py"
-    if not expected.is_file():
-        raise SystemExit(f"Incomplete source tree. Restore {expected}.")
-    _check_loaded_package(expected, filename)
+    _local_module(filename, "nominal_sets", source / "nominal_sets/__init__.py")
     sys.path.insert(0, str(source))
 
 
 def _check_examples(filename, names):
-    """A startup import can override even a checkout at the front of sys.path."""
-    expected = HERE / "__init__.py"
-    if not expected.is_file():
-        raise SystemExit(f"Incomplete source tree. Restore {expected}.")
-    _check_loaded_package(expected, filename, "examples")
+    """The lessons and their SQL checker must all come from this checkout."""
+    # A launch by path also needs the project root for imports from examples.
+    sys.path.insert(0, str(HERE.parent))
+    _local_module(filename, "examples", HERE / "__init__.py")
     for name in names:
-        path = HERE / f"{name}.py"
-        if not path.is_file():
-            raise SystemExit(f"Incomplete source tree. Restore {path}.")
-        _check_loaded_package(path, filename, f"examples.{name}")
-
-
-def load_lesson(name):
-    """Keep the prompt and a later import of the same lesson on one module."""
-    return vars(import_module(f"examples.{name}"))
+        _local_module(filename, f"examples.{name}", HERE / f"{name}.py")
+    if "aliases" in names:
+        optional = HERE.parent / "optional"
+        _local_module(filename, "optional", optional / "__init__.py")
+        _local_module(filename, "optional.bindingcheck", optional / "bindingcheck/__init__.py")
+        for name in ("core", "sql"):
+            _local_module(filename, f"optional.bindingcheck.{name}", optional / f"bindingcheck/{name}.py")
 
 
 def run_script(filename):
@@ -207,10 +200,14 @@ def run_script(filename):
     from importlib.metadata import PackageNotFoundError, distribution
     from importlib.util import find_spec
 
-    root = HERE.parent
-    sys.path.insert(0, str(root))
     _check_examples(filename, (name,))
-    expected = (root / "VERSION").read_text(encoding="ascii").strip()
+    version = HERE.parent / "VERSION"
+    try:
+        expected = version.read_text(encoding="ascii").strip()
+    except (OSError, UnicodeError):
+        expected = ""
+    if not expected:
+        raise SystemExit(f"Incomplete source tree. Restore {version} from the same release.")
     try:
         package = distribution("nominal-sets")
     except PackageNotFoundError:
@@ -231,63 +228,66 @@ def run_script(filename):
         _use_source(filename)
         if reason:
             print(reason, "Using the local src/ folder.", file=sys.stderr)
-    if name == "aliases":
-        _check_sql_imports(filename)
-    _run_lesson(load_lesson(name), interactive=args.shell, directory=HERE.as_posix())
+    _run_lesson(name, interactive=args.shell, directory=HERE.as_posix())
 
 
 def main():
     """Run the catalogue using the checkout beside these examples."""
     program = f"{PYTHON} -m examples"
-    directory = "examples"
-    catalogue = "\n".join(f"{name:18} {topic}" for name, topic in DEMOS.items())
     parser, action = _parser(
         prog=program, formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=f"Run a lesson offline, without installing anything.\n"
-                    f"Start with {directory}/route.py. Open it at main() as you read.",
+        description="Run a lesson offline, without installing anything.\n"
+                    "Start with examples/route.py. Open it at main() as you read.",
         epilog=f"""Try these commands, one at a time.
-  {program}                    Fill in two stops in a list.
+  {program}                    Fill in two stops in a dictionary.
   {program} --shell            Try your own stops at a Python prompt.
   {program} --list             See what each lesson teaches.
   {program} functions --shell  Experiment with a real Python closure.
   {program} loop --shell       Which 2 stops the loop? No ONNX needed.
   {program} aliases --shell    Did a SQL edit swap two people?
 
-Choose a lesson with {program} NAME --shell
-{catalogue}""",
+Choose a lesson by name or number with {program} NAME --shell
+{catalogue()}""",
     )
-    parser.add_argument("example", nargs="?", help="lesson name from --list (default: route)")
+    parser.add_argument("lesson", nargs="?", help="name or number from --list (default: route)")
     action.add_argument("--list", action="store_true", help="list examples with descriptions")
     action.add_argument("--all", action="store_true", help=f"run all {len(DEMOS)} examples")
     if Path.cwd() != HERE.parent:
         print(f"For the paths and commands below, open a terminal beside pyproject.toml in\n  {HERE.parent}")
     args = parser.parse_args()
-    if args.example is not None and (args.list or args.all):
+    if args.lesson is not None and (args.list or args.all):
         parser.error(f"Choose a single lesson with {program} functions or {program} functions --shell.")
-    if args.list:
-        print(f"Choose a lesson by name. For example, run {program} functions --shell")
-        print(catalogue)
-        return
+    names = choose_lessons(parser, args)
+    if names:
+        _check_examples(__file__, names)
+        _use_source(__file__)
+        run_lessons(names, interactive=args.shell, directory="examples", program=program)
 
-    name = lesson_name(args.example)
+
+def choose_lessons(parser, args):
+    """Handle listings and typos before either launcher needs a library or cache."""
+    program = parser.prog
+    if args.list:
+        print(f"Choose by name or number. Try {program} functions --shell (lesson 2).")
+        print(catalogue())
+        return ()
+
+    name = lesson_name(args.lesson)
     if name not in DEMOS:
         from difflib import get_close_matches
 
         match = get_close_matches(name, DEMOS, n=1, cutoff=0.5)
         option = " --shell" if args.shell else ""
         hint = f" Try {program} {match[0]}{option}." if match else ""
-        parser.error(f"Unknown example {args.example!r}.{hint} Run {program} --list to see the examples.")
-    # A launch by path also needs the project root for imports from examples.
-    sys.path.insert(0, str(HERE.parent))
-    _use_source(__file__)
-    if args.all or name == "aliases":
-        _check_sql_imports(__file__)
-    names = DEMOS if args.all else (name,)
-    _check_examples(__file__, names)
-    for example in names:
-        lesson = load_lesson(example)
-        _run_lesson(lesson, interactive=args.shell, directory=directory, program=program)
-    if not args.shell:
+        parser.error(f"Unknown lesson {args.lesson!r}.{hint} Run {program} --list to see the choices.")
+    return tuple(DEMOS) if args.all else (name,)
+
+
+def run_lessons(names, *, interactive, directory, program):
+    """Use the same prompts with the checkout and the verified handover wheel."""
+    for name in names:
+        _run_lesson(name, interactive=interactive, directory=directory, program=program)
+    if not interactive:
         print(f"Choose another lesson with {program} --list. Walkthroughs in {directory}/README.md.")
 
 

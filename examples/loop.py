@@ -100,17 +100,22 @@ def main() -> dict[str, object]:
     renamed = condition("p_N", "p_p_N", "p_p_N")
     captured = condition("p_N", "p_p_N", "p_N")
 
-    print("Which 2 stops the loop?")
-    print("Two functions, old_limit and new_limit, both end with return p_N.")
-    print("In old_limit, p_N is always 2. In new_limit, p_N is your input.")
+    print(
+        "Which 2 stops the loop?",
+        "Two functions, old_limit and new_limit, both end with return p_N.",
+        "In old_limit, p_N is always 2. In new_limit, p_N is your input.",
+        sep="\n",
+    )
     print("old_limit(2), new_limit(2)  give", (old_limit(2), new_limit(2)))
     print("old_limit(3), new_limit(3)  give", (old_limit(3), new_limit(3)))
-    print()
-    print("The original (before) and the correct rename (renamed) use the fixed 2.")
-    print("The faulty rename (captured) uses your input.")
-    print("Start at 2. Each pass doubles the value. Passes 0, 1 and 2 give 4, 8 and 16.")
-    print("The limit is the last pass number for the inputs below.")
-    print(" N    before    renamed    captured")
+    print(
+        "\nThe original (before) and the correct rename (renamed) use the fixed 2.",
+        "The faulty rename (captured) uses your input.",
+        "Start at 2. Each pass doubles the value. Passes 0, 1 and 2 give 4, 8 and 16.",
+        "The limit is the last pass number for the inputs below.",
+        " N    before    renamed    captured",
+        sep="\n",
+    )
     for n in (2, 1, 0, 3):
         print(f"{n:2}  {run(before, n):8}  {run(renamed, n):9}  {run(captured, n):10}")
 

@@ -96,33 +96,25 @@ class Translation(TestCase):
         for context, error in (([x, x], ValueError), ([x, 0], TypeError),
                                ({x}, TypeError), ("bad", TypeError)):
             with self.subTest(context=context):
-                with self.assertRaises(error):
-                    from_indices(Lit(0), context)
-                with self.assertRaises(error):
-                    to_indices(Lit(0), context)
-        with self.assertRaisesRegex(ValueError, "Free name"):
-            to_indices(x, [x.fresh()])
-        with self.assertRaisesRegex(ValueError, "Unbound index"):
-            from_indices(ILam(BASE, Index(1)))
+                self.assertRaises(error, from_indices, Lit(0), context)
+                self.assertRaises(error, to_indices, Lit(0), context)
+        self.assertRaisesRegex(ValueError, "Free name", to_indices, x, [x.fresh()])
+        self.assertRaisesRegex(ValueError, "Unbound index", from_indices, ILam(BASE, Index(1)))
         with self.assertRaisesRegex(ValueError, "Unbound index"):
             from_indices(IApp(ILam(BASE, Index(0)), Index(0)))
 
     def test_reject_mixed_representations_and_invalid_constants(self):
         for construct in (Index, Lit):
-            with self.assertRaises(ValueError):
-                construct(-1)
+            self.assertRaises(ValueError, construct, -1)
             for n in (True, 1.0, "1"):
-                with self.assertRaises(TypeError):
-                    construct(n)
+                self.assertRaises(TypeError, construct, n)
         x = Name()
         for build in (lambda: App(x, Index(0)), lambda: IApp(x, Index(0)),
                       lambda: Lam(BASE, Abs(x, Index(0))), lambda: Lam(BASE, x),
                       lambda: ILam(BASE, x), lambda: Arrow(BASE, Lit(0)),
                       lambda: to_indices(Index(0)), lambda: from_indices(x)):
-            with self.assertRaises(TypeError):
-                build()
-        with self.assertRaises(ValueError):
-            ILam(BASE, Index(0), "")
+            self.assertRaises(TypeError, build)
+        self.assertRaises(ValueError, ILam, BASE, Index(0), "")
 
     def test_deep_indices_and_typing(self):
         # λf1 ... fn. f1 (... (fn 0)) needs all n linear parameters.
@@ -182,8 +174,7 @@ class LinearEvaluation(TestCase):
         self.assertEqual(context, {x: BASE})
         arrow = Arrow(BASE, BASE)
         self.assertEqual(type_of(App(x, identity), {x: Arrow(arrow, BASE)}), BASE)
-        with self.assertRaisesRegex(TypingError, "Unused parameter"):
-            type_of(Lam(BASE, Abs(x, identity)))
+        self.assertRaisesRegex(TypingError, "Unused parameter", type_of, Lam(BASE, Abs(x, identity)))
 
     def test_linearity_is_stronger_than_support(self):
         f = Name()
@@ -192,10 +183,8 @@ class LinearEvaluation(TestCase):
         twice = App(f, once)
         self.assertEqual(support(once), support(twice))
         self.assertEqual(type_of(once, context), BASE)
-        with self.assertRaisesRegex(TypingError, "already consumed"):
-            type_of(twice, context)
-        with self.assertRaisesRegex(TypingError, "Unused input"):
-            type_of(Lit(0), context)
+        self.assertRaisesRegex(TypingError, "already consumed", type_of, twice, context)
+        self.assertRaisesRegex(TypingError, "Unused input", type_of, Lit(0), context)
         # Reject an ill-typed term before exposing even the first step.
         with self.assertRaisesRegex(TypingError, "already consumed"):
             next(reductions(Lam(context[f], Abs(f, twice))))
@@ -207,7 +196,5 @@ class LinearEvaluation(TestCase):
             with self.assertRaises(TypingError):
                 next(reductions(term))
         for context in ({x: 2}, {"x": BASE}, [(x, BASE)]):
-            with self.assertRaises(TypeError):
-                type_of(x, context)
-        with self.assertRaises(TypeError):
-            type_of(Index(0))
+            self.assertRaises(TypeError, type_of, x, context)
+        self.assertRaises(TypeError, type_of, Index(0))

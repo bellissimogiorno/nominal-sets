@@ -30,7 +30,7 @@ from typing import Literal, TypeAlias
 
 from . import Abs, CaptureError, Name, alpha_eq, substitute_many, support
 from ._core import _natural, _restore, _syntax
-from ._tree import _outer_frames, _run
+from ._tree import _head, _run
 from .debruijn import Scope, _UnboundName, _encode, _stack
 from .no_lf import TypingError
 
@@ -297,7 +297,9 @@ def check(term: object, expected: object,
         raise TypingError("Unused linear input")
 
 
-_ELIMINATIONS = (App, Proj)  # Both ask for the head of a subterm.
+def _beta(binding: Abs, call: App) -> object:
+    # Looking through the argument at every identity would be quadratic.
+    return call.argument if binding._body is binding._name else binding.instantiate(call.argument)
 
 
 def whnf(term: object, *, max_steps: int = 100) -> object:
@@ -308,34 +310,10 @@ def whnf(term: object, *, max_steps: int = 100) -> object:
     order. A finite bound is needed because raw syntax can diverge.
     """
     _natural(max_steps, "max_steps")
-    frames: list[App | Proj] = []
-    while True:
-        head = term
-        while isinstance(head, _ELIMINATIONS):
-            frames.append(head)
-            head = head.function if isinstance(head, App) else head.pair
-        if not frames:
-            return term
-        # An application needs a lambda. A projection needs a pair.
-        call = isinstance(frames[-1], App)
-        if not isinstance(head, Abs if call else Pair):
-            # A neutral head leaves its arguments and projections pending.
-            # If the whole chain is intact, return it without rebuilding.
-            if frames[0] is term:
-                return term
-            for op in _outer_frames(frames, term, _ELIMINATIONS):
-                term = App(term, op.argument) if isinstance(op, App) else Proj(op.side, term)
-            return term
-        if max_steps == 0:
-            raise RuntimeError("LF head reduction step limit reached")
-        frame = frames.pop()
-        max_steps -= 1
-        if call:
-            # The identity returns its argument untouched. Looking through
-            # it on every step would scan a long chain quadratically.
-            term = frame.argument if head._body is head._name else head.instantiate(frame.argument)
-        else:
-            term = head.left if frame.side == "fst" else head.right
+    if not isinstance(term, (App, Proj)):
+        return term
+    return _head(term, max_steps, App, Abs, _beta, projection=Proj, pair=Pair,
+                 limit="LF head reduction step limit reached")
 
 
 def abstract_pattern(rhs: object, parameters: Sequence[Name], *,

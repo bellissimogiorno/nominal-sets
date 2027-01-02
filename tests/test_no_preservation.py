@@ -35,10 +35,8 @@ class Preservation(TestCase):
         # The outer slot holds f. The inner slot, #0, holds its hypothesis.
         tree = debruijn.encode(proof_syntax(derive(term)))
         self.assertEqual(display(tree), "(ofLam (λ. (λ. ((ofApp #0) (ofLit 0)))))")
-        with self.assertRaisesRegex(TypeError, "typing derivation"):
-            proof_syntax(term)
-        with self.assertRaisesRegex(TypeError, "indexed term"):
-            display(debruijn.Scope(False))
+        self.assertRaisesRegex(TypeError, "typing derivation", proof_syntax, term)
+        self.assertRaisesRegex(TypeError, "indexed term", display, debruijn.Scope(False))
 
     def test_no_example_has_the_expected_derivations(self):
         f, x, hf, hx = Name("f"), Name("x"), hypothesis(), hypothesis()
@@ -144,28 +142,20 @@ class Preservation(TestCase):
         switched = OfApp(hg, OfApp(hf, OfLit(0)))
         self.assertEqual(free_counts(proof), free_counts(switched))
         for fake in (switched, OfApp(hf, OfApp(hf, OfLit(0))), OfApp(hf, OfApp(hg, OfLit(1)))):
-            with self.assertRaises(TypingError):
-                verify(term, fake, context)
+            self.assertRaises(TypingError, verify, term, fake, context)
         with self.assertRaises(TypingError):
             next(preservation(program(), OfLit(0)))
 
     def test_bad_hypotheses_and_unused_parameters(self):
         x, y, h = Name(), Name(), hypothesis()
-        with self.assertRaises(TypingError):
-            derive(App(x, y), {x: (Arrow(BASE, BASE), h), y: (BASE, h)})
-        with self.assertRaises(TypingError):
-            derive(Lam(BASE, Abs(x, Lit(0))))
+        self.assertRaises(TypingError, derive, App(x, y), {x: (Arrow(BASE, BASE), h), y: (BASE, h)})
+        self.assertRaises(TypingError, derive, Lam(BASE, Abs(x, Lit(0))))
         for context in ([x], {x: BASE}, {x: (BASE, y)}):
-            with self.assertRaises(TypeError):
-                derive(x, context)
-        with self.assertRaises(TypeError):
-            OfLam(Abs(x, h))
-        with self.assertRaises(TypeError):
-            OfLam(Abs(x, Abs(y, y)))
-        with self.assertRaises(TypeError):
-            OfApp(h, Lit(0))
-        with self.assertRaises(TypeError):
-            OfLit(False)
+            self.assertRaises(TypeError, derive, x, context)
+        self.assertRaises(TypeError, OfLam, Abs(x, h))
+        self.assertRaises(TypeError, OfLam, Abs(x, Abs(y, y)))
+        self.assertRaises(TypeError, OfApp, h, Lit(0))
+        self.assertRaises(TypeError, OfLit, False)
 
     def test_deep_evaluation_frames_and_binders(self):
         x = Name()

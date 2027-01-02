@@ -30,18 +30,20 @@ def run(filename=None, doc=None):
     # Never report results from that copy as evidence about this checkout.
     packages = {"nominal_sets": ROOT / "src/nominal_sets", "tests": ROOT / "tests",
                 "examples": ROOT / "examples", "optional": ROOT / "optional"}
-    for folder in (packages["nominal_sets"], packages["tests"]):
-        expected = folder / "__init__.py"
-        if not expected.is_file():
-            parser.error(f"No tests ran. Incomplete source tree. Restore {expected}.")
+    required = ["src/nominal_sets/__init__.py", "tests/__init__.py"]
+    full = name is None and (ROOT / "tools/run_suite.py").is_file()
     # Without the package markers, a second checkout later on sys.path
     # can silently supply an entire lesson or checker during discovery.
-    if name == "test_aliases" or (name is None and (ROOT / "tools/run_suite.py").is_file()):
-        for relative in ("examples/__init__.py", "examples/aliases.py", "optional/__init__.py",
+    if full or name == "test_aliases":
+        required.extend(("examples/__init__.py", "examples/aliases.py", "optional/__init__.py",
                          "optional/bindingcheck/__init__.py", "optional/bindingcheck/core.py",
-                         "optional/bindingcheck/sql.py", "tests/test_aliases.py"):
-            if not (ROOT / relative).is_file():
-                parser.error(f"No tests ran. Incomplete source tree. Restore {ROOT / relative}.")
+                         "optional/bindingcheck/sql.py", "tests/test_aliases.py"))
+    if full or name in {"test_aliases", "test_direct", "test_documentation", "test_examples",
+                        "test_installed_help", "test_loop", "test_property_runner"}:
+        required.append("tests/_checks.py")
+    for relative in required:
+        if not (ROOT / relative).is_file():
+            parser.error(f"No tests ran. Incomplete source tree. Restore {ROOT / relative}.")
     # In particular, unittest resolves a direct file as tests.<module>.
     # An unrelated package named tests can supply a passing test instead.
     for key, module in tuple(sys.modules.items()):

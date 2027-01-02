@@ -79,10 +79,8 @@ class IntervalTests(unittest.TestCase):
         for operation in (conflicts, schedule_key, ranked):
             for bad in ("", {(room, 1, 2)}, [("hall", 1, 2)], [(room, 1)],
                         [(room, True, 2)], [(room, 1, 2.5)]):
-                with self.assertRaises(TypeError):
-                    operation(bad)
+                self.assertRaises(TypeError, operation, bad)
             for start, end in ((1, 1), (2, 1)):
-                with self.assertRaisesRegex(ValueError, "before"):
-                    operation([(room, start, end)])
+                self.assertRaisesRegex(ValueError, "before", operation, [(room, start, end)])
             with self.assertRaisesRegex(ValueError, "sort"):
                 operation([(room, 1, 2), (Name(sort="other"), 2, 3)])

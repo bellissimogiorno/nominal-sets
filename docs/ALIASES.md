@@ -13,7 +13,7 @@ Choose one command for the folder you are in. Use Python 3.10 or later. On Windo
 
 The lesson prints the experiment and leaves you at a Python prompt. Try `print(candidate("abba"))` and then `print(explain("abba"))`. To leave Python, type `exit()`. No installation, database file or server is needed. The SQL checker comes with the source and handover. If you only have the wheel, you can still try the [four reads in Python](#four-reads-in-python).
 
-In a transcript, enter what follows `>>>` or `...`, preserving indentation. Press Enter on a line with just `...`. Lines without a prompt show answers. For a plain Python session outside the lesson, start beside `pyproject.toml` and enter `import sys` followed by `sys.path.insert(0, "src")` before the first import.
+In a transcript, enter what follows `>>>` or `...`, preserving indentation. Press Enter on a line with just `...`. Lines without a prompt show answers. For a plain Python session using the source checkout, start beside `pyproject.toml` and enter `import sys` followed by `sys.path.insert(0, "src")` before the first import. For the four-read exercise with an installed wheel, open Python in that environment and skip the path setup.
 
 ## One table, two roles
 
@@ -224,7 +224,7 @@ This puzzle grew out of a bug found with Nominal Sets while reviewing [a propose
 
 Both models passed ONNX’s full checks. An adapter traced the loop’s read to its definition in each model. Nominal Sets could compare those links **without running either model**.
 
-Running the models showed what a test could miss. With the loop branch selected, the starting value was always 2. Each pass doubled it. The test `i < p_N` decided whether there would be **another** pass. With a limit of 2, passes 0, 1 and 2 produced 4, 8 and 16. When the separate input `N` was **2**, both models returned **16**. When only `N` changed to **1**, the original still returned **16**. The faulty version stopped on pass 1 at **8**.
+Running the models showed what a test could miss. With the loop branch selected, the starting value was always 2. This was separate from the limit, which originally also happened to be 2. Each pass doubled it. The test `i < p_N` decided whether there would be **another** pass. With a limit of 2, passes 0, 1 and 2 produced 4, 8 and 16. When the separate input `N` was **2**, both models returned **16**. When only `N` changed to **1**, the original still returned **16**. The faulty version stopped on pass 1 at **8**.
 
 The error was in [the proposed revision](https://github.com/onnx/onnx/blob/8236805a79d8d751cb7a16282a8ae74e5bf41b1a/onnx/compose.py). Stock ONNX 1.24.0 preserved this reference in the reported test. The contributor confirmed the bug and revised the proposal. With the same settings, ONNX validation then rejected this particular name collision.
 

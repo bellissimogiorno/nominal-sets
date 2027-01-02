@@ -20,10 +20,8 @@ class AssemblyTests(unittest.TestCase):
     def test_operand_and_return_read_the_same_empty_registers(self):
         for read in (a.eval_operand, lambda operand: a.evaluate(a.Ret(operand))):
             self.assertEqual(read(a.Lit(-3)), -3)
-            with self.assertRaisesRegex(NameError, "unbound register .*missing"):
-                read(a.Var(Name("missing")))
-            with self.assertRaisesRegex(TypeError, "operand"):
-                read(0)
+            self.assertRaisesRegex(NameError, "unbound register .*missing", read, a.Var(Name("missing")))
+            self.assertRaisesRegex(TypeError, "operand", read, 0)
 
     def test_examples(self):
         direct, swapped = programs()
@@ -85,8 +83,7 @@ class AssemblyTests(unittest.TestCase):
         x = a.Var(Name("x"))
         increment = a.Add(x, a.Lit(1), Abs(x.name, a.Ret(x)))
         self.assertEqual(support(increment), {x.name})
-        with self.assertRaisesRegex(NameError, "unbound register"):
-            a.evaluate(increment)
+        self.assertRaisesRegex(NameError, "unbound register", a.evaluate, increment)
         full = a.Add(a.Lit(2), a.Lit(3), Abs(x.name, increment))
         self.assertEqual(a.evaluate(full), 6)
 
@@ -106,8 +103,7 @@ class AssemblyTests(unittest.TestCase):
         def program(rest):
             return a.Add(a.Lit(2), a.Lit(2), Abs(x.name, a.Swp(x, y, rest)))
 
-        with self.assertRaisesRegex(NameError, "unbound register .*y"):
-            a.evaluate(program(a.Ret(x)))
+        self.assertRaisesRegex(NameError, "unbound register .*y", a.evaluate, program(a.Ret(x)))
         tail = a.Add(y, a.Lit(5), Abs(x.name, a.Ret(y)))
         self.assertEqual(a.evaluate(program(tail)), 4)
         self.assertEqual(a.evaluate(a.normalise(program(tail))), 4)
@@ -122,23 +118,13 @@ class AssemblyTests(unittest.TestCase):
 
     def test_invalid_instructions_have_specific_diagnostics(self):
         x = a.Var(Name())
-        with self.assertRaisesRegex(TypeError, "integer"):
-            a.Lit(True)
-        with self.assertRaisesRegex(TypeError, "Name"):
-            a.Var("x")
-        with self.assertRaisesRegex(TypeError, "continuation"):
-            a.Add(x, x, a.Ret(x))
-        with self.assertRaisesRegex(TypeError, "register"):
-            a.Swp(x, a.Lit(1), a.Ret(x))
-        with self.assertRaisesRegex(ValueError, "sort"):
-            a.Swp(x, a.Var(Name(sort="other")), a.Ret(x))
-        with self.assertRaisesRegex(TypeError, "operand"):
-            a.Ret(1)
-        with self.assertRaisesRegex(TypeError, "operand"):
-            a.Add(x, 2, Abs(x.name, a.Ret(x)))
-        with self.assertRaisesRegex(TypeError, "continuation"):
-            a.Add(x, x, Abs(x.name, x))
-        with self.assertRaisesRegex(TypeError, "program"):
-            a.Swp(x, x, x)
-        with self.assertRaisesRegex(TypeError, "program"):
-            a.evaluate(123)
+        self.assertRaisesRegex(TypeError, "integer", a.Lit, True)
+        self.assertRaisesRegex(TypeError, "Name", a.Var, "x")
+        self.assertRaisesRegex(TypeError, "continuation", a.Add, x, x, a.Ret(x))
+        self.assertRaisesRegex(TypeError, "register", a.Swp, x, a.Lit(1), a.Ret(x))
+        self.assertRaisesRegex(ValueError, "sort", a.Swp, x, a.Var(Name(sort="other")), a.Ret(x))
+        self.assertRaisesRegex(TypeError, "operand", a.Ret, 1)
+        self.assertRaisesRegex(TypeError, "operand", a.Add, x, 2, Abs(x.name, a.Ret(x)))
+        self.assertRaisesRegex(TypeError, "continuation", a.Add, x, x, Abs(x.name, x))
+        self.assertRaisesRegex(TypeError, "program", a.Swp, x, x, x)
+        self.assertRaisesRegex(TypeError, "program", a.evaluate, 123)

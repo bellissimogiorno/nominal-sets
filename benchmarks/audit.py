@@ -179,6 +179,11 @@ def main():
     print("Peak traced bytes to match two groups of 15,000 names",
           peak_bytes(lambda source: unify(source, targets), names))
 
+    # Collecting free names and opening a fresh copy are separate costs.
+    rows = [Abs(x, (x, y, i)) for i in range(350)]
+    measure("Freshen 350 abstractions", freshen, rows)
+    measure("Freshen and open 350 abstractions", lambda v: freshen(v).open(), rows)
+
     wide = [(x, y)] * 25_000
     for operation in (support, freshen):
         print("Peak traced bytes for", operation.__name__, peak_bytes(operation, wide))

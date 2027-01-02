@@ -20,17 +20,15 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import unittest
+from unittest.mock import patch
 
 import nominal_sets
+from tests._checks import CommandCase, EXAMPLES, ROOT, capture, lesson_section
 
-
-ROOT = Path(__file__).resolve().parents[1]
-EXAMPLES = ROOT / "examples"
 SCRIPTS = sorted(p for p in EXAMPLES.glob("*.py") if not p.stem.startswith("_"))
 
 
-class ExampleScripts(unittest.TestCase):
+class ExampleScripts(CommandCase):
     def test_add_works_before_either_numeral_is_known(self):
         # Reversing operands or decoding and adding in Python can give
         # the right answer on every pair of literal numerals.
@@ -99,14 +97,26 @@ class ExampleScripts(unittest.TestCase):
                 self.assertEqual(stream.getvalue(), "")
                 self.assertTrue(callable(namespace.get("main")))
 
+    def test_import_a_copied_lesson_with_only_the_library(self):
+        # A learner may want one builder in a notebook without our launcher.
+        shared = {"shifts", "rotation", "checkpoints", "aliases"}
+        with patch.dict(sys.modules, examples=None, optional=None):
+            for script in SCRIPTS:
+                if script.stem in shared:
+                    continue
+                with self.subTest(lesson=script.stem), tempfile.TemporaryDirectory() as folder:
+                    copy = shutil.copy(script, folder)
+                    lesson, output = capture(runpy.run_path, copy)
+                    self.assertEqual(output, "")
+                    _, demonstration = capture(lesson["main"])
+                    self.assertTrue(demonstration.strip())
+
     def test_private_reply_forwards_the_actual_message(self):
         from examples import pi
         from nominal_sets.pi import Parallel, Send, receive, steps
 
-        stream = StringIO()
-        with contextlib.redirect_stdout(stream):
-            demo = pi.main()
-        self.assertIn("final == Send(report, value) gives True", stream.getvalue())
+        demo, output = capture(pi.main)
+        self.assertIn("final == Send(report, value) gives True", output)
         client, request, report = demo["client"], demo["request"], demo["report"]
         self.assertEqual(nominal_sets.support(client), {request, report})
         self.assertEqual(demo["final"], Send(report, demo["value"]))
@@ -123,8 +133,7 @@ class ExampleScripts(unittest.TestCase):
         from nominal_sets.pi import Stop
         from nominal_sets.pi_fm import Output, transitions
 
-        with contextlib.redirect_stdout(StringIO()):
-            demo = pi_fm.main()
+        demo, _ = capture(pi_fm.main)
         # Distinguish a new address from a changed mailbox, a public
         # address or a third send. Any of these can break bisimilarity.
         for label in ("shared", "separate"):
@@ -142,8 +151,7 @@ class ExampleScripts(unittest.TestCase):
         from examples import pi_fm
         from nominal_sets.pi import Send
 
-        with contextlib.redirect_stdout(StringIO()):
-            demo = pi_fm.main()
+        demo, _ = capture(pi_fm.main)
         # Tau(report) has matching behaviour but implements no exchange.
         (channel,), pair = demo["handshake"].scope.open()
         self.assertEqual(pair.left, Send(channel, demo["a"]))
@@ -219,28 +227,31 @@ class ExampleScripts(unittest.TestCase):
                 self.assertIn(results[script.name], run.stdout)
 
 
-class SourceRunner(unittest.TestCase):
+class SourceRunner(CommandCase):
     def experiment(self, name):
         """Replay the same short exercise alone or after a longer walkthrough."""
-        guide = (EXAMPLES / "README.md").read_text(encoding="utf-8")
-        section = guide.split(f"### {name}\n", 1)[1].split("\n#", 1)[0]
+        section = lesson_section(name)
         self.assertIn(f"python -m examples {name} --shell", section)
         block = section.split("```python\n", 1)[1].split("```", 1)[0]
         answers = [line.split("  # ", 1)[1] for line in block.splitlines() if "  # " in line]
         self.assertGreaterEqual(len(answers), 2)
         return block, answers
 
-    def launch(self, *args, commands="", cwd=ROOT, pythonpath=""):
+    def launch(self, *args, commands="", cwd=ROOT, pythonpath="", status=0, errors=()):
         # No site packages or environment variables should be needed. The
         # script also needs to handle a legacy encoding on a redirected pipe.
-        return subprocess.run(
+        result = subprocess.run(
             [sys.executable, "-S", *args], cwd=cwd, capture_output=True, input=commands,
             encoding="utf-8", env={**os.environ, "PYTHONPATH": pythonpath, "PYTHONSAFEPATH": "",
                                     "PYTHONIOENCODING": "ascii"},
         )
+        self.assertEqual(result.returncode, status, result.stderr)
+        self.assertEqual(result.stderr.count("Traceback"), len(errors), result.stderr)
+        self.assert_contains(result.stderr, *errors)
+        return result
 
-    def run_source(self, *args, commands=""):
-        return self.launch("-m", "examples", *args, commands=commands)
+    def run_source(self, *args, **options):
+        return self.launch("-m", "examples", *args, **options)
 
     def write_metadata(self, folder, version=None):
         if version is None:
@@ -251,46 +262,45 @@ class SourceRunner(unittest.TestCase):
 
     def test_help_explains_where_to_start_and_how_to_choose(self):
         result = self.run_source("--help")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        for text in ("examples/route.py", "main()", "--shell", "-m examples --list", "-m examples functions",
-                     "-m examples loop --shell"):
-            self.assertIn(text, result.stdout)
+        self.assert_contains(result.stdout, "examples/route.py", "main()", "--shell", "-m examples --list",
+                             "-m examples functions", "-m examples loop --shell")
 
         help_text = self.run_source("private_graph", "--help")
-        self.assertEqual(help_text.returncode, 0, help_text.stderr)
-        self.assertRegex(help_text.stdout, r"private_graph +Reuse a path twice")
+        self.assertRegex(help_text.stdout, r"private_graph +3 +Reuse a path twice")
 
     def test_catalogue_and_checkout_are_runnable_without_installation(self):
         listing = self.run_source("--list")
-        self.assertEqual(listing.returncode, 0, listing.stderr)
         self.assertIn("-m examples functions", listing.stdout)
-        names = [line.split()[0] for line in listing.stdout.splitlines()[1:]]
+        from examples.__main__ import lesson_name
+
+        rows = [line.split(maxsplit=2) for line in listing.stdout.splitlines()[1:]]
+        names = [row[0] for row in rows]
+        for i, (name, number, description) in enumerate(rows, 1):
+            self.assertEqual(number, str(i))
+            self.assertEqual(lesson_name(number), name)
+            self.assertEqual(lesson_name(f"Lesson {number}"), name)
+            self.assertTrue(description)
         self.assertEqual(names[0], "route")
         self.assertCountEqual(names, [path.stem for path in SCRIPTS])
-        for args in ((), ("system_f.py",), ("--all",)):
+        for args in ((), ("system_f.py",), ("17",), ("--all",)):
             with self.subTest(args=args):
                 run = self.run_source(*args)
-                self.assertEqual(run.returncode, 0, run.stderr)
                 self.assertEqual(re.findall(r"^--- (\w+) ---$", run.stdout, re.M),
                                  names if args == ("--all",) else ["system_f" if args else "route"])
 
     def test_first_lesson_is_an_editable_python_dictionary(self):
         run = self.run_source()
-        self.assertEqual(run.returncode, 0, run.stderr)
-        for part in ("Running examples/route.py", "from nominal_sets import Abs, Name",
-                     "['home', 'park', 'home']", "['school', 'park', 'school']",
-                     "'button': 'start'", "-m examples --shell"):
-            self.assertIn(part, run.stdout)
+        self.assert_contains(
+            run.stdout, "Running examples/route.py", "from nominal_sets import Abs, Name",
+            "['home', 'park', 'home']", "['school', 'park', 'school']",
+            "'button': 'start'", "-m examples --shell",
+        )
 
     def test_shell_has_the_actual_template_and_can_recover_from_a_typo(self):
-        result = self.run_source("--shell", commands=(
+        result = self.run_source("--shell", errors=("AttributeError",), commands=(
             'route.instatiate("work")\nroute.instantiate("work")\n'
             'start == Name("start")\nsupport(route) == set()\nexit()\n'))
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("AttributeError", result.stderr)
-        self.assertIn("['work', 'park', 'work']", result.stdout)
-        self.assertIn("False", result.stdout)
-        self.assertIn("True", result.stdout)
+        self.assert_contains(result.stdout, "['work', 'park', 'work']", "False", "True")
 
     def test_route_recipe_can_run_before_the_short_experiment(self):
         # Creating an ID with the same label must not overwrite the object
@@ -303,18 +313,16 @@ class SourceRunner(unittest.TestCase):
             'original = start, route, other, mixed\n' + "\n".join(commands) +
             '\nprint("Still here", original == (start, route, other, mixed), '
             'support(mixed) == {other})\nquit()\n'))
-        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
         self.assertIn("Still here True True", result.stdout)
 
     def test_callback_recipe_uses_the_live_closure_in_the_functions_shell(self):
         lesson = self.run_source("functions")
-        self.assertEqual(lesson.returncode, 0, lesson.stderr)
         recipe = [line for line in lesson.stdout.splitlines()
                   if line.startswith(("field = ", "form = ", "filled_pair = ", "ticket, ", "number, "))]
         self.assertEqual(len(recipe), 5)
-        self.assertIn("incoming(ticket) == (x, ticket)  gives True", lesson.stdout)
-        self.assertIn("handler(number) == (x, 42)  gives True", lesson.stdout)
+        self.assert_contains(lesson.stdout, "incoming(ticket) == (x, ticket)  gives True",
+                             "handler(number) == (x, 42)  gives True")
         # Replay the printed steps with the actual pair created by main().
         # Rebinding the prompt's x must not affect this local closure.
         commands = [
@@ -328,12 +336,9 @@ class SourceRunner(unittest.TestCase):
             'exit()',
         ]
         run = self.run_source("functions", "--shell", commands="\n".join(commands) + "\n")
-        self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(run.stderr, "")
         output = run.stdout.split("Type exit() to return to the terminal.")[-1]
-        self.assertIn("Second ticket True True", output)
-        self.assertIn("Remembered True True", output)
-        self.assertIn("Numbered True True", output)
+        self.assert_contains(output, "Second ticket True True", "Remembered True True", "Numbered True True")
 
     def test_every_experiment_runs_in_its_own_shell(self):
         # These snippets start with the live values printed by main().
@@ -344,8 +349,6 @@ class SourceRunner(unittest.TestCase):
             with self.subTest(lesson=name):
                 block, expected = self.experiment(name)
                 result = self.run_source(name, "--shell", commands=block + "exit()\n")
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertNotIn("Traceback", result.stderr)
                 self.assertNotIn("Error:", result.stderr)
                 # The hint must agree with the guide. Only count results
                 # actually printed at the prompt, after that hint.
@@ -356,8 +359,7 @@ class SourceRunner(unittest.TestCase):
                 guide = re.search(r"Walkthrough in (docs/[A-Z_]+\.md)\.", intro)
                 self.assertIsNotNone(guide, intro)
                 self.assertTrue((ROOT / guide[1]).is_file())
-                catalogue = (EXAMPLES / "README.md").read_text(encoding="utf-8")
-                section = catalogue.split(f"### {name}\n", 1)[1].split("\n#", 1)[0]
+                section = lesson_section(name)
                 link = re.search(r"\[Guide\]\(\.\./" + re.escape(guide[1]) + r"(?:#([\w-]+))?\)", section)
                 self.assertIsNotNone(link, section)
                 titles = re.findall(r'^Look for the heading "(.+)"\.$', intro, re.M)
@@ -378,8 +380,6 @@ class SourceRunner(unittest.TestCase):
         setup = text[text.index('x, y = Name('):text.index('pair = remember(x)') + len('pair = remember(x)')]
         run = self.run_source("functions", "--shell", commands=(
             setup + "\nsaved = x\nx = Name('x')\nprint('Same sender?', pair(x) == (saved, x))\nexit()\n"))
-        self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertNotIn("Traceback", run.stderr)
         self.assertIn("Same sender? True", run.stdout)
 
     def test_loop_walkthrough_and_catalogue_share_a_fresh_offline_prompt(self):
@@ -390,8 +390,6 @@ class SourceRunner(unittest.TestCase):
         short, answers = self.experiment("loop")
         result = self.run_source("loop", "--shell", commands=(
             first + "\n".join(commands) + '\nprint("Back to the catalogue")\n' + short + "exit()\n"))
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn("Traceback", result.stderr)
         transcript, marker, after = result.stdout.partition("Back to the catalogue")
         self.assertTrue(marker)
         session = transcript.partition("Type exit() to return to the terminal.")[2]
@@ -405,11 +403,10 @@ class SourceRunner(unittest.TestCase):
         # Doctests in isolation miss a subtle failure. Reusing a spelling in
         # a walkthrough can disconnect a Name from an object built by main().
         # Try the complete guide, then the exercise without restarting Python.
-        catalogue = (EXAMPLES / "README.md").read_text(encoding="utf-8")
         for script in SCRIPTS:
             name = script.stem
             with self.subTest(lesson=name):
-                section = catalogue.split(f"### {name}\n", 1)[1].split("\n#", 1)[0]
+                section = lesson_section(name)
                 path = re.search(r"\[Guide\]\(\.\./(docs/[A-Z_]+\.md)", section)[1]
                 text = (ROOT / path).read_text(encoding="utf-8")
                 if path in ("docs/PROGRAMS.md", "docs/SLIGHTLY_INFINITE.md"):
@@ -458,14 +455,10 @@ class SourceRunner(unittest.TestCase):
                 # Check in both directions. A short exercise can also
                 # replace a guide's saved process with an address, or a
                 # ticket type with the result of spending the ticket.
-                run = self.run_source(name, "--shell", commands=(
+                errors = [case.exc_msg.strip() for case in examples if case.exc_msg]
+                run = self.run_source(name, "--shell", errors=errors, commands=(
                     save + commands + check + 'print("Back to the catalogue")\n'
                     + save + short + check + "exit()\n"))
-                self.assertEqual(run.returncode, 0, run.stderr)
-                errors = [case.exc_msg.strip() for case in examples if case.exc_msg]
-                self.assertEqual(run.stderr.count("Traceback"), len(errors), run.stderr)
-                for error in errors:
-                    self.assertIn(error, run.stderr)
                 output = run.stdout.partition("Type exit() to return to the terminal.")[2]
                 output = output.replace(">>> ", "").replace("... ", "")
                 before, marker, after = output.partition("Back to the catalogue\n")
@@ -476,24 +469,20 @@ class SourceRunner(unittest.TestCase):
 
     def test_shell_supports_both_argument_orders_and_rejects_conflicting_actions(self):
         run = self.run_source("--shell", "private-graph.py", commands="len(edges)\nexit()\n")
-        self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("private_graph.py", run.stdout)
         self.assertIn("4", run.stdout.split("Type exit() to return to the terminal.")[-1])
         for args in (("--list", "pi"), ("--all", "pi"), ("--shell", "--all"),
                      ("--list", "--shell"), ("--shell", "../pi.py")):
             with self.subTest(args=args):
-                result = self.run_source(*args)
-                self.assertEqual(result.returncode, 2)
+                result = self.run_source(*args, status=2)
                 self.assertNotIn("--- ", result.stdout)
 
     def test_direct_scripts_work_from_an_uninstalled_checkout(self):
         for path in SCRIPTS:
             with self.subTest(script=path.name):
                 result = self.launch(path)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn(f"/{path.name}", result.stdout)
-                self.assertIn("main() to follow along", result.stdout)
-                self.assertIn(f"examples/{path.name} --shell", result.stdout)
+                self.assert_contains(result.stdout, f"/{path.name}", "main() to follow along",
+                                     f"examples/{path.name} --shell")
 
     def test_shared_lesson_code_is_available_from_outside_the_checkout(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -501,7 +490,6 @@ class SourceRunner(unittest.TestCase):
                 with self.subTest(entry=entry):
                     result = self.launch("-I", *entry, "--shell", cwd=folder,
                                          commands="valid_rota(plan)\nexit()\n")
-                    self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertIn("README.md under shifts", result.stdout)
                     self.assertIn(ROOT.as_posix(), result.stdout.replace("\\", "/"))
                     self.assertIn("True", result.stdout.split("Type exit() to return to the terminal.")[-1])
@@ -511,7 +499,6 @@ class SourceRunner(unittest.TestCase):
             for args in (("--list",), ("--help",), ("intervals",)):
                 with self.subTest(args=args):
                     run = self.launch("-I", EXAMPLES / "__main__.py", *args, cwd=folder)
-                    self.assertEqual(run.returncode, 0, run.stderr)
                     self.assertIn("beside pyproject.toml", run.stdout)
                     self.assertLess(run.stdout.index(str(ROOT)), run.stdout.index("-m examples"))
 
@@ -519,8 +506,6 @@ class SourceRunner(unittest.TestCase):
         for label in ("19", "lesson 19", "Which 2 stops the loop?", "loop.py"):
             with self.subTest(label=label):
                 result = self.run_source(label, "--shell", commands="run(captured, 1)\nexit()\n")
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertNotIn("Traceback", result.stderr)
                 intro, marker, prompt = result.stdout.partition("Type exit() to return to the terminal.")
                 self.assertTrue(marker)
                 self.assertIn("--- loop ---", intro)
@@ -530,10 +515,8 @@ class SourceRunner(unittest.TestCase):
     def test_sql_shortcuts_and_extra_experiment(self):
         for alias in ("sql", "20"):
             run = self.run_source(alias)
-            self.assertEqual(run.returncode, 0, run.stderr)
-            self.assertIn("--- aliases ---", run.stdout)
-            self.assertIn("Binding Check accepts ['baba']", run.stdout)
-            self.assertIn("-m examples loop --shell", run.stdout)
+            self.assert_contains(run.stdout, "--- aliases ---", "Binding Check accepts ['baba']",
+                                 "-m examples loop --shell")
             self.assertNotIn("try_it.py", run.stdout)
         guide = (ROOT / "docs/ALIASES.md").read_text("utf-8")
         extra = guide.split("```python\n", 1)[1].split("```", 1)[0]
@@ -541,8 +524,6 @@ class SourceRunner(unittest.TestCase):
             self.assertIn("experiment(", extra)
         else:
             run = self.run_source("aliases", "--shell", commands=extra + "exit()\n")
-            self.assertEqual(run.returncode, 0, run.stderr)
-            self.assertNotIn("Traceback", run.stderr)
             session = run.stdout.partition("Type exit() to return to the terminal.")[2]
             self.assertIn("[(1, None), (2, None)], [(1, None), (2, None)]", session)
             self.assertIn("[(1, 2), (2, None)], [(1, None), (2, 1)]", session)
@@ -557,19 +538,26 @@ class SourceRunner(unittest.TestCase):
         for entry in (("-m", "examples", "aliases"), (EXAMPLES / "aliases.py",)):
             with self.subTest(entry=entry):
                 run = self.launch(*entry, "--shell", commands=commands)
-                self.assertEqual(run.returncode, 0, run.stderr)
-                self.assertNotIn("Traceback", run.stderr)
-                self.assertIn("Shared True True True", run.stdout)
-                self.assertIn("Review True", run.stdout)
+                self.assert_contains(run.stdout, "Shared True True True", "Review True")
 
-    def test_direct_lesson_uses_its_own_launcher_before_importing_examples(self):
-        start = (
+    def assert_restart(self, folder, name, entry, module, source):
+        """Preload a competing copy and verify the restarted prompt uses local definitions."""
+        startup = (
             "import runpy, sys\n"
             "sys.path.insert(0, sys.argv.pop(1))\n"
-            "import examples\n"
+            f"import {module}\n"
             "sys.path.pop(0)\n"
             "runpy.run_path(sys.argv.pop(1), run_name='__main__')\n"
         )
+        with self.subTest(entry=entry):
+            result = self.launch(
+                "-I", "-B", "-c", startup, folder, *entry, "--shell", cwd=folder,
+                commands=f"import {module} as loaded\nprint('Source', loaded.__file__)\nexit()\n")
+            self.assertIn("another copy of " + module.partition(".")[0], result.stderr)
+            self.assertEqual(result.stdout.count(f"--- {name} ---"), 1)
+            self.assertIn("Source " + str(ROOT / source), result.stdout)
+
+    def test_direct_lesson_uses_its_own_launcher_before_importing_examples(self):
         with tempfile.TemporaryDirectory() as folder:
             other = Path(folder) / "examples"
             other.mkdir()
@@ -586,44 +574,32 @@ class SourceRunner(unittest.TestCase):
             else:
                 cases.append(("aliases", shortcut))
             for name, script in cases:
-                with self.subTest(script=script):
-                    result = self.launch(
-                        "-I", "-B", "-c", start, folder, script, "--shell", cwd=folder,
-                        commands="import examples\nprint('Source', examples.__file__)\nexit()\n")
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertIn("another copy of examples", result.stderr)
-                    self.assertNotIn("Traceback", result.stderr)
-                    self.assertEqual(result.stdout.count(f"--- {name} ---"), 1)
-                    self.assertIn("Source " + str(EXAMPLES / "__init__.py"), result.stdout)
+                self.assert_restart(folder, name, (script,), "examples", "examples/__init__.py")
 
     def test_preloaded_sql_checker_does_not_replace_the_local_one(self):
-        script = (
-            "import runpy, sys\n"
-            "sys.path.insert(0, sys.argv.pop(1))\n"
-            "import optional.bindingcheck.sql\n"
-            "sys.path.pop(0)\n"
-            "runpy.run_path(sys.argv.pop(1), run_name='__main__')\n"
-        )
         with tempfile.TemporaryDirectory() as folder:
             shutil.copytree(ROOT / "optional", Path(folder) / "optional",
                             ignore=shutil.ignore_patterns("__pycache__"))
             for entry in ((EXAMPLES / "__main__.py", "aliases"), (EXAMPLES / "aliases.py",)):
-                with self.subTest(entry=entry):
-                    result = self.launch(
-                        "-I", "-B", "-c", script, folder, *entry, "--shell", cwd=folder,
-                        commands="import optional.bindingcheck.sql as sql\n"
-                                 "print('Checker', sql.__file__)\nexit()\n")
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertIn("another copy of optional", result.stderr)
-                    self.assertNotIn("Traceback", result.stderr)
-                    self.assertEqual(result.stdout.count("--- aliases ---"), 1)
-                    self.assertIn("Checker " + str(ROOT / "optional/bindingcheck/sql.py"), result.stdout)
+                self.assert_restart(folder, "aliases", entry, "optional.bindingcheck.sql",
+                                    "optional/bindingcheck/sql.py")
+
+    def test_direct_script_needs_a_readable_version_to_choose_the_library(self):
+        with tempfile.TemporaryDirectory() as folder:
+            examples = Path(folder) / "examples"
+            examples.mkdir()
+            for name in ("__init__.py", "__main__.py", "route.py"):
+                shutil.copyfile(EXAMPLES / name, examples / name)
+            for data in (None, b"  ", b"\xff"):
+                with self.subTest(version=data):
+                    if data is not None:
+                        (Path(folder) / "VERSION").write_bytes(data)
+                    self.assert_blocked(examples / "route.py", "Restore", "VERSION", status=1)
 
     def test_metadata_alone_does_not_disable_source_fallback(self):
         with tempfile.TemporaryDirectory() as folder:
             self.write_metadata(folder)
             result = self.launch(EXAMPLES / "route.py", cwd=folder, pythonpath=folder)
-            self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Using the local src/", result.stderr)
             self.assertIn("['home', 'park', 'home']", result.stdout)
 
@@ -634,9 +610,8 @@ class SourceRunner(unittest.TestCase):
             with self.subTest(target=target):
                 for option, status in (("--help", 0), ("--shel", 2), ("--shell", 0)):
                     result = self.launch(
-                        "-OO", *target, option, commands='print("Same ID", support(result) == {y})\nexit()\n',
+                        "-OO", *target, option, status=status, commands='print("Same ID", support(result) == {y})\nexit()\n',
                     )
-                    self.assertEqual(result.returncode, status, result.stderr)
                     if option == "--shell":
                         self.assertIn("λz.y", result.stdout)
                         self.assertIn("Same ID True", result.stdout)
@@ -661,7 +636,6 @@ class SourceRunner(unittest.TestCase):
                 pythonpath=folder,
                 commands='import os\nprint("Library", os.path.realpath(nominal_sets.__file__))\nexit()\n',
             )
-            self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Library " + str(library), result.stdout)
 
     def test_matching_metadata_does_not_bless_an_unrelated_copy_on_pythonpath(self):
@@ -677,7 +651,6 @@ class SourceRunner(unittest.TestCase):
             for entry in ((EXAMPLES / "route.py",), ("-m", "examples.route")):
                 with self.subTest(entry=entry):
                     result = self.launch(*entry, pythonpath=os.pathsep.join((str(earlier), folder)))
-                    self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertIn("Using the local src/", result.stderr)
                     self.assertIn("['home', 'park', 'home']", result.stdout)
 
@@ -690,20 +663,16 @@ class SourceRunner(unittest.TestCase):
             for target in (["-m", "examples.route"], ["examples/route.py"], ["-m", "examples", "route"]):
                 with self.subTest(target=target):
                     run = self.launch(*target, pythonpath=folder)
-                    self.assertEqual(run.returncode, 0, run.stderr)
                     self.assertIn("['home', 'park', 'home']", run.stdout)
                     if target[-1] != "route":
                         self.assertIn("Using the local src/", run.stderr)
                         help_text = self.launch(*target, "--help", pythonpath=folder)
-                        self.assertEqual(help_text.returncode, 0, help_text.stderr)
                         self.assertIn("--shell", help_text.stdout)
 
     def test_lambda_lesson_shows_why_the_second_input_matters(self):
         run = self.run_source("untyped-lambda")
-        self.assertEqual(run.returncode, 0, run.stderr)
         # Check the order of the worked steps, leaving the explanations free to change.
-        self.assertIn("Running examples/untyped_lambda.py", run.stdout)
-        self.assertIn("examples/README.md", run.stdout)
+        self.assert_contains(run.stdout, "Running examples/untyped_lambda.py", "examples/README.md")
         lines = iter(run.stdout.splitlines())
         for step in ('pick("y")("z") → \'y\'', "keep_first = lam(x, lam(y, Var(x)))",
                      "result = whnf(App(keep_first, Var(y)))", "(λx.λy.x) y → λz.y",
@@ -712,11 +681,9 @@ class SourceRunner(unittest.TestCase):
             self.assertTrue(any(step in line for line in lines), f"Missing or out of order: {step}")
 
     def test_typos_and_paths_do_not_run_scripts(self):
-        for item in ("systemf", "no", "../anything", "", "__main__"):
-            result = self.run_source(item)
-            self.assertEqual(result.returncode, 2)
+        for item in ("systemf", "no", "../anything", "", "__main__", "0", "-1", "21", "99999"):
+            result = self.run_source(item, status=2)
             self.assertIn("--list", result.stderr)
             if item in ("systemf", "no"):
                 self.assertIn("system_f" if item == "systemf" else "no_lf", result.stderr)
-            self.assertNotIn("Traceback", result.stderr)
             self.assertNotIn("--- ", result.stdout)

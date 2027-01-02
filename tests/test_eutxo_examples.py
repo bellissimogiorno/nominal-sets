@@ -33,8 +33,7 @@ class OriginalExamples(unittest.TestCase):
         for scoped, closed in ((demo.example_ch1(), True), (demo.example_ch2(), False)):
             self.assertTrue(scoped.map(e.is_chunk).release())
             self.assertEqual(scoped.map(e.is_blockchain).release(), closed)
-            with self.assertRaises(CaptureError):
-                scoped.release()
+            self.assertRaises(CaptureError, scoped.release)
         overbound = demo.example_ch12()
         self.assertFalse(e.chunk_binding_ok(overbound))
         self.assertTrue(e.chunk_validators_ok(overbound))
@@ -120,8 +119,7 @@ class OriginalExamples(unittest.TestCase):
         for bad in (early, exposed):
             self.assertFalse(e.is_chunk(bad))
             self.assertIsNone(e.concat_chunk(e.Chunk.empty(), bad))
-            with self.assertRaises(e.ValidationError):
-                e.Blockchain(bad)
+            self.assertRaises(e.ValidationError, e.Blockchain, bad)
         repaired = e.nom_tx_list_to_chunk(exposed.transactions)
         self.assertTrue(e.is_blockchain(repaired))
         self.assertIsNone(e.nom_tx_list_to_chunk(early.transactions))
@@ -135,8 +133,7 @@ class OriginalExamples(unittest.TestCase):
         wrapped = e.nom_tx_list_to_nom_chunk(scoped)
         self.assertTrue(wrapped.map(e.is_chunk).release())
         self.assertEqual(wrapped, Nom((p,), e.Chunk.singleton(issue)))
-        with self.assertRaises(CaptureError):
-            wrapped.release()
+        self.assertRaises(CaptureError, wrapped.release)
 
     def test_failed_append_propagates_through_later_steps(self):
         p = e.position()
@@ -163,10 +160,8 @@ class OriginalExamples(unittest.TestCase):
         names, (_, outputs) = unused.boundary.open()
         self.assertEqual(len(names), 1)
         self.assertEqual(tuple(out.position for out in outputs), (y, x))
-        with self.assertRaises(IndexError):
-            whole.split_at(-1)
-        with self.assertRaises(IndexError):
-            whole.split_at(3)
+        self.assertRaises(IndexError, whole.split_at, -1)
+        self.assertRaises(IndexError, whole.split_at, 3)
 
     def test_subsequences_and_two_heads_share_their_fresh_names(self):
         p, q = e.position(), e.position()
@@ -193,8 +188,7 @@ class OriginalExamples(unittest.TestCase):
         chain = e.Blockchain(e.Chunk.empty()).append(issue)
         spent = chain.append(spend)
         self.assertEqual(spent, chain.then(e.Chunk.singleton(spend)))
-        with self.assertRaises(e.ValidationError):
-            spent.append(spend)
+        self.assertRaises(e.ValidationError, spent.append, spend)
         self.assertTrue(e.is_blockchain(spent.chunk))
 
 
@@ -235,8 +229,7 @@ class Validators(unittest.TestCase):
         def issue(predicate):
             return e.Chunk.singleton(e.Transaction(outputs=(e.Output(p, 1, e.Val(predicate)),)))
 
-        with self.assertRaisesRegex(e.ValidationError, "bool"):
-            issue(lambda d, c: 1).append(spend)
+        self.assertRaisesRegex(e.ValidationError, "bool", issue(lambda d, c: 1).append, spend)
         faulty = issue(lambda d, c: d / 0)
         with self.assertRaises(e.ValidationError) as error:
             faulty.append(spend)
@@ -275,8 +268,7 @@ class PositionQueries(unittest.TestCase):
         self.assertEqual(e.input_positions(siblings), (p, p, p, p))
         self.assertEqual(e.output_positions(siblings), (q, q, q, q))
         items.append(Nom.pure(items))
-        with self.assertRaisesRegex(ValueError, "cyclic"):
-            e.input_positions(siblings)
+        self.assertRaisesRegex(ValueError, "cyclic", e.input_positions, siblings)
 
     def test_endpoint_projection_preserves_order_and_ignores_payloads(self):
         p, q, r = (e.position() for _ in range(3))
@@ -339,10 +331,8 @@ class PositionQueries(unittest.TestCase):
         cycle = []
         cycle.append(cycle)
         for project in (e.input_positions, e.output_positions):
-            with self.assertRaises(TypeError):
-                project([e.position()])
-            with self.assertRaisesRegex(ValueError, "cyclic"):
-                project(cycle)
+            self.assertRaises(TypeError, project, [e.position()])
+            self.assertRaisesRegex(ValueError, "cyclic", project, cycle)
 
 
 class SmallHistories(unittest.TestCase):

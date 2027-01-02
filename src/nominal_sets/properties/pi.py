@@ -6,16 +6,14 @@ https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PROPERTIES.md
 Trace a private reply in ../../../docs/PI.md
 https://github.com/bellissimogiorno/nominal-sets/blob/main/docs/PI.md
 """
-from __future__ import annotations
 
 if __name__ == "__main__":
-    if __package__:
-        from .__main__ import run_file
-    else:
-        from pathlib import Path
-        from runpy import run_path
-        run_file = run_path(str(Path(__file__).resolve().with_name("__main__.py")))["run_file"]
-    raise SystemExit(run_file(__file__, __doc__))
+    from pathlib import Path
+    from runpy import run_module, run_path
+
+    runner = (run_module(f"{__package__}.__main__") if __package__
+              else run_path(str(Path(__file__).resolve().with_name("__main__.py"))))
+    raise SystemExit(runner["run_file"](__file__, __doc__))
 
 from itertools import permutations
 from unittest import TestCase
@@ -71,6 +69,13 @@ def _prefixes(p):
     return count
 
 
+def _private_layers(process, local, depth):
+    """Wrap the sender in repeated restrictions, each with an idle neighbour."""
+    for _ in range(depth):
+        process = New(Nom((local,), Parallel(Stop(), process)))
+    return process
+
+
 class CommunicationLaws(TestCase):
     @given(st.lists(st.tuples(_atom, st.booleans(), st.booleans()), max_size=8))
     def test_enabled_pairs(self, rows):
@@ -124,9 +129,7 @@ class ScopeLaws(TestCase):
     def test_nested_private_delivery(self, local, report, depth):
         """Only the innermost restriction owns the message sent to a sibling."""
         request, fresh = Name(), Name()
-        sender = Send(request, local)
-        for _ in range(depth):
-            sender = New(Nom((local,), Parallel(Stop(), sender)))
+        sender = _private_layers(Send(request, local), local, depth)
         # The report channel stays free even if written with the very
         # token the sender used privately at every level.
         client = receive(request, lambda x: Send(report, x))

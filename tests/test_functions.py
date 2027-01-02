@@ -51,10 +51,8 @@ class OrdinaryCallables(unittest.TestCase):
         self.assertEqual((bound, number), (fresh, 17))
         self.assertEqual(calls, [])
         self.assertEqual(value["call"](fresh), (local, fresh))
-        with self.assertRaisesRegex(TypeError, "opaque"):
-            support(applied)
-        with self.assertRaisesRegex(TypeError, "opaque"):
-            Abs(local, fn).instantiate(42)
+        self.assertRaisesRegex(TypeError, "opaque", support, applied)
+        self.assertRaisesRegex(TypeError, "opaque", Abs(local, fn).instantiate, 42)
 
     def test_unknown_support_does_not_bypass_validation_of_other_arguments(self):
         slot = Name()
@@ -63,10 +61,8 @@ class OrdinaryCallables(unittest.TestCase):
         loop.append(loop)
         for bad, error in ((loop, ValueError), ([fn, float("nan")], ValueError),
                            ([fn, {3: 4}], TypeError)):
-            with self.assertRaises(error):
-                Abs(slot, slot).instantiate(bad)
-        with self.assertRaisesRegex(TypeError, "variable"):
-            substitute_many(slot, {}, variable=slot)
+            self.assertRaises(error, Abs(slot, slot).instantiate, bad)
+        self.assertRaisesRegex(TypeError, "variable", substitute_many, slot, {}, variable=slot)
 
     def test_function_is_never_probed_or_mutated(self):
         x, y = Name(), Name()
@@ -82,8 +78,7 @@ class OrdinaryCallables(unittest.TestCase):
         self.assertEqual(seen, [y])
         self.assertEqual(moved(y), (y, y, y))
         self.assertEqual(pair(y), (y, x, x))
-        with self.assertRaises(TypeError):
-            moved(a=y)
+        self.assertRaises(TypeError, moved, a=y)
 
     def test_callbacks_inside_data_and_returned_functions(self):
         x, y = Name(), Name()
@@ -108,6 +103,268 @@ class OrdinaryCallables(unittest.TestCase):
             fn = cycle.apply(fn)
         self.assertEqual(fn(x), (y, x))
 
+    def test_long_renaming_preserves_old_callbacks_and_recognises_cancellation(self):
+        names = tuple(Name("x") for _ in range(129))
+        calls = []
+
+        def probe(arg):
+            calls.append(arg)
+            return names[0], arg
+
+        moved = probe
+        for left, right in zip(names, names[1:]):
+            moved = swap(moved, left, right)
+            if right is names[64]:
+                earlier = moved
+        restored = moved
+        for left, right in zip(reversed(names), reversed(names[:-1])):
+            restored = swap(restored, left, right)
+        self.assertIs(restored, probe)
+        self.assertFalse(calls)
+        self.assertEqual(moved(names[-1]), (names[-1], names[-1]))
+        self.assertEqual(earlier(names[64]), (names[64], names[64]))
+        self.assertEqual(calls, [names[0], names[0]])
+
+    def test_extending_a_large_action_preserves_both_callback_versions(self):
+        names = tuple(Name() for _ in range(16))
+
+        def original():
+            return names
+
+        first = Permutation.from_swaps(zip(names[::2], names[1::2])).apply(original)
+        extra, other = Name(), Name()
+        second = swap(first, extra, other)
+        # The last swap overlaps the small step and the older, larger map.
+        third = swap(second, extra, names[0])
+        expected = tuple(names[i ^ 1] for i in range(len(names)))
+        self.assertEqual(third(), tuple(extra if n is names[0] else n for n in expected))
+        self.assertEqual(second(), expected)
+        self.assertEqual(first(), expected)
+
+    def test_callbacks_share_the_forced_map_and_keep_argument_aliases(self):
+        names = tuple(Name() for _ in range(32))
+        a, b = names[:2]
+        seen = []
+
+        def probe(item, *, other):
+            seen.append((item, other))
+            return item, other
+
+        callbacks = (probe, lambda: a)
+        for left, right in zip(names[::2], names[1::2]):
+            callbacks = swap(callbacks, left, right)
+        pair, read = callbacks
+        self.assertIs(pair.coordinates, read.coordinates)
+        self.assertIs(read(), b)
+        shared = [b]
+        first, second = pair(shared, other=shared)
+        self.assertIs(seen[0][0], seen[0][1])
+        self.assertEqual(seen[0][0], [a])
+        self.assertIs(first, second)
+        self.assertEqual(first, shared)
+        self.assertIs(pair.coordinates.forward, read.coordinates.forward)
+
+    def test_uneven_cycles_can_be_undone_before_or_after_a_call(self):
+        names = tuple(Name() for _ in range(1600))
+
+        def original(arg):
+            return names, arg
+
+        fn = original
+        expected = names
+        for i, size in enumerate((1600, 301, 58, 11, 2)):
+            group = names[i:i + size]
+            cycle = Permutation(dict(zip(group, group[1:] + group[:1])))
+            expected = tuple(cycle.mapping.get(n, n) for n in expected)
+            fn = cycle.apply(fn)
+        undo = Permutation(dict(zip(expected, names)))
+        self.assertIs(undo.apply(fn), original)
+        self.assertEqual(fn(names), (expected, names))
+        self.assertIs(undo.apply(fn), original)
+
+    def test_a_small_call_needs_neither_a_full_merge_nor_a_reverse_table(self):
+        names = tuple(Name() for _ in range(512))
+        first, last, extra = names[0], names[-1], Name()
+        cycle = Permutation(dict(zip(names, names[1:] + names[:1])))
+        seen = []
+
+        def read(item, *, alias):
+            self.assertIs(item, alias)
+            seen.append(item)
+            return last, item, alias
+
+        moved = swap(cycle.apply(read), first, extra)
+        steps = moved.coordinates._steps
+        self.assertGreater(len(steps), 1)
+        shared = [extra]
+        with patch.object(Permutation, "inverse", side_effect=AssertionError):
+            result, left, right = moved(shared, alias=shared)
+        self.assertIs(result, extra)
+        self.assertIs(left, right)
+        self.assertIsNot(left, shared)
+        self.assertEqual(seen, [[last]])
+        self.assertEqual(left, shared)
+        self.assertIs(moved.coordinates._steps, steps)
+
+    def test_repeated_calls_and_wide_calls_share_one_combined_action(self):
+        names = tuple(Name() for _ in range(256))
+        a, b, c = names[:3]
+        base = Permutation.from_swaps(zip(names[::2], names[1::2]))
+        pair = (lambda n: n is a, lambda n: n)
+        test, echo = swap(base.apply(pair), b, c)
+        self.assertIs(test.coordinates, echo.coordinates)
+        self.assertTrue(test(c))
+        self.assertGreater(len(test.coordinates._steps), 1)
+        for _ in names:
+            self.assertTrue(test(c))
+        self.assertEqual(len(echo.coordinates._steps), 1)
+        self.assertEqual(echo(names), names)
+        another = swap(base.apply(pair[1]), b, c)
+        self.assertEqual(another(names), names)
+        self.assertEqual(len(another.coordinates._steps), 1)
+
+    def test_a_returned_function_can_capture_an_excluded_name(self):
+        names = tuple(Name() for _ in range(128))
+        slot, local = Name(), Name()
+        factory = lambda value: lambda: (value, names[0])
+        hidden, fn = Abs(slot, Abs(local, slot)).instantiate(factory).open()
+        p = Permutation.from_swaps(zip(names[::2], names[1::2]))
+        shifted = swap(p.apply(fn), names[1], names[2])
+        self.assertTrue(fresh_for(hidden, shifted))
+        result = shifted(hidden)
+        self.assertEqual(result(), (hidden, names[2]))
+        self.assertRaisesRegex(TypeError, "opaque", fresh_for, hidden, result)
+
+    def test_interleaved_calls_preserve_old_branches_and_cancel(self):
+        names = tuple(Name() for _ in range(1024))
+        actions = [Permutation.swap(a, b) for a, b in zip(names[::2], names[1::2])]
+
+        def original(value):
+            return names[0], value
+
+        fn = original
+        saved = []
+        for i, action in enumerate(actions):
+            fn = action.apply(fn)
+            self.assertEqual(fn(names[1]), (names[1], names[1]))
+            if i % 31 == 0:
+                saved.append(fn)
+        for action in reversed(actions):
+            fn = action.apply(fn)
+            self.assertIs(fn(names[0])[1], names[0])
+        self.assertIs(fn, original)
+        for prior in saved:
+            self.assertEqual(prior(names[0]), (names[1], names[0]))
+
+    def test_reentrant_name_call_can_combine_pending_moves_before_return(self):
+        names = [Name() for _ in range(64)]
+        x, y, z = names[:3]
+        cycle = Permutation(dict(zip(names, names[1:] + names[:1])))
+        seen = []
+
+        def original(arg):
+            seen.append(arg)
+            if arg is x:
+                # Combining the pending moves inside the call must leave
+                # the outer result in the same coordinates.
+                for _ in range(12):
+                    self.assertIs(cb(y), z)
+                return y
+            if arg is y:
+                return x
+            if arg is z:
+                raise LookupError("original")
+            return [x, arg]
+
+        cb = Permutation.swap(y, z).apply(cycle.apply(original))
+        self.assertGreater(len(cb.coordinates._steps), 1)
+        with self.assertRaisesRegex(LookupError, "original"):
+            cb(names[3])
+        self.assertIs(cb(z), y)
+        self.assertEqual(seen, [z, x] + [y] * 12)
+        self.assertEqual(len(cb.coordinates._steps), 1)
+        self.assertEqual(cb(names[4]), [z, names[4]])
+
+    def test_two_reverse_lookups_share_answers_in_any_dictionary_order(self):
+        names = [Name("x") for _ in range(257)]
+        cycle = dict(zip(names, names[1:] + names[:1]))
+        for order in (names, names[::-1], names[::2] + names[1::2]):
+            p = Permutation({n: cycle[n] for n in order})
+            receive = p.apply(lambda n: names.index(n))
+            with patch.object(Permutation, "inverse", side_effect=AssertionError):
+                for i in (193, 94, 94, 193, 94, 193):
+                    self.assertEqual(receive(names[i]), i - 1)
+            self.assertEqual(receive(names[0]), 256)
+            self.assertEqual(p.inverse().apply(names), [names[-1], *names[:-1]])
+            self.assertIs(p.inverse().inverse(), p)
+
+    def test_partial_undo_preserves_an_independent_group_and_an_older_callback(self):
+        names = [Name() for _ in range(66)]
+
+        def swaps(start, stop):
+            return Permutation.from_swaps(zip(names[start:stop:2], names[start+1:stop:2]))
+
+        def observe(arg):
+            return names.index(arg)
+
+        actions = (swaps(0, 50), swaps(50, 52), swaps(52, 64), swaps(64, 66))
+        cb = observe
+        for action in actions:
+            cb = action.apply(cb)
+            self.assertEqual(cb(names[0]), 1)
+        old = cb
+        independent = old.coordinates._steps[0]
+        undo = swaps(50, 56)
+        cb = undo.apply(old)
+        self.assertIs(cb.coordinates._steps[0], independent)
+        for i, name in enumerate(names):
+            self.assertEqual(cb(name), i if 50 <= i < 56 else i ^ 1)
+            self.assertEqual(old(name), i ^ 1)
+        cb = undo.apply(cb)
+        for action in reversed(actions):
+            cb = action.apply(cb)
+        self.assertIs(cb, observe)
+
+    def test_undo_both_groups_can_pack_a_new_independent_cycle(self):
+        from nominal_sets.functions import _cancel_pair
+
+        names = [Name() for _ in range(30)]
+
+        def pairs(*starts):
+            return Permutation.from_swaps((names[i], names[i + 1]) for i in starts)
+
+        first = pairs(*range(0, 16, 2))
+        second = pairs(*range(16, 28, 2))
+        undo = pairs(0, 16)
+        new = pairs(28)
+        kept, changed, pending = _cancel_pair(first, second, (undo, new))
+        self.assertIs(kept, first)
+        self.assertEqual(pending, pairs(0))
+        self.assertEqual(changed, pairs(18, 20, 22, 24, 26, 28))
+        self.assertEqual(Permutation.compose((kept, changed, pending)),
+                         Permutation.compose((first, second, undo, new)))
+        # A cycle crossing the old group boundary cannot be packed.
+        crossing = Permutation.swap(names[2], names[28])
+        self.assertIsNone(_cancel_pair(first, second, (undo, crossing)))
+
+    def test_overlapping_edits_can_join_two_groups_and_then_cancel(self):
+        names = tuple(Name() for _ in range(260))
+
+        def inspect(item):
+            return names.index(item)
+
+        actions = [Permutation.swap(a, b) for a, b in zip(names[::2], names[1::2])]
+        actions.extend(Permutation.swap(names[i], names[j]) for i, j in
+                       [(1, 220), (30, 192), (1, 192), (0, 30), (200, 30), (1, 220)])
+        images = names
+        cb = inspect
+        for action in actions + actions[::-1]:
+            cb = action.apply(cb)
+            images = tuple(action.mapping.get(x, x) for x in images)
+            self.assertEqual(cb(images[1]), 1)
+            self.assertEqual(cb(images[192]), 192)
+        self.assertIs(cb, inspect)
+
     def test_call_errors_reach_the_caller(self):
         x, y = Name(), Name()
 
@@ -126,8 +383,7 @@ class OrdinaryCallables(unittest.TestCase):
             lambda: alpha_eq(fn, fn), lambda: Abs(x, fn).open_at(y),
             lambda: Abs(x, fn).instantiate(42), lambda: Nom((x,), fn).release(),
         ):
-            with self.assertRaisesRegex(TypeError, "supported.*closure"):
-                operation()
+            self.assertRaisesRegex(TypeError, "supported.*closure", operation)
         self.assertIs(Nom.pure(fn).release(), fn)
 
     def test_two_independent_openings_preserve_internal_sharing(self):
@@ -145,8 +401,7 @@ class OrdinaryCallables(unittest.TestCase):
         recovered = nom_to_abs(abs_to_nom(Abs(x, fn)))
         local, opened = recovered.open()
         self.assertEqual(opened(x), (local, x))
-        with self.assertRaises(TypeError):
-            nom_to_abs(Nom((x, y), (x, fn)))
+        self.assertRaises(TypeError, nom_to_abs, Nom((x, y), (x, fn)))
 
     def test_shadowed_substitution_still_renames_the_inner_function(self):
         x, y = Name(), Name()
@@ -157,8 +412,7 @@ class OrdinaryCallables(unittest.TestCase):
         local, opened = inner.open()
         self.assertIs(public, x)
         self.assertEqual(opened(x), (local, x))
-        with self.assertRaises(TypeError):
-            substitute_many(body, {x: 42, y: 5})
+        self.assertRaises(TypeError, substitute_many, body, {x: 42, y: 5})
 
 
 class StagedArguments(unittest.TestCase):
@@ -177,8 +431,7 @@ class StagedArguments(unittest.TestCase):
         self.assertIs(caught.exception, problem)
         self.assertEqual(calls, [42])
         self.assertIs(deepcopy(run), run)
-        with self.assertRaisesRegex(TypeError, "pickle"):
-            dumps(run)
+        self.assertRaisesRegex(TypeError, "pickle", dumps, run)
 
     def test_nested_arguments_keep_their_captures(self):
         slot, x, y = Name(), Name(), Name()
@@ -190,8 +443,7 @@ class StagedArguments(unittest.TestCase):
         pair, lookup = record["parts"]
         self.assertEqual((first, second, pair(y), lookup(y)), (17, 23, (x, y), x))
         self.assertIs(packet["parts"][0].args[0], x)
-        with self.assertRaisesRegex(TypeError, "opaque"):
-            Abs(x, record).instantiate(0)
+        self.assertRaisesRegex(TypeError, "opaque", Abs(x, record).instantiate, 0)
 
     def test_a_call_result_can_depend_on_the_previously_fresh_name(self):
         slot, x = Name(), Name()
@@ -200,8 +452,7 @@ class StagedArguments(unittest.TestCase):
         self.assertTrue(fresh_for(local, callback))
         result = callback(local)
         self.assertEqual(result(), (x, local))
-        with self.assertRaisesRegex(TypeError, "opaque"):
-            Nom((local,), result).release()
+        self.assertRaisesRegex(TypeError, "opaque", Nom((local,), result).release)
 
     def test_unknown_captures_do_not_hide_a_visible_local(self):
         slot, x, y = Name(), Name(), Name()
@@ -209,14 +460,11 @@ class StagedArguments(unittest.TestCase):
         for pair in ((fn, x), (x, fn)):
             self.assertFalse(fresh_for(x, pair))
             self.assertFalse(filter_apart((x, y), [pair]))
-            with self.assertRaises(CaptureError):
-                Nom((x, y), pair).release()
-            with self.assertRaisesRegex(TypeError, "opaque"):
-                Nom((y,), pair).release()
+            self.assertRaises(CaptureError, Nom((x, y), pair).release)
+            self.assertRaisesRegex(TypeError, "opaque", Nom((y,), pair).release)
         unused = Abs(slot, Nom((x, y), slot)).instantiate(fn)
         self.assertEqual(unused.release()(y), (x, y))
-        with self.assertRaisesRegex(TypeError, "opaque"):
-            unused.open_at((x, y))
+        self.assertRaisesRegex(TypeError, "opaque", unused.open_at, (x, y))
 
     def test_a_known_fresh_parameter_is_not_a_support_declaration(self):
         slot, x, other = Name(), Name(), Name()
@@ -226,12 +474,10 @@ class StagedArguments(unittest.TestCase):
         self.assertTrue(fresh_for(local, call))
         self.assertEqual(filter_apart([local], [call, local]), [call])
         self.assertEqual(substitute_many(call, {local: 3})(x), (x, x))
-        with self.assertRaisesRegex(TypeError, "opaque"):
-            substitute_many(call, {local: 3, other: 4})
+        self.assertRaisesRegex(TypeError, "opaque", substitute_many, call, {local: 3, other: 4})
         for check in (lambda: alpha_eq(call, call), lambda: support(call),
                       lambda: fresh_for(local, fn), lambda: filled.open_at(other)):
-            with self.assertRaisesRegex(TypeError, "opaque"):
-                check()
+            self.assertRaisesRegex(TypeError, "opaque", check)
 
     def test_one_scope_shares_permutations_and_arguments(self):
         # A fresh map per function used to take space proportional to
@@ -273,8 +519,7 @@ class StagedArguments(unittest.TestCase):
         self.assertEqual(existing(local), (local, local))
         self.assertEqual(inserted(local), (x, local))
         self.assertTrue(fresh_for(local, inserted))
-        with self.assertRaisesRegex(TypeError, "opaque"):
-            fresh_for(local, existing)
+        self.assertRaisesRegex(TypeError, "opaque", fresh_for, local, existing)
 
     def test_many_stages_discard_obsolete_binder_names(self):
         slots = tuple(Name() for _ in range(50))
@@ -309,8 +554,7 @@ class StagedArguments(unittest.TestCase):
         self.assertEqual(support(declared), {x})
         self.assertEqual(Abs(x, explicit).instantiate(42)(term), (42, term))
         self.assertEqual(Abs(x, declared).instantiate(y)(term), (y, term))
-        with self.assertRaisesRegex(TypeError, "name replacements"):
-            Abs(x, declared).instantiate(42)
+        self.assertRaisesRegex(TypeError, "name replacements", Abs(x, declared).instantiate, 42)
 
 
 class Contracts(unittest.TestCase):
@@ -340,8 +584,7 @@ class Contracts(unittest.TestCase):
         for fn, expected in ((supported(_read_global, _global), _global),
                              (swap(_read_global, _global, target), target)):
             self.assertIs(deepcopy(fn)(), expected)
-            with self.assertRaisesRegex(TypeError, "pickle"):
-                dumps(fn)
+            self.assertRaisesRegex(TypeError, "pickle", dumps, fn)
         fresh, restored = loads(dumps((_global, closure(_read_capture, _global))))
         self.assertIsNot(fresh, _global)
         self.assertIs(restored(), fresh)
@@ -358,15 +601,13 @@ class Contracts(unittest.TestCase):
         self.assertIs(Nom((x,), f).release(), f)
         self.assertEqual(filter_apart([x], [f, x]), [f])
         self.assertIs(Nom((x,), [f]).distribute()[0].release(), f)
-        with self.assertRaises(TypeError):
-            support(f, sort="type")
+        self.assertRaises(TypeError, support, f, sort="type")
 
     def test_substitution_respects_the_declared_sort_and_avoids_capture(self):
         x, t = Name(sort="term"), Name(sort="type")
         fn = equivariant(lambda a: (t, a), sort="term")
         self.assertIs(Abs(x, fn).instantiate(42), fn)
-        with self.assertRaises(TypeError):
-            Abs(t, fn).instantiate(42)
+        self.assertRaises(TypeError, Abs(t, fn).instantiate, 42)
 
         # The inserted t stays free. The t originally captured by fn
         # follows the freshly renamed inner type parameter.
@@ -392,14 +633,10 @@ class Contracts(unittest.TestCase):
         fn = supported(lambda a: (a, x, y), x, x, y)
         self.assertEqual(support(fn), {x, y})
         self.assertEqual(Abs(x, fn).instantiate(z)(x), (x, z, y))
-        with self.assertRaises(CaptureError):
-            Abs(x, fn).open_at(y)
-        with self.assertRaisesRegex(ValueError, "merge"):
-            substitute(fn, x, y)
-        with self.assertRaisesRegex(TypeError, "closure"):
-            Abs(x, fn).instantiate(42)
-        with self.assertRaisesRegex(ValueError, "dependency sort"):
-            substitute(fn, x, Name(sort="type"))
+        self.assertRaises(CaptureError, Abs(x, fn).open_at, y)
+        self.assertRaisesRegex(ValueError, "merge", substitute, fn, x, y)
+        self.assertRaisesRegex(TypeError, "closure", Abs(x, fn).instantiate, 42)
+        self.assertRaisesRegex(ValueError, "dependency sort", substitute, fn, x, Name(sort="type"))
 
     def test_rewrite_cannot_add_or_drop_declared_dependencies(self):
         x, y, z = Name(), Name(), Name()
@@ -450,20 +687,15 @@ class Contracts(unittest.TestCase):
         self.assertIs(value, n)
         op = Abs(x, lambda function: function(x))
         self.assertEqual(op.apply(bound), Abs(x, (x, x)))
-        with self.assertRaises(ValueError):
-            op.apply(Abs(Name(sort="type"), x))
+        self.assertRaises(ValueError, op.apply, Abs(Name(sort="type"), x))
 
     def test_invalid_promises_and_transforms(self):
         for build in (closure, supported, equivariant, abs_func_out):
-            with self.assertRaises(TypeError):
-                build(3)
-        with self.assertRaises(ValueError):
-            equivariant(lambda n: n, sort="")
-        with self.assertRaises(TypeError):
-            supported(lambda n: n, 3)
+            self.assertRaises(TypeError, build, 3)
+        self.assertRaises(ValueError, equivariant, lambda n: n, sort="")
+        self.assertRaises(TypeError, supported, lambda n: n, 3)
         x = Name()
-        with self.assertRaisesRegex(TypeError, "Nom argument"):
-            Nom.pure(lambda y: y).apply(x)
+        self.assertRaisesRegex(TypeError, "Nom argument", Nom.pure(lambda y: y).apply, x)
         with self.assertRaisesRegex(TypeError, "return an Abs"):
             abs_func_out(lambda a: a.open()[1]).apply(Abs(x, x))
 
@@ -474,8 +706,7 @@ class Contracts(unittest.TestCase):
         self.assertEqual(lifted.apply(Abs(x, x)), Abs(x, (x, x)))
         # Opening the result at a particular name requires known support.
         # Mistaking the ordinary partial for a previous lift skips this check.
-        with self.assertRaisesRegex(TypeError, "opaque"):
-            lifted.apply(Abs(x, lambda arg: arg))
+        self.assertRaisesRegex(TypeError, "opaque", lifted.apply, Abs(x, lambda arg: arg))
 
 
 class Contexts(unittest.TestCase):
@@ -483,8 +714,7 @@ class Contexts(unittest.TestCase):
         x = Name()
         # The inner occurrence cannot settle what the earlier callback uses.
         values = [lambda: x, Abs(x, x)]
-        with self.assertRaisesRegex(TypeError, "opaque function"):
-            fresh_for(x, values)
+        self.assertRaisesRegex(TypeError, "opaque function", fresh_for, x, values)
         self.assertFalse(fresh_for(x, [*values, x]))
 
     def test_updates_keep_their_keyword_arguments_and_use_the_previous_lookup(self):

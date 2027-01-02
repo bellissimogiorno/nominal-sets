@@ -57,8 +57,7 @@ class Residuals(unittest.TestCase):
         for name in (r, s):
             self.assertEqual(move, Abs(name, (Output(a, name), Stop())))
             self.assertEqual(move.open_at(name), (Output(a, name), Stop()))
-        with self.assertRaises(CaptureError):
-            move.open_at(a)
+        self.assertRaises(CaptureError, move.open_at, a)
         self.assertNotEqual(move, transitions(Send(a, r))[0])
 
     def test_only_the_exported_object_leaves_the_restriction(self):
@@ -168,10 +167,8 @@ class Residuals(unittest.TestCase):
         for call in (lambda: transitions(None), lambda: early_transitions(Stop(), "x"),
                      lambda: Input(None, Name()), lambda: Output(Name(), 42),
                      lambda: bisimilar(None, None)):
-            with self.assertRaises(TypeError):
-                call()
-        with self.assertRaisesRegex(ValueError, "early.*late"):
-            bisimilar(Stop(), Stop(), mode="weak")
+            self.assertRaises(TypeError, call)
+        self.assertRaisesRegex(ValueError, "early.*late", bisimilar, Stop(), Stop(), mode="weak")
 
 
 class Bisimulation(unittest.TestCase):
@@ -286,6 +283,13 @@ class Bisimulation(unittest.TestCase):
     def test_idle_neighbours_preserve_silent_steps_and_exported_names(self):
         a = Name()
         simple = new(lambda k: Send(a, k, Tau(Tau(Send(k, a)))))
+        # A shared concurrent continuation needs no transition search just
+        # because one copy has idle neighbours. Keep the actual moves intact.
+        shared = Parallel(Send(a, a), Tau())
+        extra = Parallel(Stop(), Parallel(shared, Stop()))
+        with patch("nominal_sets.pi_fm._moves", side_effect=AssertionError("redundant search")):
+            self.check_both(shared, extra, True)
+        self.assertEqual(len(transitions(extra)), len(transitions(shared)))
         wrapped = new(lambda k: Send(a, k, Parallel(
             Stop(), Tau(Tau(Parallel(Send(k, a), Stop()))))))
         self.check_both(wrapped, simple, True)

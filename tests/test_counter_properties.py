@@ -35,5 +35,4 @@ if find_spec("hypothesis") is not None:
             n = int(lookalike)
             for before, after in ((lookalike, n + 1), (n - 1, lookalike)):
                 self.assertTrue(e.is_blockchain(update(int(before), int(after))))
-                with self.assertRaisesRegex(e.ValidationError, "input 1 rejected"):
-                    update(before, after)
+                self.assertRaisesRegex(e.ValidationError, "input 1 rejected", update, before, after)

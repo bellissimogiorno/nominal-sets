@@ -138,7 +138,8 @@ class Val(_Nameless):
     transaction. For opaque Python code, equivariance remains a promise.
     Validation may run several times, including when reading unspent outputs.
     Two wrappers of the same class compare equal when they hold the same
-    callable. A subclass can change the spending rule by overriding validate.
+    callable. A subclass can override validate, keeping the same fields. Put
+    additional data in a surrounding record, the datum or the redeemer.
     """
 
     predicate: Callable[[object, Context], bool]
@@ -183,6 +184,8 @@ class ValFin(_Nameless):
     Read exception_patterns to inspect the immutable orbit keys whose
     decisions differ from the default. Each key is orbit_key((datum, context)).
     These keys preserve name sharing and omit the spelling of positions.
+    Like Val, this table is a nominal constant. Subclasses can override
+    methods but must keep the same stored fields.
     """
 
     default: bool

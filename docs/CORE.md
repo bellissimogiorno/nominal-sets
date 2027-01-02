@@ -402,6 +402,32 @@ True
 
 Use `transpose` to exchange nested scopes. It preserves the distinction between their locals, even when an inner declaration shadows an outer one.
 
+### Open several layers at once
+
+Suppose you want the body of a function of several arguments. Calling `open()` once per parameter would copy the remaining function at every step. Use `open_prefix` to get the fresh parameters and the final body in a single traversal.
+
+Here an outer parameter and a private name use the same token `x`. Which one supplies the first field in the body?
+
+```pycon
+>>> from nominal_sets import Abs, Name, Nom, open_prefix
+>>> x, y, public = Name("x"), Name("y"), Name("public")
+>>> term = Abs(x, Abs(y, Nom([x], [x, y, public])))
+>>> (outer, second, (private,)), body = open_prefix(term)
+>>> body == [private, second, public]
+True
+>>> outer is not private and outer not in body
+True
+>>> (first, second), remaining = open_prefix(term, layers=2)
+>>> (private,), body = remaining.open()
+>>> body == [private, second, public]
+True
+
+```
+
+The innermost declaration of `x` wins. You still receive the unused outer parameter. Results follow the layers from the outside in, with one `Name` for each `Abs` and a tuple of names for each `Nom`. Even an empty `Nom` contributes `()`. The comma in `(private,)` unpacks its one local name.
+
+By default opening stops when the next value is neither an `Abs` nor a `Nom`. A container such as a list ends the prefix even if its elements are binders. Specify `layers` to open exactly that many layers. It must be a positive integer and asking for more layers than are present raises `ValueError`. Use individual calls to `open()` if you need to inspect, validate or change an intermediate result.
+
 ### Share one parameter between two bodies
 
 Suppose the parameter of each abstraction also occurs freely in the other body. Reusing either original name could capture one of those occurrences. `fuse` chooses a fresh parameter of their common sort. Applying that one parameter now supplies both bodies. `unfuse` splits a bound pair back into separate abstractions.
@@ -423,13 +449,20 @@ True
 
 ### Give a value fresh names
 
-`apart(a, b)` asks whether two values share any free names, returning true when the sets are disjoint. To make a copy with fresh identities, use `freshen(value).open()`. Its first result lists the fresh names by first occurrence, visiting dictionary fields in sorted key order. Repeated uses of the same free name get the same new name.
+`apart(a, b)` asks whether two values share any free names, returning true when the sets are disjoint. To make a copy with fresh identities, use `freshen(value).open()`.
+
+These two steps do different jobs. `scope = freshen(value)` collects the free names and makes them private. Each call to `scope.open()` creates new identities and returns them together with a renamed copy. The names come in order of first free occurrence, visiting dictionary fields in sorted key order. Within one copy, repeated uses of the same free name get the same new name.
 
 ```pycon
 >>> from nominal_sets import apart, freshen, rewrite
 >>> path = [(x, y), (y, x)]
 >>> (a, b), copy = freshen(path).open()
 >>> apart(copy, path) and copy == [(a, b), (b, a)]
+True
+>>> scope = freshen(path)
+>>> first_names, first_trip = scope.open()
+>>> second_names, second_trip = scope.open()
+>>> apart(first_trip, second_trip) and first_names != second_names
 True
 >>> rewrite({"node": (x, 3, True)}, int, lambda n: n + 1) == {"node": (x, 4, True)}
 True
@@ -489,6 +522,29 @@ True
 ```
 
 Unification here means matching by a finite permutation. It never replaces a name by an arbitrary expression. A successful match preserves repeated references and the scope of every occurrence. For an `Abs`, even an unused binder has a sort. Within a `Nom`, unused local declarations and declaration order are ignored. Scope nesting remains significant.
+
+### Batch renamings
+
+Imagine a route stored as a long list of links. Several edits exchange the names of stops. If you only need the final route, collect the swaps and walk the links once. A stop can move more than once. Here `x` becomes `y` in the first swap and `z` in the second.
+
+```pycon
+>>> from nominal_sets import Name, Permutation
+>>> x, y, z = Name("x"), Name("y"), Name("z")
+>>> links = [(x, y), (y, z)]
+>>> pending = Permutation.from_swaps([(x, y), (y, z)])
+>>> pending.apply(links) == [(z, x), (x, y)]
+True
+>>> pending.apply((x, y, z)) == (z, x, y)
+True
+>>> undo = Permutation.from_swaps([(z, y), (y, x)])
+>>> Permutation.compose([pending, undo]).mapping == {}
+True
+
+```
+
+Use `from_swaps` for pairs of names of the same sort, or `compose` if you already have permutations. Both take an ordered iterable, including a generator. They consume it immediately, from left to right. You can reuse the result. `Permutation.compose([p, q])` agrees with `p.then(q)`. An empty batch gives the identity.
+
+**When is it safe to batch?** The batch stores only the combined renaming. It reads the data when you call `apply`. Even the identity checks and copies a list. Keep separate calls if you need intermediate results, edit the data between steps, rely on intermediate constructor checks or observe which Python objects a callback receives. Substituting expressions can change binding and requires its own rules. See [substitution](#names-in-python-data) for that operation.
 
 ### Work with just one sort
 
